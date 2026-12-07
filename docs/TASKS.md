@@ -14,8 +14,8 @@
 | 1 | `add-day-structure-and-day-01` | `feat/day-01-foundation` | [#2](https://github.com/safecorners/learn-arduino/pull/2) | 완료 |
 | 2 | `add-day-02-traffic-light` | `feat/day-02-traffic-light` | [#3](https://github.com/safecorners/learn-arduino/pull/3) | 완료 |
 | 3 | `add-day-03-pwm` | `feat/day-03-pwm` | [#4](https://github.com/safecorners/learn-arduino/pull/4) | 완료 |
-| 4 | `add-day-04-light-sensor` | `feat/day-04-light-sensor` | [#5](https://github.com/safecorners/learn-arduino/pull/5) | 검토 중 |
-| 5 | `add-day-05-smart-streetlight` | `feat/day-05-smart-streetlight` | | 대기 |
+| 4 | `add-day-04-light-sensor` | `feat/day-04-light-sensor` | [#5](https://github.com/safecorners/learn-arduino/pull/5) | 완료 |
+| 5 | `add-day-05-smart-streetlight` | `feat/day-05-smart-streetlight` | [#6](https://github.com/safecorners/learn-arduino/pull/6) | 검토 중 |
 | 6 | `add-day-06-button-debounce` | `feat/day-06-button-debounce` | | 대기 |
 | 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | | 대기 |
 | 7b | `add-day-07-servo` | `feat/day-07-servo` | | 대기 |
@@ -41,6 +41,7 @@
 - [x] 밝기 조절(`Led.pwm`)과 PWM 핀 표시, 코드 창의 긴 줄 줄바꿈 (3일차)
 - [x] 3D 직접 조작: 끌기 (4일차)
 - [x] 조도센서 장치, 시리얼 출력(`a.serial`)과 통신 속도 표시, 측정 기록 표 (4일차)
+- [x] 입력 장치와 출력 장치를 한 회로에 (조도센서 + 빨간불), 조건문을 실험 값으로 만들기 (5일차)
 - [ ] 3D 직접 조작: 누르기, 접점 튐 (6일차)
 - [ ] 소리와 음소거 (7일차)
 
@@ -68,9 +69,9 @@
 - [x] `light-measure` 밝을 때와 어두울 때 비교하기 (원본 단계에 스케치 없음, 앞 수업의 스케치를 그대로 쓰고 측정 기록 표를 더함)
 
 ### 5일차 · 조건문과 스마트 가로등
-- [ ] `smart-light-measure` 측정값과 배선 다시 확인하기 (smart_light_measure)
-- [ ] `smart-light-condition` 내가 쓸 조건 정하기 (스케치 없음)
-- [ ] `smart-streetlight` 스스로 켜지는 가로등 만들기 (smart_streetlight)
+- [x] `smart-light-measure` 측정값과 배선 다시 확인하기 (smart_light_measure)
+- [x] `smart-light-condition` 내가 쓸 조건 정하기 (원본 단계에 스케치 없음, 기준값과 부등호를 고르면 조건문이 들어간 스케치를 만듦)
+- [x] `smart-streetlight` 스스로 켜지는 가로등 만들기 (smart_streetlight)
 
 ### 6일차 · 버튼과 디바운싱
 - [ ] `button-module-read` 버튼의 신호 읽기 (button_module_read)
@@ -136,7 +137,12 @@
 | 4 | 시리얼 모니터의 통신 속도(115200, 9600) | 스케치의 `Serial.begin()` 값을 모니터 머리에 표시. 속도를 잘못 맞춘 경우는 흉내 내지 않음 | 기본안 (검토 전) |
 | 4 | `Serial`이 없는 스케치의 모니터 (2일차에서 미룬 것) | 창 이름을 "실행 기록"으로 바꾸고 핀이 바뀐 기록을 계속 보여 줌. TX LED는 시리얼로 보낼 때만 깜빡임 | 기본안 (검토 전) |
 | 4 | 시리얼 플로터 | 만들지 않고 도움말로만 소개 | 기본안 (검토 전) |
-| 5 | 스케치 없는 `smart-light-condition` | 실험 값으로 코드를 만들어 보는 수업 | |
+| 5 | 스케치 없는 원본 단계 `smart-light-condition` | 기준값과 부등호를 고르면 조건문(`if`/`else`)이 들어간 스케치를 만들어 실행. 한 번 실행하면 끝낸 수업 | 기본안 (검토 전) |
+| 5 | 고를 수 있는 부등호 | `<`와 `>` 두 가지(원본 글 그대로). "같을 때는 어느 쪽?"은 도움말로 물음 | 기본안 (검토 전) |
+| 5 | `smart-streetlight`의 기준값과 부등호 | 실험 값으로 바꿀 수 있음. 기본값(500, `<`)에서 스케치는 원본과 같음 | 기본안 (검토 전) |
+| 5 | 어두울 때 값이 커지는 센서 | 흉내 내지 않음. 센서는 4일차와 같이 밝을수록 큰 값. `>`를 고르면 반대로 도는 가로등을 볼 수 있음 | 기본안 (검토 전) |
+| 5 | 5일차의 측정 기록 | 수업마다 새로 측정. 4일차의 기록과 기준값은 가져오지 않음 | 기본안 (검토 전) |
+| 5 | 읽는 간격 | 실험 값(기본 100ms, 원본 그대로) | 기본안 (검토 전) |
 | 7 | 5V가 둘 이상 필요한 회로의 모듈 보기 | 브레드보드 전원 레일 사용 | |
 | 7 | 서보 전원 | 원본대로 외부 전원(건전지 팩)과 공통 GND | |
 | 8, 9 | 스케치 없는 `millis-concept`, `door-states` | 설명과 그림 중심 | |

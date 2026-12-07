@@ -28,7 +28,8 @@ rules:
     - 요구사항은 화면에서 볼 수 있거나 테스트로 확인할 수 있는 동작으로 씁니다.
   tasks:
     - 작업 하나는 한 번에 끝내고 체크할 수 있는 크기로 나눕니다.
-    - 마지막 묶음은 검증(typecheck, test, build, 브라우저 확인)과 문서 갱신(docs/TASKS.md, README)입니다.
+    - 테스트는 그 기능을 만드는 묶음에 함께 넣습니다.
+    - 마지막 묶음은 전체 확인(typecheck, test, build, 브라우저)과 현황 문서 갱신(docs/TASKS.md, README)입니다.
 
 operations:
   apply:

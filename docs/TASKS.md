@@ -12,7 +12,7 @@
 | # | 변경 | 브랜치 | PR | 상태 |
 |---|---|---|---|---|
 | 1 | `add-day-structure-and-day-01` | `feat/day-01-foundation` | [#2](https://github.com/safecorners/learn-arduino/pull/2) | 완료 |
-| 2 | `add-day-02-traffic-light` | `feat/day-02-traffic-light` | | 진행 중 |
+| 2 | `add-day-02-traffic-light` | `feat/day-02-traffic-light` | [#3](https://github.com/safecorners/learn-arduino/pull/3) | 검토 중 |
 | 3 | `add-day-03-pwm` | `feat/day-03-pwm` | | 대기 |
 | 4 | `add-day-04-light-sensor` | `feat/day-04-light-sensor` | | 대기 |
 | 5 | `add-day-05-smart-streetlight` | `feat/day-05-smart-streetlight` | | 대기 |

@@ -24,6 +24,9 @@ export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, 
   const env: BuildEnv = {
     hole: ({ col, row }) => breadboard.hole(col, row),
     slot: (lane) => new THREE.Vector3(...SLOTS[lane]),
+    draggable: (item) => stage.pointer.add(item),
+    setValue,
+    overlay: (object) => stage.overlay.add(object),
   };
   const sockets = new Map<string, (lead: string) => THREE.Vector3>();
   for (const [name, device] of Object.entries(runtime.devices)) {

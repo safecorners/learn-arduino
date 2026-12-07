@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { PinMode, SimIO, Value, Values } from '../lessons/types';
 import type { Hole } from '../scene/grid';
+import type { Draggable } from '../scene/pointer';
 import type { SimClock } from '../sim/clock';
 import type { WireColor } from './colors';
 
@@ -59,6 +60,12 @@ export interface BuildEnv {
   hole(hole: Hole): THREE.Vector3;
   /** 모듈을 놓을 자리(모듈 머리핀의 가운데)의 월드 좌표 */
   slot(lane: Lane): THREE.Vector3;
+  /** 3D 화면에서 끌 수 있는 부품을 등록해요. */
+  draggable(item: Draggable): void;
+  /** 3D 화면에서 조작한 값을 실험 값에 반영해요. 바뀐 값은 setValues()로 돌아와요. */
+  setValue(key: string, value: Value): void;
+  /** 윤곽선 없이 맨 위에 덮어 그리는 표시(빛줄기 등)를 올려요. */
+  overlay(object: THREE.Object3D): void;
 }
 
 export interface Built {

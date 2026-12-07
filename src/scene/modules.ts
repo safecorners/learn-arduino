@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PITCH } from './grid';
 import { canvasTexture, mat } from './materials';
+import { createPhotocellHead, PHOTOCELL_HEAD_H } from './discrete';
 import { createLed, type Led } from './parts';
 import { finish } from './util';
 
@@ -118,6 +119,124 @@ export function createTrafficModule(): TrafficModule {
     socket(pin) {
       group.updateWorldMatrix(true, false);
       return group.localToWorld(new THREE.Vector3(0, PCB_TOP + HEADER_H, pinZ(pin)));
+    },
+  };
+}
+
+// ───────────────────────── 조도센서 모듈 ─────────────────────────
+
+/** 조도센서 모듈의 머리핀. 이 순서로 나란히 서 있어요. */
+export type LightSensorPin = 'vcc' | 'gnd' | 'do' | 'ao';
+const SENSOR_PINS: readonly LightSensorPin[] = ['vcc', 'gnd', 'do', 'ao'];
+const SENSOR_LABELS: Record<LightSensorPin, string> = { vcc: 'VCC', gnd: 'GND', do: 'DO', ao: 'AO' };
+
+const SENSOR_W = 36;
+const SENSOR_D = 15;
+/** 머리핀에서 기판 가운데까지 */
+const SENSOR_X = 14;
+/** 머리핀에서 CdS, 반고정 저항, 칩까지 */
+const CELL_X = 27;
+const TRIMMER_X = 15.5;
+const CHIP_X = 8;
+const CELL_LIFT = 2.4;
+
+const sensorPinZ = (pin: LightSensorPin) => (SENSOR_PINS.indexOf(pin) - 1.5) * PITCH;
+
+function lightSensorSilk(): THREE.CanvasTexture {
+  return canvasTexture(SENSOR_W, SENSOR_D, 16, (g, s) => {
+    const X = (x: number) => (x - SENSOR_X + SENSOR_W / 2) * s;
+    const Z = (z: number) => (z + SENSOR_D / 2) * s;
+    g.clearRect(0, 0, SENSOR_W * s, SENSOR_D * s);
+    g.fillStyle = g.strokeStyle = '#e4e7ea';
+    g.lineWidth = 0.22 * s;
+    g.textBaseline = 'middle';
+    g.font = `600 ${1.75 * s}px ui-monospace, Menlo, monospace`;
+    g.textAlign = 'left';
+    for (const pin of SENSOR_PINS) g.fillText(SENSOR_LABELS[pin], X(2.6), Z(sensorPinZ(pin)) + 0.1 * s);
+    // CdS 자리
+    g.beginPath();
+    g.arc(X(CELL_X), Z(0), 3.6 * s, 0, Math.PI * 2);
+    g.stroke();
+  });
+}
+
+export interface LightSensorModule {
+  group: THREE.Group;
+  /** 머리핀의 가운데가 slot(바닥 위의 점)에 오도록 놓아요. */
+  place(slot: THREE.Vector3): void;
+  /** 점퍼선을 꽂는 자리(머리핀 받침 윗면)의 월드 좌표 */
+  socket(pin: LightSensorPin): THREE.Vector3;
+  /** CdS에서 빛을 받는 윗면 가운데의 월드 좌표 */
+  cellTop(): THREE.Vector3;
+}
+
+/**
+ * 수업 키트의 조도센서 모듈: 끝에 CdS 광센서가 있고 머리핀은 VCC, GND, DO, AO예요.
+ * AO는 밝기를 전압으로 내보내고, DO는 파란 반고정 저항으로 정한 기준보다 밝은지 어두운지만 내보내요.
+ * 바닥에 눕혀 놓은 모습이고, 원점은 머리핀의 가운데(바닥)예요.
+ */
+export function createLightSensorModule(): LightSensorModule {
+  const group = new THREE.Group();
+
+  const pcb = new THREE.Mesh(
+    new THREE.BoxGeometry(SENSOR_W, PCB_T, SENSOR_D),
+    new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.62 }),
+  );
+  pcb.position.set(SENSOR_X, PCB_Y + PCB_T / 2, 0);
+  const silk = new THREE.Mesh(
+    new THREE.PlaneGeometry(SENSOR_W, SENSOR_D),
+    new THREE.MeshStandardMaterial({ map: lightSensorSilk(), transparent: true, roughness: 0.8 }),
+  );
+  silk.rotation.x = -Math.PI / 2;
+  silk.position.set(SENSOR_X, PCB_TOP + 0.01, 0);
+  group.add(pcb, silk);
+
+  // 머리핀: 검은 받침과 금색 핀 네 개
+  const base = new THREE.Mesh(new THREE.BoxGeometry(PITCH, HEADER_H, PITCH * SENSOR_PINS.length), mat.blackPlastic());
+  base.position.set(0, PCB_TOP + HEADER_H / 2, 0);
+  group.add(base);
+  const pinGeo = new THREE.BoxGeometry(0.64, HEADER_H + 6, 0.64);
+  for (const pin of SENSOR_PINS) {
+    const post = new THREE.Mesh(pinGeo, mat.gold());
+    post.position.set(0, PCB_TOP + (HEADER_H + 6) / 2, sensorPinZ(pin));
+    group.add(post);
+  }
+
+  // CdS: 짧은 다리 두 개 위에 서 있어요.
+  const cell = createPhotocellHead();
+  cell.position.set(CELL_X, PCB_TOP + CELL_LIFT, 0);
+  group.add(cell);
+  const legGeo = new THREE.CylinderGeometry(0.22, 0.22, CELL_LIFT, 8);
+  for (const z of [-PITCH / 2, PITCH / 2]) {
+    const leg = new THREE.Mesh(legGeo, mat.metal());
+    leg.position.set(CELL_X, PCB_TOP + CELL_LIFT / 2, z);
+    group.add(leg);
+  }
+
+  // DO의 기준을 정하는 파란 반고정 저항과 비교기 칩
+  const trimmer = new THREE.Mesh(new THREE.BoxGeometry(6.6, 4.6, 6.6), mat.trimmerBlue());
+  trimmer.position.set(TRIMMER_X, PCB_TOP + 2.3, 0);
+  const screw = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.5, 20), mat.gold());
+  screw.position.set(TRIMMER_X, PCB_TOP + 4.6 + 0.25, 0);
+  const slot = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.2, 0.45), mat.chip());
+  slot.position.set(TRIMMER_X, PCB_TOP + 5.15, 0);
+  const chip = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.4, 3.6), mat.chip());
+  chip.position.set(CHIP_X, PCB_TOP + 0.7, 0);
+  group.add(trimmer, screw, slot, chip);
+  finish(group);
+
+  return {
+    group,
+    place(at) {
+      group.position.copy(at);
+    },
+    socket(pin) {
+      group.updateWorldMatrix(true, false);
+      return group.localToWorld(new THREE.Vector3(0, PCB_TOP + HEADER_H, sensorPinZ(pin)));
+    },
+    cellTop() {
+      group.updateWorldMatrix(true, false);
+      return group.localToWorld(new THREE.Vector3(CELL_X, PCB_TOP + CELL_LIFT + PHOTOCELL_HEAD_H, 0));
     },
   };
 }

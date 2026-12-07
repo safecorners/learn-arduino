@@ -16,14 +16,16 @@ import {
   type Values,
   type WireInfo,
 } from '@/lessons/types';
+import { addSample, NO_RECORD, type MeasureRecord } from '@/lib/measure';
 import { savedValues, usePersistent } from '@/lib/persist';
-import { sketchLines, sketchSource } from '@/lib/sketch';
+import { serialBaud, sketchLines, sketchSource } from '@/lib/sketch';
 import { createStore, type Store } from '@/lib/store';
 import type { Stage } from '@/scene/stage';
 import { Runner, type RunState } from '@/sim/runner';
 import { CodePanel, type ActiveLine, type Flash } from './CodePanel';
 import { CopyButton } from './CopyButton';
 import { LessonInfo } from './LessonInfo';
+import { MeasureLog } from './MeasureLog';
 import { ParamPanel, type ParamPanelHandle } from './ParamPanel';
 import { NO_PINS, type PinStates } from './PinReadout';
 import { MAX_SERIAL_LINES, NO_LINES, SerialMonitor, type SerialLine } from './SerialMonitor';
@@ -78,6 +80,8 @@ export function Workbench({ lesson, kicker, view, stage, pins, onStarted }: Work
   const [flash, setFlash] = useState<Flash | null>(null);
   const [serial] = useState(() => createStore<SerialLine[]>(NO_LINES));
   const [activeLine] = useState(() => createStore<ActiveLine | null>(null));
+  // 측정 기록은 이 수업을 보는 동안만 남아요. 실행을 멈췄다 다시 해도 이어서 모아요.
+  const [record, setRecord] = useState<MeasureRecord>(NO_RECORD);
 
   const sim = useRef<Sim | null>(null);
   /** 방금 사용자가 바꾼 파라미터. Rig에 값을 전할 때 한 번 쓰고 지워요. */
@@ -96,6 +100,13 @@ export function Workbench({ lesson, kicker, view, stage, pins, onStarted }: Work
     return { rig, applied: values };
   });
   const notifyStarted = useEffectEvent(() => onStarted(lesson.id));
+  /** 스케치가 시리얼로 보낸 줄이 측정값이면, 지금 실험 값의 상황에 기록해요. */
+  const recordSample = useEffectEvent((line: string) => {
+    const spec = lesson.measure;
+    const value = spec?.read(line) ?? null;
+    const row = spec && value !== null ? spec.row(values) : null;
+    if (row !== null && value !== null) setRecord((now) => addSample(now, row, value));
+  });
   // 배선 표는 3D 전선과 같은 계획에서 나와요. 보기를 바꾸면 함께 바뀌어요.
   const wiring = useMemo(() => wiringOf(lesson, view), [lesson, view]);
 
@@ -106,10 +117,14 @@ export function Workbench({ lesson, kicker, view, stage, pins, onStarted }: Work
     let txTimer = 0;
     let lineId = 0;
 
+    const show = (text: string, kind: SerialLine['kind']) =>
+      serial.set((lines) => [...lines.slice(1 - MAX_SERIAL_LINES), { id: lineId++, text, kind }]);
     const io: SimIO = {
-      log(text) {
-        serial.set((lines) => [...lines.slice(1 - MAX_SERIAL_LINES), { id: lineId++, text }]);
-        // 시리얼로 보낼 때 보드의 TX LED가 깜빡여요.
+      log: (text) => show(text, 'note'),
+      serial(text) {
+        show(text, 'serial');
+        recordSample(text);
+        // 스케치가 시리얼로 보낼 때 보드의 TX LED가 깜빡여요.
         board.led('TX').setLevel(1);
         clearTimeout(txTimer);
         txTimer = window.setTimeout(() => board.led('TX').setLevel(0), 40);
@@ -216,6 +231,8 @@ export function Workbench({ lesson, kicker, view, stage, pins, onStarted }: Work
 
   const running = runState !== 'idle';
   const hasSketch = lesson.code !== undefined;
+  // 통신 속도는 스케치의 Serial.begin()에서 읽어요. 값을 바꿔도 달라지지 않아서 기본값으로 한 번만 구해요.
+  const baud = useMemo(() => serialBaud(sketchSource(lesson, defaults(lesson))), [lesson]);
   return (
     <aside className="panel" id="panel" ref={panel}>
       <LessonInfo lesson={lesson} kicker={kicker} wiring={wiring} onPoint={pointPin} />
@@ -229,6 +246,10 @@ export function Workbench({ lesson, kicker, view, stage, pins, onStarted }: Work
         </div>
         <ParamPanel ref={paramPanel} lesson={lesson} values={values} view={view} onChange={handleChange} />
       </section>
+
+      {lesson.measure ? (
+        <MeasureLog spec={lesson.measure} record={record} values={values} onClear={() => setRecord(NO_RECORD)} />
+      ) : null}
 
       {/* 스케치 없는 수업(회로만 꾸미는 수업)은 스케치와 실행 단추, 시리얼 모니터를 보여 주지 않아요. */}
       {hasSketch ? (
@@ -255,7 +276,7 @@ export function Workbench({ lesson, kicker, view, stage, pins, onStarted }: Work
             active={activeLine}
             onParamClick={(key) => paramPanel.current?.focus(key)}
           />
-          <SerialMonitor lines={serial} state={runState} />
+          <SerialMonitor lines={serial} state={runState} baud={baud} />
         </section>
       ) : null}
     </aside>

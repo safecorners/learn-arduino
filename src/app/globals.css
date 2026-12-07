@@ -294,6 +294,22 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .param-row input[type='range'] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
 .param-row .segmented, .param-row .param-note { grid-column: 1 / -1; }
 .param-note { font-size: 12.5px; color: var(--muted); }
+
+/* 측정 기록: 상황별로 읽은 횟수와 범위 */
+.measure-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.measure-table th, .measure-table td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.measure-table thead th { padding-top: 0; font-size: 12px; font-weight: 500; color: var(--muted); }
+.measure-table tbody th { font-weight: 500; }
+.measure-table td { white-space: nowrap; }
+.measure-table td:last-child { font-family: var(--mono); font-size: 12.5px; }
+.measure-table td small { display: block; font-size: 11.5px; color: var(--muted); white-space: normal; }
+.measure-table tr.is-current th, .measure-table tr.is-current td { background: var(--accent-soft); }
+.measure-now { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; white-space: nowrap; }
+.measure-note, .measure-verdict { margin: 10px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+.measure-verdict { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.measure-verdict[data-kind='between'] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.measure-verdict[data-kind='outside'], .measure-verdict[data-kind='overlap'] { border-color: #e2b25c; background: #fff8e8; color: var(--text); }
+.ghost:disabled { opacity: 0.5; cursor: default; }
 .param-row.is-pulse { animation: pulse 0.9s ease; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(14, 138, 138, 0.45); } 100% { box-shadow: 0 0 0 10px rgba(14, 138, 138, 0); } }
 .segmented { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -344,9 +360,14 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 /* 시리얼 모니터 */
 .serial { background: #0f1720; color: #b9c6d4; border-radius: 0 0 var(--radius) var(--radius); font: 12.5px/1.6 var(--mono); }
 .serial-head { display: flex; justify-content: space-between; padding: 8px 14px; border-top: 1px solid #243244; color: #7f8ea3; }
+.serial-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.serial-baud { padding: 0 6px; border: 1px solid #2c3d52; border-radius: 4px; color: #9fb0c5; font-size: 11.5px; white-space: nowrap; }
 .serial-status[data-state='running'] { color: #46c7bd; }
 .serial-status[data-state='uploading'] { color: #ffd479; }
 .serial-lines { height: 150px; overflow: auto; padding: 0 14px 10px; }
+.serial-lines div { white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 8; min-height: 1.6em; }
+/* 시리얼 모니터에서는 앱이 알리는 글(업로드 안내)을 스케치가 보낸 글보다 흐리게 보여 줘요. */
+.serial[data-mode='serial'] .serial-lines div[data-kind='note'] { color: #6f7f95; }
 
 @media (max-width: 1100px) {
   .app { grid-template-columns: 1fr; grid-template-rows: 56px auto 52vh auto; grid-template-areas: 'top' 'nav' 'stage' 'panel'; height: auto; }

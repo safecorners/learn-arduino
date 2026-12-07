@@ -50,7 +50,10 @@ export type PinMode = 'digital' | 'pwm' | 'analog' | 'servo';
 
 /** 동작 모델(Rig)이 화면에 결과를 내보내는 통로 */
 export interface SimIO {
+  /** 앱이 알리는 한 줄: 업로드 안내, 그리고 Serial이 없는 스케치의 실행 기록(핀이 바뀐 것) */
   log(line: string): void;
+  /** 스케치가 시리얼로 보낸 한 줄 (Serial.println까지 모은 것) */
+  serial(line: string): void;
   /** snippet이 들어 있는 nth번째 코드 줄을 강조해요. null이면 강조를 지워요. */
   highlight(snippet: string | null, nth?: number): void;
   pin(name: string, level: number, mode: PinMode): void;
@@ -102,6 +105,23 @@ export interface LessonSource {
   file?: string;
 }
 
+/**
+ * 측정 기록: 스케치가 시리얼로 보낸 값을 상황별로 모으는 표예요.
+ * 상황마다 읽은 횟수와 값의 범위(최솟값 ~ 최댓값)를 보여 줘요.
+ */
+export interface MeasureSpec {
+  /** 표의 줄: 상황 */
+  rows: { id: string; label: string }[];
+  /** 지금 실험 값이 어느 상황인지. 어느 줄에도 넣지 않을 때는 null이에요. */
+  row(values: Values): string | null;
+  /** 시리얼 한 줄에서 측정값을 꺼내요. 측정값이 아닌 줄은 null이에요. */
+  read(line: string): number | null;
+  /** 어느 줄에도 넣지 않는 동안 보여 주는 안내 */
+  hint: string;
+  /** 기준값을 담은 실험 값과, 기준값이 그 사이에 놓여야 하는 두 상황 */
+  threshold?: { key: string; between: [string, string] };
+}
+
 interface LessonBase {
   id: string;
   title: string;
@@ -121,6 +141,8 @@ interface LessonBase {
   constrain?(values: Values, changed: string): void;
   /** 코드 템플릿에만 쓰는 값을 실험 값에서 만들어요 (예: 주석에 적는 초 단위 시간). */
   derive?(values: Values): Values;
+  /** 시리얼로 읽은 값을 상황별로 모으는 측정 기록 표 */
+  measure?: MeasureSpec;
 }
 
 /** mount()가 받는 것 */

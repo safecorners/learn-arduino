@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="3D 보드 위에서 회로를 보고 값을 바꿔 가며 아두이노를 배우는 인터랙티브 수업" />
+    <title>아두이노 랩 — 3D로 배우는 아두이노</title>
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">◎</span>
+          <h1>아두이노 랩</h1>
+        </div>
+        <div class="progress" role="region" aria-label="진도">
+          <div class="progress-bar" role="progressbar" aria-valuemin="0" id="progress-bar">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <span id="progress-text">0/0</span>
+        </div>
+      </header>
+
+      <nav class="lessons" aria-label="수업 목록">
+        <h2>수업</h2>
+        <ol id="lesson-list"></ol>
+        <div class="lesson-nav">
+          <button type="button" id="prev-lesson">← 이전</button>
+          <button type="button" id="next-lesson">다음 →</button>
+        </div>
+        <p class="credit">
+          보드 배치: <a href="https://docs.arduino.cc/hardware/uno-rev3/" target="_blank" rel="noopener">Arduino UNO R3 설계 파일</a>
+          (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko" target="_blank" rel="noopener">CC BY-SA 4.0</a>)을 바탕으로 단순화했어요.
+          Arduino는 Arduino SA의 상표이며, 이 앱은 Arduino와 관련이 없어요.
+        </p>
+      </nav>
+
+      <main class="stage">
+        <canvas id="scene" aria-label="3D 회로 화면이에요. 드래그로 회전, 오른쪽 드래그로 이동, 스크롤로 확대해요."></canvas>
+        <div class="stage-toolbar" role="toolbar" aria-label="3D 화면">
+          <span class="hint">드래그 회전 · 오른쪽 드래그 이동 · 스크롤 확대</span>
+          <button type="button" id="reset-view" title="화면 초기화 (R)">화면 초기화</button>
+        </div>
+        <ul class="pin-readout" id="pin-readout" aria-label="핀 상태" aria-live="polite"></ul>
+      </main>
+
+      <aside class="panel" id="panel">
+        <section class="lesson-info" aria-labelledby="lesson-title">
+          <h2 id="lesson-title"></h2>
+          <div class="tabs" role="tablist" aria-label="수업 정보" id="info-tabs">
+            <button type="button" role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true">개요</button>
+            <button type="button" role="tab" id="tab-wiring" aria-controls="panel-wiring" aria-selected="false" tabindex="-1">
+              배선 · 핀 배치
+            </button>
+          </div>
+          <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
+            <p id="lesson-summary"></p>
+            <ul id="lesson-tips" class="tips"></ul>
+          </div>
+          <div role="tabpanel" id="panel-wiring" aria-labelledby="tab-wiring" hidden></div>
+        </section>
+
+        <section class="params" id="params" aria-labelledby="params-title">
+          <div class="section-head">
+            <h3 id="params-title">실험 값</h3>
+            <button type="button" class="ghost" id="reset-values">기본값</button>
+          </div>
+          <div id="param-list"></div>
+        </section>
+
+        <section class="sketch" id="sketch" aria-labelledby="sketch-title">
+          <div class="section-head">
+            <h3 id="sketch-title">스케치</h3>
+            <div class="actions">
+              <button type="button" class="ghost" id="copy-code">복사</button>
+              <button type="button" class="primary" id="run-sketch">▶ 실행</button>
+            </div>
+          </div>
+          <pre class="code" id="code" aria-label="아두이노 코드"></pre>
+          <div class="serial">
+            <div class="serial-head">
+              <span>시리얼 모니터</span>
+              <span class="serial-status" id="serial-status">대기</span>
+            </div>
+            <div class="serial-lines" id="serial-lines" aria-live="polite"></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

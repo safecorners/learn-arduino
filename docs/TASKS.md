@@ -13,7 +13,7 @@
 |---|---|---|---|---|
 | 1 | `add-day-structure-and-day-01` | `feat/day-01-foundation` | [#2](https://github.com/safecorners/learn-arduino/pull/2) | 완료 |
 | 2 | `add-day-02-traffic-light` | `feat/day-02-traffic-light` | [#3](https://github.com/safecorners/learn-arduino/pull/3) | 완료 |
-| 3 | `add-day-03-pwm` | `feat/day-03-pwm` | | 진행 중 |
+| 3 | `add-day-03-pwm` | `feat/day-03-pwm` | [#4](https://github.com/safecorners/learn-arduino/pull/4) | 검토 중 |
 | 4 | `add-day-04-light-sensor` | `feat/day-04-light-sensor` | | 대기 |
 | 5 | `add-day-05-smart-streetlight` | `feat/day-05-smart-streetlight` | | 대기 |
 | 6 | `add-day-06-button-debounce` | `feat/day-06-button-debounce` | | 대기 |
@@ -121,12 +121,12 @@
 | 2 | 브레드보드 보기에서 불빛이 하나일 때 | 세 불빛일 때와 같은 자리에 꽂고 GND 레일을 씀 | 기본안 (PR #3 머지) |
 | 2 | 2일차 수업의 첫 보기 | 모듈 보기 | 기본안 (PR #3 머지) |
 | 2 | 스케치에 `Serial`이 없는 수업의 시리얼 모니터 | 핀이 바뀐 기록(`redPin(11) → HIGH`)을 보여 줌. 4일차에서 다시 정함 | 기본안 (PR #3 머지) |
-| 3 | `pwm-brightness`에서 실행 중에 밝기 값을 바꿀 때 | 바꾸는 즉시 반영 (실제 보드는 다시 업로드) | |
-| 3 | 3D LED의 밝기 | 눈이 느끼는 밝기에 맞춰 작은 값(10)도 보이게 | |
-| 3 | PWM 핀 표시 | 값과 비율(`PWM 100 · 39%`), 켜짐/꺼짐 무늬의 막대. `knob`도 같이 바뀜 | |
-| 3 | `Serial` 없는 스케치의 모니터 (반복문) | 핀에 쓴 값이 바뀔 때마다 한 줄 (`redPin(11) → 125`) | |
-| 3 | `for`문이 더하는 값(5) | 실험 값으로 넣지 않음 | |
-| 3 | 코드 창보다 긴 줄 | 창 너비에서 줄바꿈, 이어지는 줄은 들여쓰기. 모든 수업에 적용 | |
+| 3 | `pwm-brightness`에서 실행 중에 밝기 값을 바꿀 때 | 바꾸는 즉시 반영 (실제 보드는 다시 업로드) | 기본안 (검토 전) |
+| 3 | 3D LED의 밝기 | 눈이 느끼는 밝기에 맞춰 작은 값(10)도 보이게 | 기본안 (검토 전) |
+| 3 | PWM 핀 표시 | 값과 비율(`PWM 100 · 39%`), 켜짐/꺼짐 무늬의 막대. `knob`도 같이 바뀜 | 기본안 (검토 전) |
+| 3 | `Serial` 없는 스케치의 모니터 (반복문) | 핀에 쓴 값이 바뀔 때마다 한 줄 (`redPin(11) → 125`) | 기본안 (검토 전) |
+| 3 | `for`문이 더하는 값(5) | 실험 값으로 넣지 않음 | 기본안 (검토 전) |
+| 3 | 코드 창보다 긴 줄 | 창 너비에서 줄바꿈, 이어지는 줄은 들여쓰기. 모든 수업에 적용 | 기본안 (검토 전) |
 | 5 | 스케치 없는 `smart-light-condition` | 실험 값으로 코드를 만들어 보는 수업 | |
 | 4 | 스케치 없는 `light-measure` | 앞 수업의 회로를 다시 쓰고 측정값을 기록 | |
 | 4 | 시리얼 모니터의 통신 속도(115200, 9600) | 모니터에 속도를 표시 | |

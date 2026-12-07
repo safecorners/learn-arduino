@@ -63,48 +63,51 @@ export function CodePanel({ lesson, values, flash, active, onParamClick }: CodeP
             <span className="ln" aria-hidden="true">
               {i + 1}
             </span>
-            {line.parts.map((part, j) => {
-              if (part.type === 'code') {
-                return part.tokens.map((token, k) =>
-                  token.kind ? (
-                    <span key={`${j}:${k}`} className={`tok-${token.kind}`}>
-                      {token.text}
+            {/* 줄의 글. 창보다 긴 줄은 이 안에서 줄을 바꿔요. */}
+            <span className="src">
+              {line.parts.map((part, j) => {
+                if (part.type === 'code') {
+                  return part.tokens.map((token, k) =>
+                    token.kind ? (
+                      <span key={`${j}:${k}`} className={`tok-${token.kind}`}>
+                        {token.text}
+                      </span>
+                    ) : (
+                      token.text
+                    ),
+                  );
+                }
+                const { key } = part;
+                const param = lesson.params.find((p) => p.key === key);
+                // 수업이 만든 값과 주석 안의 값은 바꿀 수 있는 단추가 아니라 글자로 보여 줘요.
+                if (!param || part.comment) {
+                  const text = String(filled[key] ?? '');
+                  return part.comment ? (
+                    <span key={j} className="tok-comment">
+                      {text}
                     </span>
                   ) : (
-                    token.text
-                  ),
+                    text
+                  );
+                }
+                const flashSeq = !flashed && flash?.key === key ? flash.seq : null;
+                const flashing = flashSeq !== null;
+                if (flashing) flashed = true;
+                const label = param.label;
+                return (
+                  <button
+                    key={flashing ? `${j}:${flashSeq}` : j}
+                    type="button"
+                    className={flashing ? 'code-param is-flash' : 'code-param'}
+                    data-param={key}
+                    title={`${label} 바꾸기`}
+                    onClick={() => onParamClick(key)}
+                  >
+                    {String(values[key] ?? '')}
+                  </button>
                 );
-              }
-              const { key } = part;
-              const param = lesson.params.find((p) => p.key === key);
-              // 수업이 만든 값과 주석 안의 값은 바꿀 수 있는 단추가 아니라 글자로 보여 줘요.
-              if (!param || part.comment) {
-                const text = String(filled[key] ?? '');
-                return part.comment ? (
-                  <span key={j} className="tok-comment">
-                    {text}
-                  </span>
-                ) : (
-                  text
-                );
-              }
-              const flashSeq = !flashed && flash?.key === key ? flash.seq : null;
-              const flashing = flashSeq !== null;
-              if (flashing) flashed = true;
-              const label = param.label;
-              return (
-                <button
-                  key={flashing ? `${j}:${flashSeq}` : j}
-                  type="button"
-                  className={flashing ? 'code-param is-flash' : 'code-param'}
-                  data-param={key}
-                  title={`${label} 바꾸기`}
-                  onClick={() => onParamClick(key)}
-                >
-                  {String(values[key] ?? '')}
-                </button>
-              );
-            })}
+              })}
+            </span>
           </div>
         );
       })}

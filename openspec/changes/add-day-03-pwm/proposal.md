@@ -13,6 +13,7 @@
 - 수업 목록에 **3일차 묶음**이 2일차와 "더 해 보기" 사이에 생깁니다. 진도의 전체 수가 6에서 9가 됩니다.
 - **불빛의 밝기 조절**: 회로의 불빛이 `analogWrite`에 해당하는 조작을 갖습니다. 3D의 LED는 값이 클수록 밝아지고, 작은 값(10)에서도 켜진 것이 보입니다.
 - **PWM 핀 표시**: 핀 표시가 PWM 핀의 값과 켜져 있는 시간의 비율을 함께 보여 줍니다(`PWM 100 · 39%`). 막대는 켜진 구간과 꺼진 구간이 번갈아 나오는 모습이 됩니다. 원본 확인 항목의 "PWM을 켜진 시간의 비율로 설명"을 화면에서 볼 수 있게 하려는 것입니다. "더 해 보기"의 `knob`도 PWM 핀(D9)을 써서 같은 표시가 됩니다.
+- **코드 창의 긴 줄**: 스케치 창이 창보다 긴 줄을 옆으로 넘기지 않고 줄을 바꿔 보여 줍니다. 3일차의 `for` 줄(64칸)은 원본 그대로여야 하는데 창에는 43칸쯤만 보여서, 수업의 핵심인 `brightness += 5`가 가려졌습니다. 구현 중에 브라우저에서 확인하고 넣었습니다. 모든 수업의 코드 창에 적용됩니다(`blink`, `knob`의 주석 달린 줄도 이제 줄을 바꿉니다).
 - 1일차와 2일차 수업의 회로, 스케치, 3D 모습은 바뀌지 않습니다.
 
 ### 확정할 것
@@ -26,6 +27,7 @@
 | PWM 핀 표시 | 값과 비율(`PWM 100 · 39%`), 켜짐과 꺼짐 구간이 번갈아 나오는 막대. `knob`의 D9도 같이 바뀝니다. | 지금처럼 값만(`PWM 100`) |
 | `Serial`이 없는 스케치의 시리얼 모니터 | 2일차와 같이 핀에 쓴 값이 바뀔 때마다 한 줄(`redPin(11) → 125`). 반복문에서는 값이 빠르게 흘러갑니다. | 반복문 안의 기록은 남기지 않기 |
 | `for`문이 더하는 값(5) | 실험 값으로 넣지 않습니다(원본 확인 항목이 "5씩 커지는 것"). | 1, 5, 15, 51 가운데 고르기 |
+| 코드 창보다 긴 줄 | 창 너비에서 줄을 바꾸고, 이어지는 줄은 네 칸 들여 씁니다. 모든 수업에 적용됩니다. | 전처럼 옆으로 스크롤 |
 
 ## Capabilities
 
@@ -35,14 +37,14 @@
 
 ### Modified Capabilities
 
-- `sketch-simulation`: PWM 핀의 핀 표시(값과 켜져 있는 시간의 비율)가 더해집니다.
+- `sketch-simulation`: PWM 핀의 핀 표시(값과 켜져 있는 시간의 비율)와 코드 창의 긴 줄 줄바꿈이 더해집니다.
 - `lesson-catalog`: 3일차 묶음이 생겨 묶음 목록, 묶음 사이 이동, 진도의 예가 바뀝니다. 규칙은 그대로입니다.
 
 ## Impact
 
 - 수업 데이터: `src/lessons/day3/`(수업 3개와 묶음), `src/lessons/index.ts`. 비교용 스케치 3개(`pwm_brightness.ino`, `pwm_fade_up.ino`, `pwm_breathe.ino`)가 `src/lessons/__fixtures__/sketches/`에 생깁니다.
 - 회로: `src/circuit/devices/lamp.ts`(`Led.pwm`, 눈이 느끼는 밝기), `traffic.ts`(잇지 않은 불빛의 `pwm`), `src/circuit/pins.ts`(PWM 핀).
-- 화면: `src/components/PinReadout.tsx`와 `src/app/globals.css`(PWM 표시), 글을 만드는 함수는 `src/lib/pin-state.ts`로 옮깁니다. Next의 경로나 설정은 건드리지 않습니다.
+- 화면: `src/components/PinReadout.tsx`와 `src/app/globals.css`(PWM 표시), 글을 만드는 함수는 `src/lib/pin-state.ts`로 옮깁니다. `src/components/CodePanel.tsx`와 `globals.css`(긴 줄 줄바꿈). Next의 경로나 설정은 건드리지 않습니다.
 - 저장소(localStorage)는 바뀌지 않습니다.
 - 테스트: `src/lessons/day3/day3.test.ts`, `src/lib/pin-state.test.ts`가 생기고, 목록과 장치 테스트가 늘어납니다.
 - 문서: `README.md`의 수업 목록, `docs/TASKS.md`.

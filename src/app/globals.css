@@ -314,8 +314,11 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
   font: 13px/1.7 var(--mono);
   overflow: auto;
 }
-.code .line { padding: 0 14px 0 0; white-space: pre; border-left: 3px solid transparent; transition: background 0.15s; }
-.code .ln { display: inline-block; width: 34px; padding-right: 12px; text-align: right; color: #56657a; user-select: none; }
+.code .line { display: flex; padding: 0 14px 0 0; border-left: 3px solid transparent; transition: background 0.15s; }
+.code .ln { flex: none; width: 34px; padding-right: 12px; text-align: right; color: #56657a; user-select: none; }
+/* 창보다 긴 줄은 옆으로 넘기지 않고 줄을 바꿔요. 이어지는 줄은 네 칸 들여 써서 새 줄과 구별돼요.
+   한글은 낱말 사이에서만 줄을 바꾸고(keep-all), 빈칸이 없는 긴 글자열만 중간에서 끊어요. */
+.code .src { flex: 1; min-width: 0; padding-left: 4ch; text-indent: -4ch; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
 .code .line.is-active { background: rgba(70, 199, 189, 0.16); border-left-color: #46c7bd; }
 .code .line.is-new { animation: newline 1.2s ease; }
 @keyframes newline { from { background: rgba(255, 204, 0, 0.25); } to { background: transparent; } }
@@ -327,6 +330,7 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .tok-comment { color: #6b7c93; font-style: italic; }
 .code-param {
   font: inherit;
+  text-indent: 0;
   color: #ffd479;
   background: rgba(255, 212, 121, 0.14);
   border: 1px dashed rgba(255, 212, 121, 0.6);

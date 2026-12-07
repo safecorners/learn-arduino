@@ -1,0 +1,279 @@
+export const lesson = {
+  "slug": "day-08",
+  "day": 8,
+  "title": "millis()와 신호등",
+  "subtitle": "기다리지 않고 시간을 확인하며 불빛을 바꿔요.",
+  "headline": [
+    "멈추지 않는 코드,",
+    "시간으로 신호를 바꾸다."
+  ],
+  "description": "신호등 모듈로 millis()를 익혀 보세요. 현재 시각에서 기록한 시각을 빼고, 정한 시간이 지나면 불빛을 바꿉니다.",
+  "keywords": [
+    "millis",
+    "unsigned long",
+    "경과 시간",
+    "신호등",
+    "Non-blocking"
+  ],
+  "materials": [
+    "Arduino Uno · USB 케이블",
+    "기존 R·Y·G 신호등 LED 모듈 · 점퍼선",
+    "Arduino IDE · 시리얼 모니터"
+  ],
+  "steps": [
+    {
+      "id": "elapsed",
+      "title": "millis()와 경과 시간 이해하기",
+      "description": "현재 시각에서 시작 시각을 빼면 지난 시간을 알 수 있어요.",
+      "tag": "시간 계산",
+      "exampleCount": 0,
+      "checks": [
+        {
+          "id": "elapsed-1",
+          "label": "millis()가 시작 후 지난 ms를 알려준다는 것을 이해했어요."
+        },
+        {
+          "id": "elapsed-2",
+          "label": "현재 시각과 경과 시간을 구분했어요."
+        }
+      ]
+    },
+    {
+      "id": "red-blink",
+      "title": "기본 · 빨간불을 1초마다 바꾸기",
+      "description": "마지막으로 바꾼 시각을 기록하고 간격을 확인해요.",
+      "tag": "기본 예제",
+      "exampleCount": 1,
+      "checks": [
+        {
+          "id": "red-blink-1",
+          "label": "R-D13 연결과 HIGH에서 켜짐을 확인했어요."
+        },
+        {
+          "id": "red-blink-2",
+          "label": "interval을 500과 2000으로 바꿔 간격을 비교했어요."
+        }
+      ]
+    },
+    {
+      "id": "traffic",
+      "title": "세 불빛을 각자의 간격으로 깜빡이기",
+      "description": "세 타이머를 따로 확인해 불빛을 독립적으로 제어해요.",
+      "tag": "신호등 예제",
+      "exampleCount": 1,
+      "checks": [
+        {
+          "id": "traffic-1",
+          "label": "빨강·노랑·초록이 각자의 간격으로 켜지고 꺼지는 것을 확인했어요."
+        },
+        {
+          "id": "traffic-2",
+          "label": "한 색의 간격을 바꿔도 다른 색의 간격은 유지되는 것을 확인했어요."
+        },
+        {
+          "id": "traffic-3",
+          "label": "changedAt 세 개와 독립된 if문 세 개의 역할을 이해했어요."
+        }
+      ]
+    }
+  ]
+};
+
+<LessonStep id="elapsed">
+
+`delay()`를 사용하면 정한 시간 동안 기다린 뒤 다음 명령을 실행합니다. 이번에는 `millis()`로 경과 시간을 확인해, **기다리는 동안에도 loop()가 계속 반복되도록** 바꿉니다.
+
+| 코드 | 시간 처리 |
+| --- | --- |
+| `delay(3000)` | 반복문의 다음 일을 하기 전에 3초 기다리기 |
+| `millis()` | 보드 프로그램이 시작된 뒤 지난 시간을 ms로 읽기 |
+| `now - changedAt` | 기록한 시각부터 지금까지 지난 시간 계산 |
+
+예를 들어 5000ms에 불빛을 켰고 현재가 6500ms이면, 지난 시간은 1500ms입니다. 8000ms가 되면 3000ms가 지난 것이에요. `millis()`를 호출하는 것만으로 기다리거나 타이머가 초기화되지는 않습니다.
+
+```cpp
+unsigned long now = millis();
+// changedAt에 기록한 시각부터 3초가 지났는지 확인
+if (now - changedAt >= 3000) {
+  // 시간이 지났을 때 할 일
+}
+```
+
+위는 설명용 코드 조각입니다. 다음 단계의 전체 스케치를 업로드하세요.
+
+<Callout title="시간은 unsigned long, 비교는 뺄셈으로">
+
+시간은 `unsigned long`에 저장합니다. Uno에서 millis()는 약 49.7일 뒤 0으로 돌아옵니다. 이 수업처럼 짧은 간격을 `now - changedAt >= interval`로 확인하면 숫자가 돌아오는 경계에서도 경과 시간을 계산할 수 있어요. `now == 3000`처럼 정확한 한 순간만 검사하면 그 순간을 놓칠 수 있습니다.
+
+</Callout>
+
+</LessonStep>
+<LessonStep id="red-blink">
+
+<Wiring>
+
+**신호등 모듈의 왼쪽부터** Ground(GND) · Red(R) · Yellow(Y) · Green(G)
+
+**기본 예제 연결** Ground → Arduino GND · Red → D13 (Yellow·Green은 이 예제에서 사용하지 않아요.)
+
+**시리얼 모니터** 115200 baud
+
+</Wiring>
+
+이 페이지는 기존 수업의 **신호등 모듈** 기준입니다.
+
+<CodeSample filename="millis_traffic_red.ino">
+
+```cpp
+// millis() 기본: 신호등 모듈의 빨간불을 1초마다 켜고 끄기
+const int redPin = 13;
+const unsigned long interval = 1000;
+unsigned long previousTime = 0;
+bool redOn = true;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(redPin, OUTPUT);
+  digitalWrite(redPin, HIGH);
+  previousTime = millis();
+}
+
+void loop() {
+  unsigned long now = millis();
+  if (now - previousTime >= interval) {
+    previousTime = now;
+    redOn = !redOn;
+    digitalWrite(redPin, redOn ? HIGH : LOW);
+    Serial.print("changed at(ms):");
+    Serial.println(now);
+  }
+  // 기다리는 동안에도 loop()는 계속 반복됩니다.
+}
+```
+
+</CodeSample>
+
+### 네 줄을 연결해 읽어보세요
+
+| 코드 | 하는 일 |
+| --- | --- |
+| `unsigned long now = millis()` | 현재 시각 읽기 |
+| `now - previousTime >= interval` | 마지막 변화부터 정한 간격이 지났는지 확인 |
+| `previousTime = now` | 다음 계산을 위해 변화 시각 갱신 |
+| `redOn = !redOn` | 켜짐·꺼짐 상태 반전 |
+
+1초마다 상태가 바뀌므로 켜짐 1초 + 꺼짐 1초, 전체 깜빡임 주기는 약 2초입니다. `interval`을 500, 2000으로 바꿔 비교해 보세요. 시리얼 출력도 불빛이 바뀔 때만 실행합니다.
+
+</LessonStep>
+<LessonStep id="traffic">
+
+<Wiring>
+
+**신호등 모듈의 왼쪽부터** Ground(GND) · Red(R) · Yellow(Y) · Green(G)
+
+| 모듈 핀 (왼쪽 → 오른쪽) | Arduino 연결 |
+| --- | --- |
+| Ground | GND |
+| Red | D13 |
+| Yellow | D12 |
+| Green | D11 |
+
+</Wiring>
+
+빨강은 0.5초, 노랑은 1초, 초록은 1.5초마다 켜짐·꺼짐을 바꿉니다. **다른 색의 차례를 기다리지 않고 각자 동작**하므로 여러 불빛이 함께 켜지거나 꺼질 수 있어요. 앞 예제와 별개의 전체 스케치입니다.
+
+<CodeSample filename="millis_traffic_independent.ino">
+
+```cpp
+// millis(): 세 불빛을 각자의 간격으로 깜빡이기
+// 왼쪽부터 Ground-GND, Red-D13, Yellow-D12, Green-D11
+const int redPin = 13;
+const int yellowPin = 12;
+const int greenPin = 11;
+
+const unsigned long redInterval = 500;
+const unsigned long yellowInterval = 1000;
+const unsigned long greenInterval = 1500;
+
+unsigned long redChangedAt = 0;
+unsigned long yellowChangedAt = 0;
+unsigned long greenChangedAt = 0;
+
+bool redOn = false;
+bool yellowOn = false;
+bool greenOn = false;
+
+void setup() {
+  pinMode(redPin, OUTPUT);
+  pinMode(yellowPin, OUTPUT);
+  pinMode(greenPin, OUTPUT);
+  digitalWrite(redPin, LOW);
+  digitalWrite(yellowPin, LOW);
+  digitalWrite(greenPin, LOW);
+
+  unsigned long now = millis();
+  redChangedAt = now;
+  yellowChangedAt = now;
+  greenChangedAt = now;
+}
+
+void loop() {
+  unsigned long now = millis();
+
+  if (now - redChangedAt >= redInterval) {
+    redChangedAt = now;
+    redOn = !redOn;
+    digitalWrite(redPin, redOn ? HIGH : LOW);
+  }
+
+  if (now - yellowChangedAt >= yellowInterval) {
+    yellowChangedAt = now;
+    yellowOn = !yellowOn;
+    digitalWrite(yellowPin, yellowOn ? HIGH : LOW);
+  }
+
+  if (now - greenChangedAt >= greenInterval) {
+    greenChangedAt = now;
+    greenOn = !greenOn;
+    digitalWrite(greenPin, greenOn ? HIGH : LOW);
+  }
+}
+```
+
+</CodeSample>
+
+### 색마다 시각과 상태를 따로 기억해요
+
+| 불빛 | 마지막으로 바뀐 시각 | 바뀌는 간격 | 현재 켜짐 여부 |
+| --- | --- | --- | --- |
+| 빨강 | redChangedAt | redInterval = 500ms | redOn |
+| 노랑 | yellowChangedAt | yellowInterval = 1000ms | yellowOn |
+| 초록 | greenChangedAt | greenInterval = 1500ms | greenOn |
+
+`now`에는 이번 `loop()`에서 `millis()`로 읽은 시각을 저장합니다. 여기에서 각 불빛의 마지막 변화 시각을 빼면, 그 불빛이 바뀐 뒤 얼마나 지났는지 알 수 있어요. 정한 간격이 지나면 해당 불빛의 켜짐·꺼짐을 바꾸고, 마지막 변화 시각을 `now`로 갱신합니다.
+
+### if문 세 개를 각각 확인해요
+
+`else if`로 묶지 않고 독립된 `if` 세 개를 사용합니다. 여러 불빛을 바꿀 시점이 겹쳐도, 각 `if`문을 차례로 확인해 해당 불빛을 모두 바꿀 수 있어요.
+
+| 시작 후 지난 시간 (이상적인 예) | 빨강 | 노랑 | 초록 |
+| --- | --- | --- | --- |
+| 0초 | 꺼짐 | 꺼짐 | 꺼짐 |
+| 0.5초 | 켜짐 | 꺼짐 | 꺼짐 |
+| 1초 | 꺼짐 | 켜짐 | 꺼짐 |
+| 1.5초 | 켜짐 | 켜짐 | 켜짐 |
+| 2초 | 꺼짐 | 꺼짐 | 켜짐 |
+| 3초 | 꺼짐 | 켜짐 | 꺼짐 |
+
+실제 전환 시점에는 반복문 실행 시간에 따른 작은 차이가 있습니다. 같은 시간대에 여러 불빛이 바뀌는 모습을 관찰하세요. 표의 간격은 켜짐·꺼짐을 한 번 바꾸는 시간이며, 전체 깜빡임 주기는 각각 그 두 배입니다.
+
+- `redInterval`만 2000으로 바꿔 보세요. 노랑과 초록의 깜빡임 간격은 유지되나요?
+- 한 타이머가 기다리는 동안에도 다른 불빛의 조건을 확인한다는 점을 찾아보세요.
+
+<Callout title="기다리지 않고 여러 일을 처리해요">
+
+이런 방식이 millis()를 사용하는 이유입니다. loop()는 위에서 아래로 빠르게 반복되며 세 타이머를 번갈아 확인합니다. CPU가 세 명령을 정확히 같은 순간에 실행하는 것은 아니지만, delay()로 서로를 기다리게 하지 않아 여러 불빛이 함께 동작하는 것처럼 보입니다.
+
+</Callout>
+
+</LessonStep>

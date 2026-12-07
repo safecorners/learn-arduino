@@ -1,0 +1,466 @@
+export const lesson = {
+  "slug": "day-06",
+  "day": 6,
+  "title": "버튼과 디바운싱",
+  "subtitle": "누르는 순간을 발견하고, 상태를 기억해요.",
+  "headline": [
+    "작은 버튼 하나로,",
+    "코드에 반응을 더하다."
+  ],
+  "description": "버튼을 읽고, 시간을 재고, 빛을 바꿔보세요. 직접 연결하며 배우는 오늘의 아두이노 코드입니다.",
+  "keywords": [
+    "digitalRead",
+    "상태 변수",
+    "millis",
+    "디바운싱"
+  ],
+  "materials": [
+    "Arduino Uno · USB 케이블",
+    "버튼 모듈 · 신호등 LED 모듈",
+    "브레드보드 · 점퍼선",
+    "Arduino IDE · 시리얼 모니터"
+  ],
+  "steps": [
+    {
+      "id": "read",
+      "title": "버튼의 신호 읽기",
+      "description": "누르기 전과 후, 숫자는 어떻게 달라질까요?",
+      "tag": "시작하기",
+      "checks": [
+        {
+          "id": "read-1",
+          "label": "버튼 모듈의 S·VCC·GND를 배선대로 연결했어요."
+        },
+        {
+          "id": "read-2",
+          "label": "시리얼 모니터에서 평소 값과 눌렀을 때의 값을 기록했어요."
+        }
+      ]
+    },
+    {
+      "id": "edge",
+      "title": "누르는 순간 찾기",
+      "description": "버튼을 누를 때마다 LED의 상태를 바꿔요.",
+      "tag": "상태 변수",
+      "checks": [
+        {
+          "id": "edge-1",
+          "label": "측정한 눌림값에 맞춰 PRESSED를 설정했어요."
+        },
+        {
+          "id": "edge-2",
+          "label": "LED가 반전되는 순간과 PRESS_COUNT를 관찰했어요."
+        }
+      ]
+    },
+    {
+      "id": "millis",
+      "title": "경과 시간 측정하기",
+      "description": "millis()로 1초가 지나는 과정을 확인해요.",
+      "tag": "시간 측정",
+      "checks": [
+        {
+          "id": "millis-1",
+          "label": "시리얼 모니터를 9600 baud로 맞췄어요."
+        },
+        {
+          "id": "millis-2",
+          "label": "현재 시간에서 이전 시간을 빼는 이유를 설명할 수 있어요."
+        }
+      ]
+    },
+    {
+      "id": "debounce",
+      "title": "흔들림 없이 한 번만",
+      "description": "30ms 동안 유지된 입력만 진짜 눌림으로 인정해요.",
+      "tag": "디바운싱",
+      "checks": [
+        {
+          "id": "debounce-1",
+          "label": "방금 읽은 값·이전 값·확정된 값의 역할을 구분했어요."
+        },
+        {
+          "id": "debounce-2",
+          "label": "여러 번 눌러 LED가 한 번씩 반전되는지 확인했어요."
+        }
+      ]
+    },
+    {
+      "id": "blink",
+      "title": "기다리지 않고 깜빡이기",
+      "description": "delay() 없이 LED를 1초마다 바꿔보세요.",
+      "tag": "선택 활동",
+      "checks": [
+        {
+          "id": "blink-1",
+          "label": "delay() 없이 LED가 1초마다 바뀌는 것을 확인했어요."
+        },
+        {
+          "id": "blink-2",
+          "label": "interval을 바꾸고 깜빡이는 간격을 비교했어요."
+        }
+      ],
+      "optional": true
+    }
+  ]
+};
+
+<LessonStep id="read">
+
+버튼을 누르면 아두이노에는 어떤 값이 들어올까요? 먼저 코드를 업로드하고 **시리얼 모니터에서 직접 측정**해 봅시다.
+
+<Wiring>
+
+**버튼 모듈**　S → D7　·　VCC → 5V　·　GND → GND
+
+**시리얼 모니터**　115200 baud
+
+</Wiring>
+
+<CodeSample filename="button_module_read.ino">
+
+```cpp
+// 실제 6일차 1단계: 버튼 모듈의 평상시 값과 눌림값 확인
+// 회로: 버튼 모듈 S-D7, VCC-5V, GND-GND
+
+const int buttonPin = 7;
+
+void setup() {
+  Serial.begin(115200);
+
+  // 버튼 모듈에는 보통 풀업 또는 풀다운 저항이 들어 있습니다.
+  pinMode(buttonPin, INPUT);
+}
+
+void loop() {
+  int buttonState = digitalRead(buttonPin);
+
+  Serial.print("button:");
+  Serial.println(buttonState);
+
+  delay(100);
+}
+```
+
+</CodeSample>
+
+<Callout title="누르면 항상 1일까요?">
+
+버튼 모듈마다 다릅니다. 평소 값과 눌렀을 때의 값을 기록하세요. 다음 단계의 `PRESSED`는 **내가 측정한 눌림값**으로 설정합니다. 눌렀을 때 1이면 `HIGH`, 0이면 `LOW`예요.
+
+</Callout>
+
+버튼 모듈은 `INPUT`을 사용합니다. 저항이 없는 일반 버튼을 D7과 GND 사이에 연결할 때만 `INPUT_PULLUP`으로 바꾸고, 눌림값을 `LOW`로 설정하세요.
+
+</LessonStep>
+
+<LessonStep id="edge">
+
+버튼을 길게 누르고 있어도 **누르기 시작한 순간에 한 번만** LED 상태를 바꿉니다. 현재 값과 이전 값을 비교하고, LED 상태는 `ledState`라는 별도 변수에 기억해요.
+
+<Wiring>
+
+**버튼 모듈**　S → D7　·　VCC → 5V　·　GND → GND
+
+**신호등 모듈**　R → D11　·　GND → GND
+
+**시리얼 모니터**　115200 baud
+
+</Wiring>
+
+<CodeSample filename="button_toggle_edge.ino">
+
+```cpp
+// 실제 6일차 2단계: 버튼을 누르는 순간에 LED 상태 바꾸기
+// 회로: 버튼 모듈 S-D7, VCC-5V, GND-GND
+//       신호등 모듈 R-D11, GND-GND
+// 이 코드는 디바운싱 전 예제입니다. 한 번 눌렀는데 여러 번 바뀌는지 관찰하세요.
+
+const int buttonPin = 7;
+const int ledPin = 11;
+
+// button_module_read로 확인한 값에 맞춰 HIGH 또는 LOW로 바꾸세요.
+const int PRESSED = HIGH;
+
+bool ledState = false;
+int lastButtonState;
+unsigned int pressCount = 0;
+
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(buttonPin, INPUT);
+  pinMode(ledPin, OUTPUT);
+
+  lastButtonState = digitalRead(buttonPin);
+  digitalWrite(ledPin, LOW);
+}
+
+void loop() {
+  int currentButtonState = digitalRead(buttonPin);
+
+  // 이전에는 눌리지 않았고 지금 눌렀다면, 바로 이 순간이 눌린 순간입니다.
+  if (currentButtonState == PRESSED && lastButtonState != PRESSED) {
+    pressCount++;
+
+    // 현재 LED 상태의 반대값을 다시 저장합니다.
+    // false였다면 true, true였다면 false가 됩니다.
+    ledState = !ledState;
+
+    Serial.print("PRESS_COUNT:");
+    Serial.println(pressCount);
+
+    if (ledState) {
+      digitalWrite(ledPin, HIGH);
+      Serial.println("LED:ON");
+    } else {
+      digitalWrite(ledPin, LOW);
+      Serial.println("LED:OFF");
+    }
+  }
+
+  lastButtonState = currentButtonState;
+}
+```
+
+</CodeSample>
+
+### `ledState = !ledState;`는 어떤 뜻일까요?
+
+현재 상태의 반대값을 다시 저장한다는 뜻입니다. `false`였다면 `true`, `true`였다면 `false`가 됩니다.
+
+<Callout title="한 번 눌렀는데 여러 번 바뀌나요?">
+
+이것은 디바운싱을 적용하기 전의 관찰용 예제입니다. `PRESS_COUNT`가 실제 누른 횟수보다 많이 증가하는지 확인하세요. 접점 튐이 관찰되지 않아도, 4단계에서 다른 버튼에도 대비하는 방법을 배웁니다.
+
+</Callout>
+
+</LessonStep>
+
+<LessonStep id="millis">
+
+`millis()`는 아두이노가 시작된 뒤 경과한 시간을 **밀리초(ms)** 단위로 알려줍니다. 1000ms는 1초예요. 현재 시간에서 이전에 기록한 시간을 빼면 그 사이의 경과 시간을 구할 수 있습니다.
+
+<Wiring>
+
+**준비**　Arduino Uno와 USB 케이블만 있어도 됩니다.
+
+**시리얼 모니터**　이 예제는 **9600 baud**로 바꾸세요.
+
+</Wiring>
+
+<CodeSample filename="millis_elapsed_time.ino">
+
+```cpp
+// 실제 6일차 3단계: millis()로 경과 시간 측정하기
+
+const unsigned long interval = 1000;
+unsigned long lastPrintTime = 0;
+
+void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  unsigned long currentTime = millis();
+
+  unsigned long elapsedTime =
+      currentTime - lastPrintTime;
+
+  Serial.print("경과 시간: ");
+  Serial.println(elapsedTime);
+
+  if (elapsedTime >= interval) {
+    Serial.println("1초가 지났습니다.");
+
+    lastPrintTime = currentTime;
+  }
+
+  delay(100);
+}
+```
+
+</CodeSample>
+
+### 시리얼 모니터에서 찾아보세요
+
+- 경과 시간이 약 100ms씩 늘어나는지 관찰하세요.
+- 약 1000ms가 지나면 “1초가 지났습니다.”가 나타납니다.
+- `lastPrintTime`을 갱신하면 그 순간부터 경과 시간을 다시 계산합니다.
+
+<Callout title="이번 delay(100)은 읽기 편하게 하기 위한 거예요">
+
+출력 속도를 늦춰 시간을 관찰하는 연습 코드입니다. 1초가 지났는지는 `elapsedTime >= interval`로 판단합니다. 선택 활동에서는 `delay()`를 완전히 없애봅니다.
+
+</Callout>
+
+</LessonStep>
+
+<LessonStep id="debounce">
+
+기계식 버튼은 접점이 닿는 아주 짧은 순간에 값이 흔들릴 수 있어요. 같은 값이 **30ms 이상 유지되었을 때만** 확정하면 안정적으로 버튼을 읽을 수 있습니다.
+
+<Wiring>
+
+**버튼 모듈**　S → D7　·　VCC → 5V　·　GND → GND
+
+**신호등 모듈**　R → D11　·　GND → GND
+
+**시리얼 모니터**　115200 baud로 다시 맞추세요.
+
+</Wiring>
+
+<CodeSample filename="button_toggle_debounce.ino">
+
+```cpp
+// 실제 6일차 4단계: 상태 변수 + 눌림 순간 감지 + 디바운싱
+// 회로: 버튼 모듈 S-D7, VCC-5V, GND-GND
+//       신호등 모듈 R-D11, GND-GND
+
+const int buttonPin = 7;
+const int ledPin = 11;
+
+// button_module_read로 확인한 값에 맞춰 HIGH 또는 LOW로 바꾸세요.
+const int PRESSED = HIGH;
+
+// 입력이 이 시간 동안 유지되어야 실제 상태 변화로 인정합니다.
+const unsigned long debounceTime = 30;
+
+bool ledState = false;
+int lastReading;
+// 디바운싱을 거쳐 확정한 버튼 상태입니다.
+int buttonState;
+unsigned long lastChangeTime = 0;
+
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(buttonPin, INPUT);
+  pinMode(ledPin, OUTPUT);
+
+  // 시작할 때 읽은 값을 이전값과 확정값의 처음 상태로 사용합니다.
+  lastReading = digitalRead(buttonPin);
+  buttonState = lastReading;
+  digitalWrite(ledPin, LOW);
+}
+
+void loop() {
+  // 이번 반복에서 사용할 현재 시간을 한 번 저장합니다.
+  unsigned long currentTime = millis();
+
+  // 방금 읽은 값입니다. 접점 튐 때문에 아직 믿을 수 없는 값일 수 있습니다.
+  int currentReading = digitalRead(buttonPin);
+
+  // 방금 읽은 값과 직전에 읽은 값이 다르면 버튼값이 변한 것입니다.
+  // 접점이 다시 튈 수 있으므로, 이 순간부터 안정화 시간을 다시 잽니다.
+  if (currentReading != lastReading) {
+    lastChangeTime = currentTime;
+  }
+
+  // 같은 값이 debounceTime 이상 유지되었을 때만 실제 변화로 인정합니다.
+  if (currentTime - lastChangeTime >= debounceTime &&
+      currentReading != buttonState) {
+    buttonState = currentReading;
+
+    // 안정된 상태가 '눌림'으로 바뀐 순간에 LED 상태를 한 번만 반전합니다.
+    if (buttonState == PRESSED) {
+      ledState = !ledState;
+
+      if (ledState) {
+        digitalWrite(ledPin, HIGH);
+        Serial.println("LED:ON");
+      } else {
+        digitalWrite(ledPin, LOW);
+        Serial.println("LED:OFF");
+      }
+    }
+  }
+
+  // 이번에 읽은 값은 다음 loop()에서 '직전에 읽은 값'이 됩니다.
+  lastReading = currentReading;
+}
+```
+
+</CodeSample>
+
+### 세 가지 버튼값을 구분해요
+
+| 변수 | 기억하는 것 |
+| --- | --- |
+| `currentReading` | 이번 반복에서 방금 읽은 값 |
+| `lastReading` | 직전 반복에서 읽은 값 |
+| `buttonState` | 30ms 이상 유지되어 확정한 값 |
+| `currentTime` | 이번 반복에서 한 번 저장한 현재 시각 |
+| `lastChangeTime` | 읽은 값이 마지막으로 바뀐 시각 |
+| `ledState` | 현재 LED가 켜져 있는지 |
+
+<Callout title="프로젝트에는 이 구조를 사용해요">
+
+측정한 눌림값에 맞게 `PRESSED`를 설정하고, 버튼을 짧게·길게 눌러보세요. 확정된 상태가 눌림으로 바뀌는 순간에만 LED 상태를 반전합니다.
+
+</Callout>
+
+</LessonStep>
+
+<LessonStep id="blink">
+
+시간이 남았다면 도전해 보세요. `delay()`로 프로그램을 멈추지 않고도 LED를 일정한 간격으로 깜빡일 수 있습니다.
+
+<Wiring>
+
+**신호등 모듈**　R → D11　·　GND → GND
+
+**시리얼 모니터**　115200 baud
+
+</Wiring>
+
+<CodeSample filename="millis_interval_blink.ino">
+
+```cpp
+// 실제 6일차 3단계: millis()로 일정한 시간 간격 만들기
+// 회로: 신호등 모듈 R-D11, GND-GND
+// delay()를 사용하지 않고 1초마다 LED 상태를 바꿉니다.
+
+const int ledPin = 11;
+
+// LED 상태를 바꿀 시간 간격: 1000ms = 1초
+const unsigned long interval = 1000;
+
+bool ledState = false;
+unsigned long previousTime = 0;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(ledPin, OUTPUT);
+  digitalWrite(ledPin, LOW);
+}
+
+void loop() {
+  // 아두이노가 시작된 뒤 지금까지의 경과 시간
+  unsigned long currentTime = millis();
+
+  // 현재 시간 - 이전 시간 = 경과 시간
+  // 경과 시간이 interval 이상이면 LED 상태를 바꿉니다.
+  if (currentTime - previousTime >= interval) {
+    previousTime = currentTime;
+    ledState = !ledState;
+
+    if (ledState) {
+      digitalWrite(ledPin, HIGH);
+      Serial.println("LED:ON");
+    } else {
+      digitalWrite(ledPin, LOW);
+      Serial.println("LED:OFF");
+    }
+  }
+
+  // delay()가 없으므로 다음 코드를 계속 실행할 수 있습니다.
+  // 이 예제에서는 시리얼 입력이나 센서 읽기를 이 자리에 추가할 수 있습니다.
+}
+```
+
+</CodeSample>
+
+`interval`을 500, 1000, 2000으로 바꿔 비교해 보세요. 여기서 `interval`은 **LED 상태가 한 번 바뀌는 간격**입니다. 한 번 켜졌다 꺼지는 전체 주기는 이 값의 두 배예요.
+
+</LessonStep>

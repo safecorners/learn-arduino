@@ -1,0 +1,178 @@
+export const lesson = {
+  "slug": "day-02",
+  "day": 2,
+  "title": "코드로 신호등 켜기",
+  "subtitle": "켜고 끄는 명령을 연결해, 나만의 순서를 만들어요.",
+  "headline": [
+    "빨강, 노랑, 초록.",
+    "빛에 순서를 주다."
+  ],
+  "description": "세 가지 불빛을 코드로 제어해 보세요. 켜기, 기다리기, 끄기를 연결하면 나만의 신호등 패턴이 됩니다.",
+  "keywords": [
+    "digitalWrite",
+    "pinMode",
+    "delay",
+    "순차 실행"
+  ],
+  "materials": [
+    "Arduino Uno · 데이터 USB 케이블",
+    "Arduino IDE",
+    "신호등 LED 모듈 · 점퍼선"
+  ],
+  "steps": [
+    {
+      "id": "output",
+      "title": "빨간불부터 제어하기",
+      "description": "전원 대신 D11 핀으로 LED를 켜고 꺼요.",
+      "tag": "디지털 출력",
+      "exampleCount": 1,
+      "checks": [
+        {
+          "id": "output-1",
+          "label": "신호등 모듈 R을 D11, GND를 GND에 연결했어요."
+        },
+        {
+          "id": "output-2",
+          "label": "HIGH·LOW에 따라 빨간불이 켜지고 꺼지는 것을 확인했어요."
+        }
+      ]
+    },
+    {
+      "id": "sequence",
+      "title": "세 가지 불빛에 순서 주기",
+      "description": "빨강 → 초록 → 노랑 순서로 불빛이 바뀌어요.",
+      "tag": "순차 실행",
+      "exampleCount": 1,
+      "checks": [
+        {
+          "id": "sequence-1",
+          "label": "R·Y·G 연결과 코드의 핀 번호가 맞는지 확인했어요."
+        },
+        {
+          "id": "sequence-2",
+          "label": "한 불빛을 끈 뒤 다음 불빛이 켜지는 순서를 설명했어요."
+        }
+      ]
+    },
+    {
+      "id": "pattern",
+      "title": "나만의 신호 패턴 만들기",
+      "description": "기다리는 시간과 명령 순서를 바꿔봐요.",
+      "tag": "직접 바꾸기",
+      "exampleCount": 0,
+      "checks": [
+        {
+          "id": "pattern-1",
+          "label": "바꿀 순서와 시간을 먼저 글로 적었어요."
+        },
+        {
+          "id": "pattern-2",
+          "label": "예상한 패턴이 나오도록 코드를 수정하고 업로드했어요."
+        }
+      ]
+    }
+  ]
+};
+
+<LessonStep id="output">
+
+1일차에는 전원에 연결해 불을 켰다면, 이제는 **출력 핀을 코드로 제어**합니다. Uno의 디지털 출력은 `HIGH`일 때 약 5V, `LOW`일 때 약 0V가 됩니다. 이 수업의 신호등 모듈은 HIGH에서 켜지는 모듈이에요.
+
+<Wiring>
+
+**신호등 모듈** R(빨강) → D11 · GND → GND
+
+USB 전원을 분리한 뒤 R에 연결했던 5V 선을 D11로 옮겨요.
+
+</Wiring>
+
+<CodeSample filename="traffic_red_blink.ino">
+
+```cpp
+// 2일차: 신호등 모듈의 빨간불 깜빡이기
+const int redPin = 11;
+
+void setup() {
+  pinMode(redPin, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(redPin, HIGH);
+  delay(1000);
+  digitalWrite(redPin, LOW);
+  delay(1000);
+}
+```
+
+</CodeSample>
+
+`redPin`은 핀 번호 11에 붙인 이름입니다. `pinMode(redPin, OUTPUT)`으로 출력을 준비하고, `digitalWrite()`로 켜짐과 꺼짐을 정해요.
+
+</LessonStep>
+
+<LessonStep id="sequence">
+
+명령은 위에서 아래로 차례대로 실행해요. 다음 불빛을 켜기 전에 지금 불빛을 끄면 한 번에 하나씩 켜지는 신호등을 만들 수 있습니다.
+
+<Wiring>
+
+**신호등 모듈** R → D11 · Y → D12 · G → D13 · GND → GND
+
+</Wiring>
+
+<CodeSample filename="traffic_sequence.ino">
+
+```cpp
+// 2일차: 빨강 3초 → 초록 3초 → 노랑 1초
+const int redPin = 11;
+const int yellowPin = 12;
+const int greenPin = 13;
+
+void setup() {
+  pinMode(redPin, OUTPUT);
+  pinMode(yellowPin, OUTPUT);
+  pinMode(greenPin, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(redPin, HIGH);
+  delay(3000);
+  digitalWrite(redPin, LOW);
+
+  digitalWrite(greenPin, HIGH);
+  delay(3000);
+  digitalWrite(greenPin, LOW);
+
+  digitalWrite(yellowPin, HIGH);
+  delay(1000);
+  digitalWrite(yellowPin, LOW);
+}
+```
+
+</CodeSample>
+
+노란불을 끈 다음에는 `loop()`의 처음으로 돌아가 빨간불을 켭니다. 초록불을 끄는 줄이 없다면 어떤 불빛들이 함께 켜질지 예상해 보세요.
+
+</LessonStep>
+
+<LessonStep id="pattern">
+
+앞 단계의 코드를 바탕으로 **순서와 시간을 먼저 설계**해 봅시다. 새 문법을 추가하지 않아도 다른 패턴을 만들 수 있어요.
+
+| 바꿔볼 것 | 내 계획 |
+| --- | --- |
+| 불빛이 켜지는 순서 | 색 이름을 차례로 적어요. |
+| 각 불빛이 켜지는 시간 | 초를 밀리초로 바꿔 적어요. |
+| 모든 불빛이 쉬는 시간 | 모두 끈 상태에서 delay를 넣을 위치를 찾아요. |
+
+명령을 옮길 때는 **켜기 → 기다리기 → 끄기**를 한 묶음으로 생각하세요. 실행 전에 예상한 패턴과 실제 불빛을 비교해 봅시다.
+
+<Callout title="불빛이 예상과 다르다면">
+
+모듈의 R·Y·G 표시와 D11·D12·D13 선을 먼저 확인해요. 다음으로 `HIGH`와 `LOW`, 기다리는 시간, 명령의 순서를 확인합니다.
+
+</Callout>
+
+버튼으로 LED를 제어하는 활동은 [6일차 버튼의 신호 읽기](/lessons/day-06#step-read)에서 이어집니다.
+
+</LessonStep>

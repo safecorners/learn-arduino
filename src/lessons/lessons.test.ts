@@ -12,10 +12,41 @@ import { progressOf } from '@/lib/progress';
 import { sketchLines, sketchSource, templateValues } from '@/lib/sketch';
 import layout from '@/scene/uno-layout.json';
 import { lessons, locate, unitLabel, units } from './index';
-import { defaults, isCircuitLesson, type CircuitLesson, type Lesson } from './types';
+import { defaults, isCircuitLesson, type Check, type CircuitLesson, type Lesson } from './types';
 
 const FIXTURES = fileURLToPath(new URL('./__fixtures__/sketches/', import.meta.url));
 const fixture = (file: string) => readFileSync(FIXTURES + file, 'utf8').replace(/\n$/, '');
+
+/** 원본 수업 문서. 원본 저장소의 web/content를 그대로 복사해 둔 곳이에요. */
+const DOCS = fileURLToPath(new URL('../../docs/10days-arduino/', import.meta.url));
+
+interface SourceStep {
+  id: string;
+  title: string;
+  tag: string;
+  checks: Check[];
+}
+
+interface SourceDay {
+  title: string;
+  subtitle: string;
+  steps: SourceStep[];
+  /** 문서에 실린 스케치: 파일 이름 → 코드 */
+  sketches: Map<string, string>;
+}
+
+/** 원본 수업 문서(day-NN.mdx) 하나에서 단계 목록과 스케치를 읽어요. */
+function sourceDay(day: number): SourceDay {
+  const text = readFileSync(`${DOCS}day-${String(day).padStart(2, '0')}.mdx`, 'utf8');
+  const meta = /^export const lesson = (\{[\s\S]*?\n\});?\s*$/m.exec(text);
+  if (!meta) throw new Error(`${day}일차 문서에서 단계 목록을 찾지 못했어요.`);
+  // scripts/sync-sketches.mjs와 같은 모양으로 찾아요.
+  const samples = text.matchAll(/<CodeSample filename="([a-z0-9_]+\.ino)">\s*```cpp\n([\s\S]*?)\n```\s*<\/CodeSample>/g);
+  return {
+    ...(JSON.parse(meta[1]) as Omit<SourceDay, 'sketches'>),
+    sketches: new Map([...samples].map(([, file, code]) => [file, code])),
+  };
+}
 
 const withSketch = lessons.filter((lesson) => lesson.code !== undefined);
 const circuits = lessons.filter(isCircuitLesson);
@@ -121,6 +152,35 @@ describe('원본 스케치', () => {
   it('원본 스케치 파일과 수업이 하나씩 짝을 이뤄요', () => {
     const files = readdirSync(FIXTURES).sort();
     expect(sourced.map((lesson) => lesson.source!.file!).sort()).toEqual(files);
+  });
+});
+
+describe('원본 수업 문서 (docs/10days-arduino)', () => {
+  const ported = lessons.filter((lesson) => lesson.source);
+  const days = units.filter((unit) => unit.day !== undefined);
+  const stepOf = ({ source }: Lesson) => sourceDay(source!.day).steps.find((step) => step.id === source!.step);
+  /** 원본 단계 하나가 수업 하나로 옮겨졌나요? */
+  const alone = ({ source }: Lesson) =>
+    ported.filter((other) => other.source!.day === source!.day && other.source!.step === source!.step).length === 1;
+
+  it.each(days.map((unit) => [unit.id, unit] as const))('%s: 묶음의 제목과 설명이 문서와 같아요', (_id, unit) => {
+    const { title, subtitle } = sourceDay(unit.day!);
+    expect([unit.title, unit.subtitle]).toEqual([title, subtitle]);
+  });
+
+  it.each(each(ported))('%s: 가리키는 단계가 그 일차의 문서에 있어요', (_id, lesson) => {
+    expect(locate(lesson).unit.day).toBe(lesson.source!.day);
+    expect(stepOf(lesson), `${lesson.source!.day}일차 ${lesson.source!.step}`).toBeDefined();
+  });
+
+  it.each(each(ported.filter(alone)))('%s: 제목, 꼬리표, 확인 항목이 그 단계와 같아요', (_id, lesson) => {
+    const { title, tag, checks } = stepOf(lesson)!;
+    expect({ title: lesson.title, tag: lesson.tag, checks: lesson.checks }).toEqual({ title, tag, checks });
+  });
+
+  it.each(each(ported.filter((lesson) => lesson.source!.file)))('%s: 비교용 스케치가 문서에 실린 스케치와 같아요', (_id, lesson) => {
+    const { day, file } = lesson.source!;
+    expect(fixture(file!)).toBe(sourceDay(day).sketches.get(file!));
   });
 });
 

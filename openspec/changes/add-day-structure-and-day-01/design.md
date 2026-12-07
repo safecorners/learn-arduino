@@ -84,7 +84,7 @@ program: (ctx) => createProgram(ctx, {
 진도는 선택 수업(`optional`)을 뺀 수업으로 셉니다. "더 해 보기"의 `knob`, `servo`는 원본 수업에 없는 수업이라 선택 수업으로 둡니다. 묶음 머리글의 수는 선택 수업까지 넣어 셉니다.
 
 ### 11. 테스트는 Node에서, 3D 없이
-`vitest`(환경 `node`, `@` 별칭)만 추가합니다. 테스트는 `footprint`, `planWiring`, 그물 검사, `create()`로 만든 장치와 `program()`만 쓰고 `build()`는 부르지 않습니다. 원본 스케치는 `scripts/sync-sketches.mjs`로 원본 MDX에서 뽑아 `src/lessons/__fixtures__/sketches/`에 두고 글자 그대로 비교합니다.
+`vitest`(환경 `node`, `@` 별칭)만 추가합니다. 테스트는 `footprint`, `planWiring`, 그물 검사, `create()`로 만든 장치와 `program()`만 쓰고 `build()`는 부르지 않습니다. 원본 수업 문서는 `docs/10days-arduino/`에 그대로 복사해 둡니다. 원본 스케치는 `scripts/sync-sketches.mjs`로 이 문서에서 뽑아 `src/lessons/__fixtures__/sketches/`에 두고 글자 그대로 비교하고, 수업의 제목·꼬리표·확인 항목도 문서의 단계와 비교합니다.
 - Next 문서(`guides/testing/vitest.md`)는 jsdom과 Testing Library를 함께 권하지만, 이번 테스트는 컴포넌트를 그리지 않으므로 넣지 않습니다. 화면은 브라우저에서 확인합니다.
 
 ### 12. 신호등 모듈의 모양

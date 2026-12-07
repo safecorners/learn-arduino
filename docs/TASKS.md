@@ -36,13 +36,14 @@
 - [x] 모듈 보기 / 브레드보드 보기 전환
 - [x] 스케치를 옮겨 쓰는 실행 도우미(`createProgram`)
 - [x] 테스트(vitest): 목록, 템플릿, 원본 일치, 실행 줄, 배선
+- [x] 원본 수업 문서를 저장소로 가져오기 (`docs/10days-arduino/`: 1~9일차, 부품 도감, 9일차 그림)
 - [ ] 3D 직접 조작: 끌기 (4일차)
 - [ ] 3D 직접 조작: 누르기, 접점 튐 (6일차)
 - [ ] 소리와 음소거 (7일차)
 
 ## 수업
 
-원본: `10days-arduino-teacher/web/content/day-NN.mdx`. 괄호 안은 원본 스케치입니다.
+원본: [`docs/10days-arduino/day-NN.mdx`](10days-arduino/README.md) (원본 저장소의 `web/content`를 그대로 복사한 것). 괄호 안은 원본 스케치입니다.
 
 ### 1일차 · 회로와 첫 업로드
 - [x] `circuit` 전기가 흐르는 길 만들기 (스케치 없음)

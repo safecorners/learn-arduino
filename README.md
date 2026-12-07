@@ -50,10 +50,11 @@ src/
                키트 모듈(modules), 안내 표시(callout), 윤곽선 후처리(OutlinePass)
   lib/         코드 템플릿 해석과 문법 강조(sketch), 완료 판정과 진도(progress), 작은 상태 저장소(store), localStorage 저장(persist)
 scripts/extract-board.mjs   공식 보드 설계 파일 → src/scene/uno-layout.json
-scripts/sync-sketches.mjs   원본 수업의 MDX → src/lessons/__fixtures__/sketches/
+scripts/sync-sketches.mjs   원본 수업 문서의 스케치 → src/lessons/__fixtures__/sketches/
 vendor/arduino-uno-r3/      Arduino UNO R3 EAGLE 보드 파일 (CC BY-SA 4.0)
 openspec/                   변경 제안과 스펙 (OpenSpec). 일차마다 변경 하나
 docs/TASKS.md               수업 이관 작업 현황
+docs/10days-arduino/        원본 수업 문서 (1~9일차 MDX, 부품 도감). 그대로 복사한 것이라 여기서는 고치지 않음
 ```
 
 React는 화면(UI)만 그리고, 3D 장면과 시뮬레이션(`scene/`, `sim/`, `lessons/`, `circuit/`)은 React를 모르는 일반 TypeScript 모듈입니다.
@@ -66,10 +67,11 @@ React는 화면(UI)만 그리고, 3D 장면과 시뮬레이션(`scene/`, `sim/`,
 `npm test`는 Node에서 돌고 WebGL이 필요 없습니다. 장치와 수업의 동작은 3D 부품 없이도 실행되기 때문입니다.
 - 수업 목록: id가 겹치지 않고, 예전 id와 주소가 그대로인지
 - 스케치: 자리표시자가 모두 채워지고, 기본값을 채운 코드가 원본 `.ino`와 글자 하나까지 같은지
+- 원본 수업 문서(`docs/10days-arduino/`): 수업의 제목, 꼬리표, 확인 항목이 문서의 단계와 같고, 비교용 스케치가 문서에 실린 스케치와 같은지
 - 회로: 전선이 실제 보드 핀에 하나씩 꽂히고, 브레드보드 회로에 없는 구멍, 겹친 구멍, 단락, 뜬 다리가 없는지
 - 실행: 가상 시간으로 돌렸을 때 핀이 스케치대로 바뀌고, 강조하는 줄이 스케치에 있는지
 
-원본 수업의 스케치가 바뀌면 `node scripts/sync-sketches.mjs <10days-arduino-teacher 경로> <일차>`로 비교용 파일을 다시 뽑습니다.
+원본 수업 문서는 `docs/10days-arduino/`에 있습니다. 원본이 바뀌면 그 문서를 다시 복사하고 `node scripts/sync-sketches.mjs <일차>`로 비교용 스케치를 다시 뽑습니다.
 
 ## 렌더링
 - **보드:** Arduino UNO R3 공식 EAGLE 설계 파일에서 기판 외곽선, 고정 구멍, 부품 위치, 패드, 배선, 비아, 실크스크린을 뽑아 실측 배치로 그립니다. 부품 생김새는 교육용 일러스트에 맞게 단순화했고, 상표(이름, 로고)는 넣지 않았습니다.
@@ -110,6 +112,6 @@ Arduino는 Arduino SA의 상표이며, 이 프로젝트는 Arduino와 관련이 
    - `mount({ stage, values, setValue })`: 부품과 전선을 배치하고 `{ setValues, start, update, stop, dispose }`를 반환합니다.
      실제 부품은 `stage.lessonGroup`에, 각도판이나 이름표 같은 안내 표시는 `stage.overlay`에 넣어요 (윤곽선 없이 맨 위에 그려요).
 4. 그 묶음의 `index.ts`에 있는 `lessons`에 추가합니다 (새 묶음이면 `src/lessons/index.ts`의 `units`에도). `/lessons/<id>` 주소와 페이지 제목, 설명은 자동으로 만들어집니다.
-5. 원본 스케치가 있으면 `scripts/sync-sketches.mjs`로 비교용 파일을 뽑고 `npm test`로 확인합니다.
+5. 원본 수업(`docs/10days-arduino/day-NN.mdx`)에서 옮긴 수업이면 `source`에 일차와 단계를 적고, 스케치가 있으면 `node scripts/sync-sketches.mjs <일차>`로 비교용 파일을 뽑은 뒤 `npm test`로 확인합니다.
 
 참고한 앱의 분석은 `docs/reference-app-analysis.md`에 있습니다.

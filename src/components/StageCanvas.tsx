@@ -1,0 +1,45 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { Stage } from '@/scene/stage';
+
+const LABEL = '3D 회로 화면이에요. 드래그로 회전, 오른쪽 드래그로 이동, 스크롤로 확대해요.';
+
+/**
+ * Three.js 장면을 띄우고, 준비되면 onReady로 Stage를 알려 줘요 (치울 때는 null).
+ * Stage는 캔버스와 WebGL 컨텍스트를 끝까지 쥐고 있어서, 캔버스를 여기서 직접 만들고 지워요.
+ * 그래야 effect가 다시 실행될 때마다(개발 모드, 코드 새로 고침) 깨끗한 캔버스에서 시작해요.
+ */
+export function StageCanvas({ onReady }: { onReady(stage: Stage | null): void }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const canvas = document.createElement('canvas');
+    canvas.id = 'scene';
+    canvas.setAttribute('aria-label', LABEL);
+    host.current!.append(canvas);
+
+    let stage: Stage;
+    try {
+      stage = new Stage(canvas);
+    } catch {
+      // WebGL을 쓸 수 없는 환경이에요. 설명과 코드는 계속 볼 수 있어요.
+      canvas.remove();
+      setFailed(true);
+      return;
+    }
+    onReady(stage);
+    return () => {
+      onReady(null);
+      stage.dispose();
+      canvas.remove();
+    };
+  }, [onReady]);
+
+  return (
+    <div className="stage-view" ref={host}>
+      {failed ? <p className="stage-error">이 브라우저에서는 3D 화면(WebGL)을 열 수 없어요.</p> : null}
+    </div>
+  );
+}

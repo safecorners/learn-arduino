@@ -90,6 +90,7 @@ export interface Lesson {
   /** board: 보드만 크게, direct: 보드와 부품을 바로 연결, bench: 보드와 브레드보드 (기본) */
   view?: StageView;
   summary: string;
+  /** 백틱(`)으로 감싼 부분은 코드로 보여 줘요. */
   tips: string[];
   params: Param[];
   /** {{key}} 자리표시자가 들어간 아두이노 코드 템플릿 */

@@ -24,9 +24,9 @@ export const blink: Lesson = {
   summary:
     '첫 번째 회로예요. 13번 핀에 연결한 LED를 켰다(HIGH) 껐다(LOW) 하고, 그 사이에 잠깐 기다리면 LED가 깜빡여요.',
   tips: [
-    '<code>pinMode()</code>로 핀을 출력으로 정해요.',
-    '<code>digitalWrite()</code>는 핀을 5V(HIGH) 또는 0V(LOW)로 만들어요.',
-    '<code>delay()</code> 값을 바꿔 깜빡이는 속도를 조절해 보세요.',
+    '`pinMode()`로 핀을 출력으로 정해요.',
+    '`digitalWrite()`는 핀을 5V(HIGH) 또는 0V(LOW)로 만들어요.',
+    '`delay()` 값을 바꿔 깜빡이는 속도를 조절해 보세요.',
     '저항(220Ω)은 LED에 전류가 너무 많이 흐르지 않게 막아요.',
   ],
   params: [

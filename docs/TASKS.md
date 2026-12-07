@@ -11,8 +11,8 @@
 
 | # | 변경 | 브랜치 | PR | 상태 |
 |---|---|---|---|---|
-| 1 | `add-day-structure-and-day-01` | `feat/day-01-foundation` | [#2](https://github.com/safecorners/learn-arduino/pull/2) | 검토 중 |
-| 2 | `add-day-02-traffic-light` | `feat/day-02-traffic-light` | | 대기 |
+| 1 | `add-day-structure-and-day-01` | `feat/day-01-foundation` | [#2](https://github.com/safecorners/learn-arduino/pull/2) | 완료 |
+| 2 | `add-day-02-traffic-light` | `feat/day-02-traffic-light` | [#3](https://github.com/safecorners/learn-arduino/pull/3) | 검토 중 |
 | 3 | `add-day-03-pwm` | `feat/day-03-pwm` | | 대기 |
 | 4 | `add-day-04-light-sensor` | `feat/day-04-light-sensor` | | 대기 |
 | 5 | `add-day-05-smart-streetlight` | `feat/day-05-smart-streetlight` | | 대기 |
@@ -37,6 +37,7 @@
 - [x] 스케치를 옮겨 쓰는 실행 도우미(`createProgram`)
 - [x] 테스트(vitest): 목록, 템플릿, 원본 일치, 실행 줄, 배선
 - [x] 원본 수업 문서를 저장소로 가져오기 (`docs/10days-arduino/`: 1~9일차, 부품 도감, 9일차 그림)
+- [x] 브레드보드의 공통 GND 레일: 신호등 불빛 1~3개 (2일차)
 - [ ] 3D 직접 조작: 끌기 (4일차)
 - [ ] 3D 직접 조작: 누르기, 접점 튐 (6일차)
 - [ ] 소리와 음소거 (7일차)
@@ -51,9 +52,9 @@
 - [x] `blink` 깜빡이는 속도 바꾸기 (blink_timing) · 기존 수업
 
 ### 2일차 · 코드로 신호등 켜기
-- [ ] `traffic-red-blink` 빨간불부터 제어하기 (traffic_red_blink)
-- [ ] `traffic-sequence` 세 가지 불빛에 순서 주기 (traffic_sequence)
-- [ ] `traffic-pattern` 나만의 신호 패턴 만들기 (스케치 없음)
+- [x] `traffic-red-blink` 빨간불부터 제어하기 (traffic_red_blink)
+- [x] `traffic-sequence` 세 가지 불빛에 순서 주기 (traffic_sequence)
+- [x] `traffic-pattern` 나만의 신호 패턴 만들기 (원본 스케치 없음, 고른 순서와 시간으로 스케치를 만듦)
 
 ### 3일차 · PWM과 숨쉬는 LED
 - [ ] `pwm-brightness` 숫자로 밝기 조절하기 (pwm_brightness)
@@ -109,12 +110,17 @@
 
 | 일차 | 확정할 것 | 기본안 | 결정 |
 |---|---|---|---|
-| 1 | `blink`의 외부 LED(D13)와 색 선택 | 브레드보드 보기에 남김 | |
-| 1 | 첫 화면 `/` | 1일차 첫 수업 `circuit`(스케치 없음)으로 열림 | |
-| 1 | `circuit`을 처음 열었을 때 | USB 전원이 꺼진 상태, 브레드보드 보기 | |
-| 1 | 스케치 없는 수업의 완료 표시 | 확인 체크를 모두 하면 완료 | |
-| 1 | "더 해 보기"의 수업과 진도 | 선택 수업으로 두고 진도의 전체 수에 넣지 않음 | |
-| 2, 5 | 스케치 없는 `traffic-pattern`, `smart-light-condition` | 실험 값으로 코드를 만들어 보는 수업 | |
+| 1 | `blink`의 외부 LED(D13)와 색 선택 | 브레드보드 보기에 남김 | 기본안 (PR #2 머지) |
+| 1 | 첫 화면 `/` | 1일차 첫 수업 `circuit`(스케치 없음)으로 열림 | 기본안 (PR #2 머지) |
+| 1 | `circuit`을 처음 열었을 때 | USB 전원이 꺼진 상태, 브레드보드 보기 | 기본안 (PR #2 머지) |
+| 1 | 스케치 없는 수업의 완료 표시 | 확인 체크를 모두 하면 완료 | 기본안 (PR #2 머지) |
+| 1 | "더 해 보기"의 수업과 진도 | 선택 수업으로 두고 진도의 전체 수에 넣지 않음 | 기본안 (PR #2 머지) |
+| 2 | 스케치 없는 `traffic-pattern` | 고른 순서, 시간, 쉬는 시간으로 스케치를 만들어 실행. 한 번 실행하면 끝낸 수업 | |
+| 2 | `traffic-sequence`의 "초록불 끄는 줄 빼기" | 실험 값으로 넣음 (기본값은 원본 스케치 그대로) | |
+| 2 | 브레드보드 보기에서 불빛이 하나일 때 | 세 불빛일 때와 같은 자리에 꽂고 GND 레일을 씀 | |
+| 2 | 2일차 수업의 첫 보기 | 모듈 보기 | |
+| 2 | 스케치에 `Serial`이 없는 수업의 시리얼 모니터 | 핀이 바뀐 기록(`redPin(11) → HIGH`)을 보여 줌. 4일차에서 다시 정함 | |
+| 5 | 스케치 없는 `smart-light-condition` | 실험 값으로 코드를 만들어 보는 수업 | |
 | 4 | 스케치 없는 `light-measure` | 앞 수업의 회로를 다시 쓰고 측정값을 기록 | |
 | 4 | 시리얼 모니터의 통신 속도(115200, 9600) | 모니터에 속도를 표시 | |
 | 7 | 5V가 둘 이상 필요한 회로의 모듈 보기 | 브레드보드 전원 레일 사용 | |

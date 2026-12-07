@@ -1,0 +1,24 @@
+import type { SimIO } from '../lessons/types';
+import type { DeviceSpec, Footprint, Lead, Leg } from './types';
+
+/** 테스트용 장치: 정해 준 선과 다리만 가진, 아무 일도 하지 않는 장치예요. */
+export function fakeDevice(leads: Lead[], legs: Leg[] = []): DeviceSpec<null> {
+  const footprint: Footprint = { leads, legs, intro: '' };
+  return {
+    footprint: () => footprint,
+    create: () => ({ handle: null, reset() {}, build: () => null }),
+  };
+}
+
+/** 테스트용 화면: 로그, 강조한 줄, 핀 상태를 시간 순서대로 받아 적어요. */
+export function recordIO() {
+  const logs: string[] = [];
+  const lines: { snippet: string | null; nth: number }[] = [];
+  const pins: { name: string; level: number; mode: string }[] = [];
+  const io: SimIO = {
+    log: (text) => logs.push(text),
+    highlight: (snippet, nth = 0) => lines.push({ snippet, nth }),
+    pin: (name, level, mode) => pins.push({ name, level, mode }),
+  };
+  return { io, logs, lines, pins };
+}

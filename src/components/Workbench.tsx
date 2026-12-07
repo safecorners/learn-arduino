@@ -1,7 +1,21 @@
 'use client';
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { defaults, type Lesson, type Rig, type SimIO, type Value, type Values, type WireInfo } from '@/lessons/types';
+import { mountCircuit } from '@/circuit/assemble';
+import { pinLabel } from '@/circuit/pins';
+import type { CircuitView } from '@/circuit/types';
+import { stageViewOf, wiringOf } from '@/circuit/views';
+import {
+  defaults,
+  isCircuitLesson,
+  type Lesson,
+  type Rig,
+  type SceneContext,
+  type SimIO,
+  type Value,
+  type Values,
+  type WireInfo,
+} from '@/lessons/types';
 import { savedValues, usePersistent } from '@/lib/persist';
 import { sketchLines, sketchSource } from '@/lib/sketch';
 import { createStore, type Store } from '@/lib/store';
@@ -13,7 +27,6 @@ import { LessonInfo } from './LessonInfo';
 import { ParamPanel, type ParamPanelHandle } from './ParamPanel';
 import { NO_PINS, type PinStates } from './PinReadout';
 import { MAX_SERIAL_LINES, NO_LINES, SerialMonitor, type SerialLine } from './SerialMonitor';
-import { pinLabel } from './WiringPanel';
 
 /** 3D 장면에 올린 수업 하나: 부품(Rig)과 실행기(Runner), 그리고 Rig에 마지막으로 전한 값 */
 interface Sim {
@@ -44,8 +57,10 @@ function useLessonValues(lesson: Lesson) {
 
 interface WorkbenchProps {
   lesson: Lesson;
-  /** 수업 번호 (1부터) */
-  number: number;
+  /** 제목 위의 작은 글: 묶음과 순서 (예: "1일차 · 2/3") */
+  kicker: string;
+  /** 회로 보기(모듈, 브레드보드). 회로를 선언하지 않은 수업은 없어요. */
+  view: CircuitView | undefined;
   /** 3D 장면. 준비되기 전에는 null이에요. */
   stage: Stage | null;
   pins: Store<PinStates>;
@@ -57,7 +72,7 @@ interface WorkbenchProps {
  * 수업 하나의 오른쪽 패널(설명, 실험 값, 스케치)과 시뮬레이션이에요.
  * 수업마다 key를 달리해서 새로 만들기 때문에, 탭이나 실행 상태 같은 것은 수업을 옮기면 처음으로 돌아가요.
  */
-export function Workbench({ lesson, number, stage, pins, onStarted }: WorkbenchProps) {
+export function Workbench({ lesson, kicker, view, stage, pins, onStarted }: WorkbenchProps) {
   const { values, setValue, reset } = useLessonValues(lesson);
   const [runState, setRunState] = useState<RunState>('idle');
   const [flash, setFlash] = useState<Flash | null>(null);
@@ -73,8 +88,16 @@ export function Workbench({ lesson, number, stage, pins, onStarted }: WorkbenchP
   const paramPanel = useRef<ParamPanelHandle>(null);
 
   // effect 안에서 "지금" 값과 콜백을 읽어요. 값이 바뀔 때마다 부품을 다시 만들지 않으려는 거예요.
-  const mountRig = useEffectEvent((target: Stage) => ({ rig: lesson.mount(target, values), applied: values }));
+  const changeFromScene = useEffectEvent((key: string, value: Value) => handleChange(key, value));
+  const mountRig = useEffectEvent((target: Stage) => {
+    const ctx: SceneContext = { stage: target, values, setValue: changeFromScene };
+    // 회로를 선언한 수업은 선언대로 부품과 전선을 만들고(항상 보기가 있어요), 나머지는 수업이 직접 만들어요.
+    const rig = isCircuitLesson(lesson) ? mountCircuit(lesson, view ?? 'module', ctx) : lesson.mount(ctx);
+    return { rig, applied: values };
+  });
   const notifyStarted = useEffectEvent(() => onStarted(lesson.id));
+  // 배선 표는 3D 전선과 같은 계획에서 나와요. 보기를 바꾸면 함께 바뀌어요.
+  const wiring = useMemo(() => wiringOf(lesson, view), [lesson, view]);
 
   // 3D 장면에 부품을 올리고, 실행기를 화면(시리얼, 실행 줄, 핀 표시)과 이어요.
   useEffect(() => {
@@ -117,7 +140,7 @@ export function Workbench({ lesson, number, stage, pins, onStarted }: WorkbenchP
       onStarted: () => notifyStarted(),
     });
 
-    stage.setView(lesson.view ?? 'bench');
+    stage.setView(stageViewOf(lesson, view));
     const { rig, applied } = mountRig(stage);
     runner.setRig(rig);
     stage.setTick((now, dt) => runner.tick(now, dt));
@@ -134,7 +157,8 @@ export function Workbench({ lesson, number, stage, pins, onStarted }: WorkbenchP
       board.led('TX').setLevel(0);
       pins.set(NO_PINS);
     };
-  }, [stage, lesson, pins, serial, activeLine]);
+    // 보기(모듈, 브레드보드)를 바꾸면 부품을 그 보기로 다시 만들어요. 실행 중이었다면 멈춰요.
+  }, [stage, lesson, view, pins, serial, activeLine]);
 
   // 값이 바뀌면 3D 부품에도 알려요. 어디서 바뀌었든(슬라이더, 기본값, 저장된 값 불러오기) 여기 한 곳을 지나요.
   useEffect(() => {
@@ -191,9 +215,10 @@ export function Workbench({ lesson, number, stage, pins, onStarted }: WorkbenchP
   );
 
   const running = runState !== 'idle';
+  const hasSketch = lesson.code !== undefined;
   return (
     <aside className="panel" id="panel" ref={panel}>
-      <LessonInfo lesson={lesson} number={number} onPoint={pointPin} />
+      <LessonInfo lesson={lesson} kicker={kicker} wiring={wiring} onPoint={pointPin} />
 
       <section className="params" id="params" aria-labelledby="params-title" ref={paramsSection}>
         <div className="section-head">
@@ -202,34 +227,37 @@ export function Workbench({ lesson, number, stage, pins, onStarted }: WorkbenchP
             기본값
           </button>
         </div>
-        <ParamPanel ref={paramPanel} lesson={lesson} values={values} onChange={handleChange} />
+        <ParamPanel ref={paramPanel} lesson={lesson} values={values} view={view} onChange={handleChange} />
       </section>
 
-      <section className="sketch" id="sketch" aria-labelledby="sketch-title" ref={sketchSection}>
-        <div className="section-head">
-          <h3 id="sketch-title">스케치</h3>
-          <div className="actions">
-            <CopyButton getText={() => sketchSource(lesson, values)} />
-            <button
-              type="button"
-              className={running ? 'primary is-running' : 'primary'}
-              id="run-sketch"
-              disabled={!stage}
-              onClick={toggleRun}
-            >
-              {running ? '■ 멈춤' : '▶ 실행'}
-            </button>
+      {/* 스케치 없는 수업(회로만 꾸미는 수업)은 스케치와 실행 단추, 시리얼 모니터를 보여 주지 않아요. */}
+      {hasSketch ? (
+        <section className="sketch" id="sketch" aria-labelledby="sketch-title" ref={sketchSection}>
+          <div className="section-head">
+            <h3 id="sketch-title">스케치</h3>
+            <div className="actions">
+              <CopyButton getText={() => sketchSource(lesson, values)} />
+              <button
+                type="button"
+                className={running ? 'primary is-running' : 'primary'}
+                id="run-sketch"
+                disabled={!stage}
+                onClick={toggleRun}
+              >
+                {running ? '■ 멈춤' : '▶ 실행'}
+              </button>
+            </div>
           </div>
-        </div>
-        <CodePanel
-          lesson={lesson}
-          values={values}
-          flash={flash}
-          active={activeLine}
-          onParamClick={(key) => paramPanel.current?.focus(key)}
-        />
-        <SerialMonitor lines={serial} state={runState} />
-      </section>
+          <CodePanel
+            lesson={lesson}
+            values={values}
+            flash={flash}
+            active={activeLine}
+            onParamClick={(key) => paramPanel.current?.focus(key)}
+          />
+          <SerialMonitor lines={serial} state={runState} />
+        </section>
+      ) : null}
     </aside>
   );
 }

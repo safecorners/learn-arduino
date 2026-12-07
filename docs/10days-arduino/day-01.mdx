@@ -1,0 +1,170 @@
+export const lesson = {
+  "slug": "day-01",
+  "day": 1,
+  "title": "회로와 첫 업로드",
+  "subtitle": "전기가 흐르는 길을 만들고, 첫 코드를 보내요.",
+  "headline": [
+    "작은 불빛 하나로,",
+    "만들기의 첫걸음을."
+  ],
+  "description": "회로를 연결하고 보드에 첫 코드를 보내보세요. 내장 LED가 깜빡이면, 아두이노와의 첫 인사가 완성됩니다.",
+  "keywords": [
+    "회로",
+    "LED",
+    "setup",
+    "loop",
+    "delay"
+  ],
+  "materials": [
+    "Arduino Uno · 데이터 USB 케이블",
+    "Arduino IDE",
+    "브레드보드 · 점퍼선",
+    "LED · 220Ω 저항 또는 저항 내장 신호등 모듈"
+  ],
+  "steps": [
+    {
+      "id": "circuit",
+      "title": "전기가 흐르는 길 만들기",
+      "description": "코딩 없이 LED를 켜고, 회로가 이어진 길을 찾아요.",
+      "tag": "회로 기초",
+      "exampleCount": 0,
+      "checks": [
+        {
+          "id": "circuit-1",
+          "label": "전원을 분리하고 LED 극성·저항·GND 연결을 확인했어요."
+        },
+        {
+          "id": "circuit-2",
+          "label": "LED가 켜지는 닫힌 회로를 손가락으로 따라 설명했어요."
+        }
+      ]
+    },
+    {
+      "id": "upload",
+      "title": "내 첫 코드 업로드하기",
+      "description": "보드의 L 표시 LED를 1초 간격으로 깜빡여요.",
+      "tag": "첫 업로드",
+      "exampleCount": 1,
+      "checks": [
+        {
+          "id": "upload-1",
+          "label": "Arduino Uno와 연결된 포트를 선택하고 업로드했어요."
+        },
+        {
+          "id": "upload-2",
+          "label": "보드의 L 표시 LED가 켜졌다 꺼지는 것을 확인했어요."
+        }
+      ]
+    },
+    {
+      "id": "tempo",
+      "title": "깜빡이는 속도 바꾸기",
+      "description": "켜진 시간과 꺼진 시간을 따로 바꾸고 비교해요.",
+      "tag": "시간 바꾸기",
+      "exampleCount": 1,
+      "checks": [
+        {
+          "id": "tempo-1",
+          "label": "delay의 숫자 단위가 밀리초라는 것을 설명할 수 있어요."
+        },
+        {
+          "id": "tempo-2",
+          "label": "켜짐·꺼짐 시간을 바꾸고 예상과 실제 동작을 비교했어요."
+        }
+      ]
+    }
+  ]
+};
+
+<LessonStep id="circuit">
+
+전기가 흐르려면 전원에서 출발해 부품을 지나 GND로 돌아오는 **닫힌 길**이 필요해요. 전압은 전류를 흐르게 하는 전위차, 전류는 전하의 흐름, 저항은 그 흐름을 제한하는 성질입니다.
+
+<Wiring>
+
+**낱개 LED** Arduino 5V → 220Ω 저항 → LED의 + 다리 · LED의 − 다리 → GND
+
+**신호등 모듈로 실습할 때** 저항이 내장된 모듈의 R → 5V · GND → GND
+
+</Wiring>
+
+1. USB 전원을 빼고 배선합니다. 낱개 LED는 보통 긴 다리가 +이고, 몸체의 평평한 쪽이 −예요.
+2. 브레드보드의 같은 묶음에 속한 5개 구멍은 내부에서 이어져 있어요. 중앙 홈 양쪽은 서로 분리되어 있습니다. 전원 레일은 중간에 끊긴 제품도 있으니 연결 구조를 확인하세요.
+3. 저항과 LED를 연결한 뒤 USB 전원을 켜고 불빛을 관찰합니다.
+4. 전원을 뺀 뒤 연결 하나를 풀어보세요. 다시 전원을 켰을 때 왜 불이 꺼지는지 설명해 봅시다.
+
+<Callout title="LED와 저항은 한 팀">
+
+낱개 LED에는 전류를 제한할 저항이 필요해요. 신호등 모듈은 내장 저항 유무를 확인하세요. 5V와 GND를 직접 연결하지 말고, 배선을 바꿀 때는 먼저 USB 전원을 분리합니다.
+
+</Callout>
+
+</LessonStep>
+
+<LessonStep id="upload">
+
+이제 아두이노가 코드대로 움직이게 해봅시다. 아래 예제는 보드에 내장된 **L 표시 LED**를 사용하므로 외부 LED 회로가 없어도 실행할 수 있어요.
+
+1. [Arduino IDE](https://www.arduino.cc/en/software)를 설치하고 데이터 통신이 되는 USB 케이블로 보드를 연결해요.
+2. Arduino IDE에서 보드를 **Arduino Uno**, 포트를 연결한 보드로 선택해요.
+3. 새 스케치에 아래 코드를 전체 복사해 붙여넣고, 확인(컴파일) 후 업로드해요.
+
+<CodeSample filename="first_upload.ino">
+
+```cpp
+// 1일차: 보드에 내장된 L 표시 LED 깜빡이기
+void setup() {
+  pinMode(LED_BUILTIN, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(LED_BUILTIN, HIGH);
+  delay(1000);
+  digitalWrite(LED_BUILTIN, LOW);
+  delay(1000);
+}
+```
+
+</CodeSample>
+
+`setup()`은 보드가 시작될 때 한 번 실행합니다. `loop()`는 안에 있는 명령을 위에서 아래로 실행한 뒤 다시 처음으로 돌아가요. `HIGH`로 켜고, `LOW`로 끄고, `delay()`로 기다립니다.
+
+<Callout title="업로드가 막혔다면">
+
+보드와 포트 선택, USB 케이블을 차례로 확인해요. 포트가 없다면 케이블이 충전 전용인지 확인하고 선생님과 함께 보드에 맞는 드라이버 설치 여부를 살펴보세요.
+
+</Callout>
+
+</LessonStep>
+
+<LessonStep id="tempo">
+
+[3D 실습실에서 깜빡임 조절하기 →](/lab/blink)
+
+`delay(1000)`은 **1000밀리초, 즉 1초** 동안 기다린다는 뜻이에요. 이번에는 0.2초 켜고 0.8초 꺼봅시다. 한 번 켜졌다 꺼지는 데 걸리는 시간은 두 대기 시간을 합쳐 약 1초예요.
+
+<CodeSample filename="blink_timing.ino">
+
+```cpp
+// 1일차: 짧게 켜고, 길게 쉬기
+void setup() {
+  pinMode(LED_BUILTIN, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(LED_BUILTIN, HIGH);
+  delay(200);   // 0.2초 켜진 상태로 기다리기
+  digitalWrite(LED_BUILTIN, LOW);
+  delay(800);   // 0.8초 꺼진 상태로 기다리기
+}
+```
+
+</CodeSample>
+
+| 바꿀 값 | 실행 전에 예상하기 | 실행 후 확인하기 |
+| --- | --- | --- |
+| 두 delay를 모두 500으로 | 켜짐과 꺼짐 시간이 같을까요? | 불빛의 리듬을 말로 표현해요. |
+| 두 delay를 모두 100으로 | 더 빠를까요, 더 느릴까요? | 첫 코드와 속도를 비교해요. |
+| 200과 800의 위치 바꾸기 | 전체 시간도 바뀔까요? | 켜진 시간이 달라지는지 확인해요. |
+
+</LessonStep>

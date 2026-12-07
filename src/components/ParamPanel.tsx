@@ -1,6 +1,7 @@
 'use client';
 
 import { useImperativeHandle, useRef, type CSSProperties, type Ref } from 'react';
+import type { CircuitView } from '@/circuit/types';
 import { isVisible, type Lesson, type Param, type Value, type Values } from '@/lessons/types';
 
 export interface ParamPanelHandle {
@@ -11,12 +12,14 @@ export interface ParamPanelHandle {
 interface ParamPanelProps {
   lesson: Lesson;
   values: Values;
+  /** 지금 회로 보기. 그 보기에서만 쓰는 값(예: 브레드보드의 LED 색)을 가려요. */
+  view: CircuitView | undefined;
   onChange(key: string, value: Value): void;
   ref?: Ref<ParamPanelHandle>;
 }
 
 /** 수업의 파라미터를 슬라이더, 스위치, 선택 버튼으로 그려요. */
-export function ParamPanel({ lesson, values, onChange, ref }: ParamPanelProps) {
+export function ParamPanel({ lesson, values, view, onChange, ref }: ParamPanelProps) {
   const root = useRef<HTMLDivElement>(null);
 
   useImperativeHandle(
@@ -39,7 +42,7 @@ export function ParamPanel({ lesson, values, onChange, ref }: ParamPanelProps) {
   return (
     <div id="param-list" ref={root}>
       {lesson.params.map((param) =>
-        isVisible(param, values) ? (
+        isVisible(param, values, view) ? (
           <div key={param.key} className="param-row" data-param={param.key}>
             <ParamControl param={param} value={values[param.key]} onChange={onChange} />
           </div>

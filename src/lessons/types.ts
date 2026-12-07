@@ -1,3 +1,4 @@
+import type { Behaviour, Circuit, CircuitContext, CircuitView } from '../circuit/types';
 import type { Stage, StageView } from '../scene/stage';
 
 export type Value = number | boolean | string;
@@ -8,6 +9,8 @@ interface ParamBase {
   label: string;
   /** 다른 파라미터가 특정 값일 때만 보여요. */
   showIf?: { key: string; value: Value };
+  /** 이 회로 보기에서만 보여요 (예: 브레드보드 보기의 LED 색). */
+  view?: CircuitView;
 }
 
 export interface RangeParam extends ParamBase {
@@ -84,28 +87,98 @@ export interface Wiring {
   connector?: { title: string; caption: string; pins: { label: string; color: string }[] };
 }
 
-export interface Lesson {
+/** 수업에서 학생이 직접 해 보고 표시하는 확인 항목 */
+export interface Check {
+  id: string;
+  label: string;
+}
+
+/** 이 수업이 나온 원본 수업(10days-arduino)의 자리 */
+export interface LessonSource {
+  day: number;
+  /** 원본 단계의 id */
+  step: string;
+  /** 원본 스케치 파일 이름. 기본값을 채운 코드가 이 파일과 같아야 해요. */
+  file?: string;
+}
+
+interface LessonBase {
   id: string;
   title: string;
-  /** board: 보드만 크게, direct: 보드와 부품을 바로 연결, bench: 보드와 브레드보드 (기본) */
-  view?: StageView;
+  /** 주제 꼬리표 (예: "첫 업로드") */
+  tag?: string;
+  /** 선택 활동이에요. 목록에 "선택"으로 표시하고 진도에는 넣지 않아요. */
+  optional?: boolean;
   summary: string;
   /** 백틱(`)으로 감싼 부분은 코드로 보여 줘요. */
   tips: string[];
+  checks?: Check[];
+  source?: LessonSource;
   params: Param[];
-  /** {{key}} 자리표시자가 들어간 아두이노 코드 템플릿 */
-  code: string;
-  wiring?: Wiring;
+  /** {{key}} 자리표시자가 들어간 아두이노 코드 템플릿. 없으면 스케치 없는 수업이에요. */
+  code?: string;
   /** 값이 바뀐 직후에 서로 맞물린 값을 맞춰요 (예: 시작 각도 < 끝 각도). values를 직접 고쳐요. */
   constrain?(values: Values, changed: string): void;
-  mount(stage: Stage, values: Values): Rig;
+  /** 코드 템플릿에만 쓰는 값을 실험 값에서 만들어요 (예: 주석에 적는 초 단위 시간). */
+  derive?(values: Values): Values;
+}
+
+/** mount()가 받는 것 */
+export interface SceneContext {
+  stage: Stage;
+  /** 처음 실험 값. 그 뒤로는 Rig.setValues()로 받아요. */
+  values: Values;
+  /** 3D 화면에서 조작한 값을 실험 값에 반영해요. */
+  setValue(key: string, value: Value): void;
+}
+
+/** 3D 부품과 동작을 mount()가 직접 만드는 수업 */
+export interface SceneLesson extends LessonBase {
+  /** board: 보드만 크게, direct: 보드와 부품을 바로 연결, bench: 보드와 브레드보드 (기본) */
+  view?: StageView;
+  wiring?: Wiring;
+  mount(ctx: SceneContext): Rig;
+}
+
+/**
+ * 회로를 선언하는 수업이에요. 어떤 장치를 어느 핀에 잇는지만 적으면
+ * 3D 부품과 전선, 배선 표가 그 선언에서 만들어지고, program()에는 동작만 적어요.
+ */
+export interface CircuitLesson<C extends Circuit = Circuit> extends LessonBase {
+  circuit: C;
+  /** 지원하는 보기. 처음 것이 기본 보기예요. 생략하면 모듈, 브레드보드 순서예요. */
+  views?: readonly CircuitView[];
+  program(ctx: CircuitContext<C>): Behaviour;
+}
+
+export type Lesson = SceneLesson | CircuitLesson;
+
+export function isCircuitLesson(lesson: Lesson): lesson is CircuitLesson {
+  return 'circuit' in lesson;
+}
+
+/** 회로 수업을 적을 때 써요. 장치 이름과 조작의 타입을 program()까지 이어 줘요. */
+export function circuitLesson<C extends Circuit>(lesson: CircuitLesson<C>): CircuitLesson {
+  return lesson as unknown as CircuitLesson;
+}
+
+/** 수업 묶음: 일차(1일차 …) 또는 이름 붙은 묶음(더 해 보기) */
+export interface Unit {
+  id: string;
+  /** 일차 번호. 없으면 제목만 보여 줘요. */
+  day?: number;
+  title: string;
+  subtitle?: string;
+  lessons: Lesson[];
 }
 
 export function defaults(lesson: Lesson): Values {
   return Object.fromEntries(lesson.params.map((p) => [p.key, p.value]));
 }
 
-export function isVisible(param: Param, values: Values): boolean {
+/** view: 지금 회로 보기. 회로를 선언하지 않은 수업은 넘기지 않아요. */
+export function isVisible(param: Param, values: Values, view?: CircuitView): boolean {
+  if (param.view && param.view !== view) return false;
   return !param.showIf || values[param.showIf.key] === param.showIf.value;
 }
 

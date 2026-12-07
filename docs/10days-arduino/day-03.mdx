@@ -1,0 +1,185 @@
+export const lesson = {
+  "slug": "day-03",
+  "day": 3,
+  "title": "PWM과 숨쉬는 LED",
+  "subtitle": "밝기 값을 바꾸고, 반복으로 부드러운 빛을 만들어요.",
+  "headline": [
+    "켜짐과 꺼짐 사이,",
+    "빛의 세기를 바꾸다."
+  ],
+  "description": "밝기를 나타내는 숫자를 바꾸고 반복해 보세요. 조금씩 밝아졌다 어두워지는 LED로 변수와 반복문을 배웁니다.",
+  "keywords": [
+    "PWM",
+    "analogWrite",
+    "변수",
+    "for"
+  ],
+  "materials": [
+    "Arduino Uno · 데이터 USB 케이블",
+    "Arduino IDE",
+    "신호등 LED 모듈 · 점퍼선"
+  ],
+  "steps": [
+    {
+      "id": "brightness",
+      "title": "숫자로 밝기 조절하기",
+      "description": "brightness 값을 바꾸며 LED 밝기를 비교해요.",
+      "tag": "PWM",
+      "exampleCount": 1,
+      "checks": [
+        {
+          "id": "brightness-1",
+          "label": "R을 PWM 핀 D11에 연결했어요."
+        },
+        {
+          "id": "brightness-2",
+          "label": "10·100·255의 밝기를 비교하고 PWM을 켜진 시간의 비율로 설명했어요."
+        }
+      ]
+    },
+    {
+      "id": "fade",
+      "title": "조금씩 밝아지는 빛 만들기",
+      "description": "for문에서 brightness가 어떻게 바뀌는지 따라가요.",
+      "tag": "변수와 반복",
+      "exampleCount": 1,
+      "checks": [
+        {
+          "id": "fade-1",
+          "label": "brightness가 0부터 255까지 5씩 커지는 것을 설명했어요."
+        },
+        {
+          "id": "fade-2",
+          "label": "delay 값을 바꾸고 밝아지는 속도를 비교했어요."
+        }
+      ]
+    },
+    {
+      "id": "breathe",
+      "title": "숨쉬는 LED 완성하기",
+      "description": "밝아지기와 어두워지기를 하나로 이어봐요.",
+      "tag": "함께 만들기",
+      "exampleCount": 1,
+      "checks": [
+        {
+          "id": "breathe-1",
+          "label": "값을 줄이는 반복문을 찾아 설명했어요."
+        },
+        {
+          "id": "breathe-2",
+          "label": "밝아졌다 어두워지는 한 주기를 확인했어요."
+        }
+      ]
+    }
+  ]
+};
+
+<LessonStep id="brightness">
+
+`analogWrite()`에 **0~255**의 값을 주면 PWM 핀으로 LED 밝기를 조절할 수 있어요. `brightness`라는 변수에 밝기 값을 저장해 봅시다.
+
+<Wiring>
+
+**신호등 모듈** R(빨강) → D11(~ 표시) · GND → GND
+
+Uno의 PWM 핀은 D3·D5·D6·D9·D10·D11입니다. 이 활동은 D11을 사용해요.
+
+</Wiring>
+
+<CodeSample filename="pwm_brightness.ino">
+
+```cpp
+// 3일차: brightness를 10, 100, 255로 바꾸고 다시 업로드해 보세요.
+const int redPin = 11;
+int brightness = 100;
+
+void setup() {
+  pinMode(redPin, OUTPUT);
+}
+
+void loop() {
+  analogWrite(redPin, brightness);
+}
+```
+
+</CodeSample>
+
+<Callout title="PWM은 중간 전압을 계속 내보내는 걸까요?">
+
+Uno는 0V와 5V를 빠르게 반복하며 **켜져 있는 시간의 비율**을 바꿔요. `analogWrite(redPin, 127)`은 약 절반의 시간 동안 켜는 것이지, 핀을 계속 2.5V로 유지하는 것이 아닙니다. 0은 계속 꺼짐, 255는 계속 켜짐이에요.
+
+</Callout>
+
+10·100·255를 차례로 업로드하고 눈으로 밝기를 비교하세요. D12·D13은 Uno의 PWM 핀이 아니므로 이 실습에서는 선을 옮기지 않습니다.
+
+</LessonStep>
+
+<LessonStep id="fade">
+
+이번에는 업로드할 때마다 값을 바꾸는 대신 **코드가 값을 바꾸도록** 합니다. `for`문은 시작값, 반복 조건, 값의 변화를 한 줄에 적어요.
+
+<CodeSample filename="pwm_fade_up.ino">
+
+```cpp
+// 3일차: 밝기를 0부터 255까지 올리기
+// 신호등 모듈 R-D11, GND-GND
+const int redPin = 11;
+
+void setup() {
+  pinMode(redPin, OUTPUT);
+}
+
+void loop() {
+  for (int brightness = 0; brightness <= 255; brightness += 5) {
+    analogWrite(redPin, brightness);
+    delay(20);
+  }
+  delay(500);
+}
+```
+
+</CodeSample>
+
+| for문의 부분 | 뜻 |
+| --- | --- |
+| `int brightness = 0` | 밝기 값을 0에서 시작해요. |
+| `brightness <= 255` | 값이 255 이하인 동안 반복해요. |
+| `brightness += 5` | 한 번 실행한 뒤 값을 5 더해요. |
+
+값의 흐름은 **0 → 5 → 10 → … → 255**입니다. 반복문을 빠져나온 뒤 0.5초 쉬고, `loop()`가 다시 시작하면서 밝기도 0부터 시작해요. `delay(20)`을 50으로 바꾸면 어떤 변화가 생길까요?
+
+</LessonStep>
+
+<LessonStep id="breathe">
+
+밝아진 다음 갑자기 꺼지지 않도록 **값을 줄이는 반복문**을 추가합니다. 두 반복문이 순서대로 실행되면서 숨쉬는 듯한 불빛이 만들어져요.
+
+<CodeSample filename="pwm_breathe.ino">
+
+```cpp
+// 3일차: 서서히 밝아졌다 어두워지는 LED
+// 신호등 모듈 R-D11, GND-GND
+const int redPin = 11;
+
+void setup() {
+  pinMode(redPin, OUTPUT);
+}
+
+void loop() {
+  for (int brightness = 0; brightness <= 255; brightness += 5) {
+    analogWrite(redPin, brightness);
+    delay(20);
+  }
+
+  for (int brightness = 255; brightness >= 0; brightness -= 5) {
+    analogWrite(redPin, brightness);
+    delay(20);
+  }
+}
+```
+
+</CodeSample>
+
+`brightness -= 5`는 현재 값에서 5를 뺀다는 뜻이에요. 밝아지는 쪽과 어두워지는 쪽의 `delay()`를 다르게 바꿔 나만의 호흡 리듬을 만들어 보세요.
+
+</LessonStep>

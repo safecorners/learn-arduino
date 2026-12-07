@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { COLS, PITCH, ROWS, colX, isRail, railGap } from './grid';
 import { canvasTexture, mat } from './materials';
 import { FX_LAYER } from './outlinePass';
 import { finish } from './util';
-
-const PITCH = 2.54;
 
 // ───────────────────────── 브레드보드 ─────────────────────────
 
@@ -12,26 +11,6 @@ const BB_W = 82;
 const BB_H = 9;
 const BB_D = 55;
 const GROOVE = 2.6; // 가운데 홈 너비
-const COLS = 30;
-const ROWS: Record<string, number> = {
-  'top-': -21.6,
-  'top+': -19.05,
-  a: -13.97,
-  b: -11.43,
-  c: -8.89,
-  d: -6.35,
-  e: -3.81,
-  f: 3.81,
-  g: 6.35,
-  h: 8.89,
-  i: 11.43,
-  j: 13.97,
-  'bot+': 19.05,
-  'bot-': 21.6,
-};
-const colX = (col: number) => (col - (COLS + 1) / 2) * PITCH;
-const isRail = (row: string) => row.length > 1;
-const railGap = (col: number) => col % 6 === 0;
 
 export interface Breadboard {
   group: THREE.Group;

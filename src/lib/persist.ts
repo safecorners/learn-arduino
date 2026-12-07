@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import type { CircuitView } from '@/circuit/types';
 import type { Values } from '@/lessons/types';
+import type { CheckState } from './progress';
 
 const PREFIX = 'arduino-lab:';
 
@@ -56,6 +58,10 @@ function createPersistentStore<T>(key: string, fallback: T, saveDelay = 0): Pers
 export const savedValues = createPersistentStore<Record<string, Values>>('values', {}, 400);
 /** 한 번이라도 실행해 본 수업의 id */
 export const doneLessons = createPersistentStore<string[]>('done', []);
+/** 수업마다 체크해 둔 확인 항목의 id */
+export const savedChecks = createPersistentStore<CheckState>('checks', {});
+/** 고른 회로 보기(모듈, 브레드보드). 모든 수업이 함께 써요. 고른 적이 없으면 수업의 기본 보기를 써요. */
+export const savedView = createPersistentStore<CircuitView | null>('view', null);
 
 export function usePersistent<T>(store: PersistentStore<T>): T {
   return useSyncExternalStore(store.subscribe, store.get, store.getServer);

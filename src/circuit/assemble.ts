@@ -1,0 +1,64 @@
+import * as THREE from 'three';
+import type { CircuitLesson, Rig, SceneContext } from '../lessons/types';
+import { createWire } from '../scene/parts';
+import { createRuntime, type RuntimeHooks } from './runtime';
+import type { BuildEnv, CircuitView, Lane } from './types';
+
+/** 모듈 보기에서 모듈의 머리핀이 놓이는 자리 (보드 오른쪽 옆) */
+const SLOTS: Record<Lane, THREE.Vector3Tuple> = { back: [12, 0, -14], front: [12, 0, 14] };
+/** 점퍼선이 겹쳐 보이지 않게 높이를 조금씩 달리해요. */
+const LIFTS = [18, 24, 30, 36];
+
+/**
+ * 회로 수업을 3D 장면에 올려요: 선언한 장치의 부품을 만들고, 배선 계획대로 점퍼선을 꽂아요.
+ * 배선 표와 같은 계획(planWiring)을 쓰기 때문에 3D 전선과 표가 어긋나지 않아요.
+ */
+export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, values, setValue }: SceneContext): Rig {
+  const { board, breadboard } = stage;
+  const root = new THREE.Group();
+  stage.lessonGroup.add(root);
+
+  const hooks: RuntimeHooks = { setValue };
+  const runtime = createRuntime(lesson, view, hooks);
+
+  const env: BuildEnv = {
+    hole: ({ col, row }) => breadboard.hole(col, row),
+    slot: (lane) => new THREE.Vector3(...SLOTS[lane]),
+  };
+  const sockets = new Map<string, (lead: string) => THREE.Vector3>();
+  for (const [name, device] of Object.entries(runtime.devices)) {
+    const built = device.build(view, env);
+    if (!built) continue;
+    root.add(built.object);
+    if (built.socket) sockets.set(name, built.socket);
+  }
+
+  const wires = new Map<string, THREE.Group>();
+  runtime.plan.wires.forEach((wire, i) => {
+    const [device, lead] = wire.lead.split('.');
+    const end = wire.hole ? env.hole(wire.hole) : sockets.get(device)?.(lead);
+    if (!end) throw new Error(`${lesson.id}: ${wire.lead} 선을 꽂을 곳이 없어요.`);
+    const mesh = createWire(board.pin(wire.pin), end, wire.color, LIFTS[i % LIFTS.length]);
+    wires.set(wire.lead, mesh);
+    root.add(mesh);
+  });
+
+  hooks.wire = (lead, plugged) => {
+    const mesh = wires.get(lead);
+    if (mesh) mesh.visible = plugged;
+  };
+  hooks.power = (on) => board.led('ON').setLevel(on ? 1 : 0);
+  runtime.setValues(values);
+
+  return {
+    setValues: runtime.setValues,
+    start: runtime.start,
+    update: runtime.update,
+    stop: runtime.stop,
+    dispose() {
+      runtime.stop();
+      // 다음 수업에서는 보드에 다시 전원이 들어와 있어요.
+      board.led('ON').setLevel(1);
+    },
+  };
+}

@@ -2,8 +2,8 @@
 
 ## 1. 밝기 조절의 기반
 
-- [ ] 1.1 `src/circuit/pins.ts`에 `isPwm`을, `src/circuit/devices/lamp.ts`의 `Led`에 `pwm(value)`를 더한다: 0~255로 자르기, PWM 핀이면 `level = value / 255`와 핀 방식 `pwm`, PWM이 안 되는 신호 핀이면 127 이하는 꺼짐, 128 이상은 켜짐. 3D 부품에는 `perceived(level)`을 넘긴다. 잇지 않은 신호등 불빛의 `pwm`은 오류. 테스트(값과 핀 방식, 자르기, 127/128, `reset`, 오류, `perceived`)가 통과하고 기존 테스트가 그대로 통과하면 끝.
-- [ ] 1.2 핀 표시: 글을 만드는 함수를 `src/lib/pin-state.ts`로 옮겨 PWM을 `PWM 100 · 39%`로 적고, `PinReadout`과 `globals.css`에서 PWM 핀의 막대를 켜짐/꺼짐 무늬로 그린다. 테스트(디지털, PWM 0·10·100·127·255, 아날로그, 서보)가 통과하고 `npm run typecheck`가 통과하면 끝 (모습은 2.1에서 확인).
+- [x] 1.1 `src/circuit/pins.ts`에 `isPwm`을, `src/circuit/devices/lamp.ts`의 `Led`에 `pwm(value)`를 더한다: 0~255로 자르기, PWM 핀이면 `level = value / 255`와 핀 방식 `pwm`, PWM이 안 되는 신호 핀이면 127 이하는 꺼짐, 128 이상은 켜짐. 3D 부품에는 `perceived(level)`을 넘긴다. 잇지 않은 신호등 불빛의 `pwm`은 오류. 테스트(값과 핀 방식, 자르기, 127/128, `reset`, 오류, `perceived`)가 통과하고 기존 테스트가 그대로 통과하면 끝.
+- [x] 1.2 핀 표시: 글을 만드는 함수를 `src/lib/pin-state.ts`로 옮겨 PWM을 `PWM 100 · 39%`로 적고, `PinReadout`과 `globals.css`에서 PWM 핀의 막대를 켜짐/꺼짐 무늬로 그린다. 테스트(디지털, PWM 0·10·100·127·255, 아날로그, 서보)가 통과하고 `npm run typecheck`가 통과하면 끝 (모습은 2.1에서 확인).
 
 ## 2. 3일차 수업
 

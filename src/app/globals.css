@@ -192,6 +192,12 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .pin-readout b { color: #8fd6d0; }
 .pin-readout .meter { height: 4px; background: rgba(255, 255, 255, 0.15); border-radius: 2px; overflow: hidden; }
 .pin-readout .meter i { display: block; height: 100%; background: #46c7bd; }
+/* PWM 핀: 네 주기의 "켜짐, 꺼짐" 무늬. --duty는 켜져 있는 시간의 비율(0~1)이에요. */
+.pin-readout li[data-mode='pwm'] .meter {
+  height: 8px;
+  border-radius: 1px;
+  background: repeating-linear-gradient(90deg, #46c7bd 0 calc(var(--duty) * 25%), rgba(255, 255, 255, 0.15) 0 25%);
+}
 
 /* 오른쪽 패널 */
 .panel {

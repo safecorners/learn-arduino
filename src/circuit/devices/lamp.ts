@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { holeExists, type Hole } from '../../scene/grid';
 import { createLed, createResistor } from '../../scene/parts';
-import { isDigital, isSignal, pinLabel } from '../pins';
+import { isDigital, isPwm, isSignal, pinLabel } from '../pins';
 import type { BuildEnv, DeviceEnv, Lead, Leg, Net } from '../types';
 
 /**
@@ -10,13 +10,25 @@ import type { BuildEnv, DeviceEnv, Lead, Leg, Net } from '../types';
  */
 export type Series = 'cathode' | 'anode';
 
-/** 불빛 하나를 켜고 끄는 조작 */
+/** 불빛 하나를 켜고 끄고, 밝기를 정하는 조작 */
 export interface Led {
   /** digitalWrite(pin, HIGH/LOW)에 해당해요. */
   set(on: boolean): void;
-  /** 지금 밝기 (0 또는 1) */
+  /**
+   * analogWrite(pin, 0~255)에 해당해요.
+   * PWM이 되지 않는 핀에서는 Uno처럼 127까지는 꺼지고 128부터 켜져요.
+   */
+  pwm(value: number): void;
+  /** 지금 밝기 (0~1). PWM에서는 켜져 있는 시간의 비율이에요. */
   readonly level: number;
 }
+
+/**
+ * 눈이 느끼는 밝기예요 (0~1). 눈은 빛의 양에 정비례로 반응하지 않아서,
+ * 켜져 있는 시간이 4%뿐이어도(analogWrite 10) LED는 뚜렷이 켜진 것으로 보여요.
+ * 3D 부품에는 이 값을 넘겨요. 0과 1은 그대로라 켜고 끄기만 하는 회로의 모습은 달라지지 않아요.
+ */
+export const perceived = (level: number) => Math.min(1, Math.max(0, level)) ** (1 / 2.2);
 
 /** 3D 부품 쪽에서 불빛을 받는 것 */
 interface Glow {
@@ -34,12 +46,21 @@ export interface Lamp {
 export function createLamp(net: Net, env: DeviceEnv): Lamp {
   let level = 0;
   let glow: Glow | null = null;
+  const set = (on: boolean) => {
+    level = on ? 1 : 0;
+    glow?.setLevel(level);
+    if (isSignal(net)) env.pin(net, level, 'digital');
+  };
   return {
     handle: {
-      set(on) {
-        level = on ? 1 : 0;
-        glow?.setLevel(level);
-        if (isSignal(net)) env.pin(net, level, 'digital');
+      set,
+      pwm(value) {
+        const duty = Math.min(255, Math.max(0, Math.round(value)));
+        // PWM이 되지 않는 핀: analogWrite는 값의 절반을 기준으로 켜거나 끄기만 해요.
+        if (isSignal(net) && !isPwm(net)) return set(duty >= 128);
+        level = duty / 255;
+        glow?.setLevel(perceived(level));
+        if (isSignal(net)) env.pin(net, level, 'pwm');
       },
       get level() {
         return level;
@@ -47,7 +68,7 @@ export function createLamp(net: Net, env: DeviceEnv): Lamp {
     },
     attach(next) {
       glow = next;
-      next.setLevel(level);
+      next.setLevel(perceived(level));
     },
     reset() {
       level = 0;

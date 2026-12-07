@@ -3,7 +3,7 @@ import layout from '@/scene/uno-layout.json';
 import { checkBreadboard } from '../netlist';
 import { planWiring } from '../plan';
 import type { DeviceEnv } from '../types';
-import { lampLegs, railGround, railLamp } from './lamp';
+import { lampLegs, perceived, railGround, railLamp } from './lamp';
 import { led } from './led';
 import { trafficLight } from './traffic';
 
@@ -56,6 +56,85 @@ describe('led', () => {
         expect(checkBreadboard({ led: led({ pin, series, at: 3 }) })).toEqual([]);
       }
     }
+  });
+});
+
+describe('밝기 조절 (analogWrite)', () => {
+  it('PWM 핀: 0~255의 값이 켜져 있는 시간의 비율이 되고, 핀 방식은 pwm이에요', () => {
+    const { pins, device } = env();
+    const { handle } = trafficLight({ r: 'D11' }).create(device);
+    handle.r.pwm(100);
+    expect(handle.r.level).toBeCloseTo(100 / 255);
+    handle.r.pwm(255);
+    expect(handle.r.level).toBe(1);
+    handle.r.pwm(0);
+    expect(handle.r.level).toBe(0);
+    expect(pins).toEqual([`D11=${100 / 255} pwm`, 'D11=1 pwm', 'D11=0 pwm']);
+  });
+
+  it('값은 정수로 맞추고 0~255로 잘라요', () => {
+    const { handle } = trafficLight({ r: 'D11' }).create(env().device);
+    handle.r.pwm(300);
+    expect(handle.r.level).toBe(1);
+    handle.r.pwm(-20);
+    expect(handle.r.level).toBe(0);
+    handle.r.pwm(99.6);
+    expect(handle.r.level).toBeCloseTo(100 / 255);
+  });
+
+  it('PWM이 되지 않는 핀: 127까지는 꺼지고 128부터 켜져요 (Uno의 analogWrite)', () => {
+    const { pins, device } = env();
+    const { handle } = led({ pin: 'D13' }).create(device);
+    handle.pwm(127);
+    expect(handle.level).toBe(0);
+    handle.pwm(128);
+    expect(handle.level).toBe(1);
+    handle.pwm(100);
+    expect(pins).toEqual(['D13=0 digital', 'D13=1 digital', 'D13=0 digital']);
+  });
+
+  it('PWM이 되는 핀은 3, 5, 6, 9, 10, 11번이에요', () => {
+    const modes = [...Array(14).keys()].map((n) => {
+      const { pins, device } = env();
+      led({ pin: `D${n}` }).create(device).handle.pwm(200);
+      return pins[0].split(' ')[1];
+    });
+    expect(modes.flatMap((mode, n) => (mode === 'pwm' ? [n] : []))).toEqual([3, 5, 6, 9, 10, 11]);
+  });
+
+  it('전원에 이은 불빛은 밝기만 바뀌고 핀 상태는 알리지 않아요', () => {
+    const { pins, device } = env();
+    const { handle } = trafficLight({ r: '5V' }).create(device);
+    handle.r.pwm(51);
+    expect(handle.r.level).toBeCloseTo(0.2);
+    expect(pins).toEqual([]);
+  });
+
+  it('digitalWrite로 돌아오면 다시 0 또는 1이에요', () => {
+    const { pins, device } = env();
+    const { handle } = trafficLight({ r: 'D11' }).create(device);
+    handle.r.pwm(100);
+    handle.r.set(true);
+    expect(handle.r.level).toBe(1);
+    expect(pins.at(-1)).toBe('D11=1 digital');
+  });
+
+  it('멈추면 꺼지고, 잇지 않은 불빛의 밝기를 정하려고 하면 오류예요', () => {
+    const part = trafficLight({ r: 'D11' }).create(env().device);
+    part.handle.r.pwm(200);
+    part.reset();
+    expect(part.handle.r.level).toBe(0);
+    expect(() => part.handle.g.pwm(10)).toThrow('신호등의 G');
+  });
+
+  it('3D 부품에는 눈이 느끼는 밝기를 넘겨요: 0과 1은 그대로, 작은 값도 보여요', () => {
+    expect(perceived(0)).toBe(0);
+    expect(perceived(1)).toBe(1);
+    expect(perceived(10 / 255)).toBeGreaterThan(0.2);
+    expect(perceived(10 / 255)).toBeLessThan(perceived(100 / 255));
+    expect(perceived(100 / 255)).toBeLessThan(perceived(255 / 255) - 0.2);
+    expect(perceived(-1)).toBe(0);
+    expect(perceived(2)).toBe(1);
   });
 });
 

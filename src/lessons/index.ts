@@ -2,6 +2,7 @@ import { day1 } from './day1';
 import { day2 } from './day2';
 import { day3 } from './day3';
 import { day4 } from './day4';
+import { day5 } from './day5';
 import { extra } from './extra';
 import type { Lesson, Unit } from './types';
 
@@ -10,7 +11,7 @@ import type { Lesson, Unit } from './types';
  * 수업을 추가하려면 그 묶음 폴더에 파일을 만들고 묶음의 lessons에 넣으면 돼요.
  * 주소는 묶음과 상관없이 /lessons/<id>예요.
  */
-export const units: Unit[] = [day1, day2, day3, day4, extra];
+export const units: Unit[] = [day1, day2, day3, day4, day5, extra];
 
 /** 모든 수업을 묶음 순서대로 */
 export const lessons: Lesson[] = units.flatMap((unit) => unit.lessons);

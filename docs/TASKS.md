@@ -13,8 +13,8 @@
 |---|---|---|---|---|
 | 1 | `add-day-structure-and-day-01` | `feat/day-01-foundation` | [#2](https://github.com/safecorners/learn-arduino/pull/2) | 완료 |
 | 2 | `add-day-02-traffic-light` | `feat/day-02-traffic-light` | [#3](https://github.com/safecorners/learn-arduino/pull/3) | 완료 |
-| 3 | `add-day-03-pwm` | `feat/day-03-pwm` | [#4](https://github.com/safecorners/learn-arduino/pull/4) | 검토 중 |
-| 4 | `add-day-04-light-sensor` | `feat/day-04-light-sensor` | | 대기 |
+| 3 | `add-day-03-pwm` | `feat/day-03-pwm` | [#4](https://github.com/safecorners/learn-arduino/pull/4) | 완료 |
+| 4 | `add-day-04-light-sensor` | `feat/day-04-light-sensor` | [#5](https://github.com/safecorners/learn-arduino/pull/5) | 검토 중 |
 | 5 | `add-day-05-smart-streetlight` | `feat/day-05-smart-streetlight` | | 대기 |
 | 6 | `add-day-06-button-debounce` | `feat/day-06-button-debounce` | | 대기 |
 | 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | | 대기 |
@@ -39,7 +39,8 @@
 - [x] 원본 수업 문서를 저장소로 가져오기 (`docs/10days-arduino/`: 1~9일차, 부품 도감, 9일차 그림)
 - [x] 브레드보드의 공통 GND 레일: 신호등 불빛 1~3개 (2일차)
 - [x] 밝기 조절(`Led.pwm`)과 PWM 핀 표시, 코드 창의 긴 줄 줄바꿈 (3일차)
-- [ ] 3D 직접 조작: 끌기 (4일차)
+- [x] 3D 직접 조작: 끌기 (4일차)
+- [x] 조도센서 장치, 시리얼 출력(`a.serial`)과 통신 속도 표시, 측정 기록 표 (4일차)
 - [ ] 3D 직접 조작: 누르기, 접점 튐 (6일차)
 - [ ] 소리와 음소거 (7일차)
 
@@ -63,8 +64,8 @@
 - [x] `pwm-breathe` 숨쉬는 LED 완성하기 (pwm_breathe)
 
 ### 4일차 · 조도센서로 빛 읽기
-- [ ] `light-sensor-read` 조도센서의 값 읽기 (light_sensor_read)
-- [ ] `light-measure` 밝을 때와 어두울 때 비교하기 (스케치 없음)
+- [x] `light-sensor-read` 조도센서의 값 읽기 (light_sensor_read)
+- [x] `light-measure` 밝을 때와 어두울 때 비교하기 (원본 단계에 스케치 없음, 앞 수업의 스케치를 그대로 쓰고 측정 기록 표를 더함)
 
 ### 5일차 · 조건문과 스마트 가로등
 - [ ] `smart-light-measure` 측정값과 배선 다시 확인하기 (smart_light_measure)
@@ -127,9 +128,15 @@
 | 3 | `Serial` 없는 스케치의 모니터 (반복문) | 핀에 쓴 값이 바뀔 때마다 한 줄 (`redPin(11) → 125`) | 기본안 (검토 전) |
 | 3 | `for`문이 더하는 값(5) | 실험 값으로 넣지 않음 | 기본안 (검토 전) |
 | 3 | 코드 창보다 긴 줄 | 창 너비에서 줄바꿈, 이어지는 줄은 들여쓰기. 모든 수업에 적용 | 기본안 (검토 전) |
+| 4 | 스케치 없는 원본 단계 `light-measure` | 앞 수업과 같은 스케치를 보여 주고 실행. 읽은 값을 상황별 "측정 기록" 표에 모음. 한 번 실행하면 끝낸 수업 | 기본안 (검토 전) |
+| 4 | 측정 기록의 보관 | 수업을 떠나면 지워짐. 기준값은 실험 값이라 저장됨 | 기본안 (검토 전) |
+| 4 | 센서를 가리는 방법 | 3D의 가림판을 끌거나 실험 값의 슬라이더(0~100%, 5%씩) | 기본안 (검토 전) |
+| 4 | 센서값의 크기 | 교실 약 690, 가렸을 때 약 190, 창가 약 890, 손전등 약 1010, ±5 흔들림. 밝을수록 커짐 | 기본안 (검토 전) |
+| 4 | 조도센서 모듈의 핀 | VCC, GND, DO, AO 네 개. DO는 잇지 않음 | 기본안 (검토 전) |
+| 4 | 시리얼 모니터의 통신 속도(115200, 9600) | 스케치의 `Serial.begin()` 값을 모니터 머리에 표시. 속도를 잘못 맞춘 경우는 흉내 내지 않음 | 기본안 (검토 전) |
+| 4 | `Serial`이 없는 스케치의 모니터 (2일차에서 미룬 것) | 창 이름을 "실행 기록"으로 바꾸고 핀이 바뀐 기록을 계속 보여 줌. TX LED는 시리얼로 보낼 때만 깜빡임 | 기본안 (검토 전) |
+| 4 | 시리얼 플로터 | 만들지 않고 도움말로만 소개 | 기본안 (검토 전) |
 | 5 | 스케치 없는 `smart-light-condition` | 실험 값으로 코드를 만들어 보는 수업 | |
-| 4 | 스케치 없는 `light-measure` | 앞 수업의 회로를 다시 쓰고 측정값을 기록 | |
-| 4 | 시리얼 모니터의 통신 속도(115200, 9600) | 모니터에 속도를 표시 | |
 | 7 | 5V가 둘 이상 필요한 회로의 모듈 보기 | 브레드보드 전원 레일 사용 | |
 | 7 | 서보 전원 | 원본대로 외부 전원(건전지 팩)과 공통 GND | |
 | 8, 9 | 스케치 없는 `millis-concept`, `door-states` | 설명과 그림 중심 | |

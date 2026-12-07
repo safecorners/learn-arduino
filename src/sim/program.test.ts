@@ -7,12 +7,14 @@ import { createProgram, type ProgramDef } from './program';
 function recorder() {
   const lines: string[] = [];
   const logs: string[] = [];
+  const serial: string[] = [];
   const io: SimIO = {
     log: (text) => logs.push(text),
+    serial: (text) => serial.push(text),
     highlight: (snippet, nth = 0) => lines.push(snippet === null ? '(없음)' : `${snippet}#${nth}`),
     pin: () => {},
   };
-  return { io, lines, logs };
+  return { io, lines, logs, serial };
 }
 
 function run(def: ProgramDef, values: Values = {}) {
@@ -200,5 +202,72 @@ describe('createProgram', () => {
     sim.program.start!(sim.io);
     sim.advance(50);
     expect(at).toEqual([-1, 0, 100, -1, 0]);
+  });
+
+  describe('Serial', () => {
+    it('print는 같은 줄에 이어지고 println에서 한 줄이 나가요', () => {
+      const sim = run({
+        setup(a) {
+          a.serial.begin(115200);
+        },
+        *loop(a) {
+          a.serial.print('light:');
+          a.serial.println(690);
+          yield* a.delay(500);
+        },
+      });
+      sim.advance(600);
+      expect(sim.serial).toEqual(['light:690', 'light:690']);
+      expect(sim.logs).toEqual([]);
+    });
+
+    it('print를 여러 번 이어도 한 줄이에요', () => {
+      const sim = run({
+        setup(a) {
+          a.serial.begin(9600);
+          a.serial.print('light:');
+          a.serial.print(200);
+          a.serial.print('\tthreshold:');
+          a.serial.println(500);
+          a.serial.println();
+        },
+        *loop(a) {
+          yield* a.delay(1000);
+        },
+      });
+      sim.advance(10);
+      expect(sim.serial).toEqual(['light:200\tthreshold:500', '']);
+    });
+
+    it('Serial.begin()을 부르지 않으면 아무것도 나가지 않아요', () => {
+      const sim = run({
+        *loop(a) {
+          a.serial.print('light:');
+          a.serial.println(1);
+          yield* a.delay(100);
+        },
+      });
+      sim.advance(250);
+      expect(sim.serial).toEqual([]);
+    });
+
+    it('멈추면 줄이 끝나지 않은 글을 버려요', () => {
+      const sim = run({
+        setup(a) {
+          a.serial.begin(115200);
+        },
+        *loop(a) {
+          a.serial.print('반쪽');
+          yield* a.delay(100);
+          a.serial.println('끝');
+          yield* a.delay(100);
+        },
+      });
+      sim.advance(50);
+      sim.program.stop!();
+      sim.program.start!(sim.io);
+      sim.advance(150);
+      expect(sim.serial).toEqual(['반쪽끝']);
+    });
   });
 });

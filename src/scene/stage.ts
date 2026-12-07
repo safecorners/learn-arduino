@@ -5,6 +5,7 @@ import { createBoard, type Board } from './board';
 import { createCallout } from './callout';
 import { FX_LAYER, OutlinePass } from './outlinePass';
 import { createBreadboard, type Breadboard } from './parts';
+import { Pointer } from './pointer';
 
 /** 화면 높이에 담을 세계 크기(mm). 작을수록 크게 보여요. */
 const VIEW_HEIGHT = 128;
@@ -33,6 +34,8 @@ export class Stage {
   readonly lessonGroup = new THREE.Group();
   /** 윤곽선 합성 뒤에 맨 위로 그리는 수업용 표시(이름표, 화살표) */
   readonly overlay = new THREE.Group();
+  /** 3D 부품을 끄는 조작. 수업이 끌 수 있는 부품을 등록해요. */
+  readonly pointer: Pointer;
   private readonly overlayScene = new THREE.Scene();
   /** 배선 표에서 고른 핀을 가리키는 표시. 수업이 바뀌어도 남아 있어요. */
   private readonly pinMarker = createCallout('#0e8a8a', 20);
@@ -62,6 +65,7 @@ export class Stage {
     this.scene.environmentIntensity = 0.75;
     pmrem.dispose();
 
+    this.pointer = new Pointer(canvas, this.camera);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.minZoom = 0.6;
@@ -96,7 +100,7 @@ export class Stage {
     this.breadboard.group.position.set(44, 0, 0);
     this.scene.add(this.board.group, this.breadboard.group, this.lessonGroup);
     this.pinMarker.group.visible = false;
-    this.overlayScene.add(this.overlay, this.pinMarker.group);
+    this.overlayScene.add(this.overlay, this.pinMarker.group, this.pointer.marker.group);
     this.scene.updateMatrixWorld(true);
 
     this.resetView();
@@ -117,6 +121,7 @@ export class Stage {
     this.renderer.setAnimationLoop(null);
     this.onTick = null;
     this.resizeObserver.disconnect();
+    this.pointer.dispose();
     this.controls.dispose();
     this.clearLesson();
     this.pinMarker.dispose();
@@ -157,6 +162,7 @@ export class Stage {
 
   /** 이전 수업의 부품을 지우고 GPU 자원을 해제해요. 공유 재질은 남겨 둬요. */
   clearLesson(): void {
+    this.pointer.clear();
     for (const child of [...this.lessonGroup.children, ...this.overlay.children]) {
       child.removeFromParent();
       child.traverse((obj) => {

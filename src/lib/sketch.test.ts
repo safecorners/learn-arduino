@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Lesson } from '@/lessons/types';
-import { parseSketch, resolveChoices, sketchLines, sketchSource, templateValues, type Token } from './sketch';
+import {
+  parseSketch,
+  resolveChoices,
+  serialBaud,
+  sketchLines,
+  sketchSource,
+  templateValues,
+  type Token,
+} from './sketch';
 
 const base = { id: 't', title: '', summary: '', tips: [], mount: () => ({}) as never };
 
@@ -77,5 +85,21 @@ describe('스케치 채우기', () => {
     expect(sketchLines(bare, {})).toEqual([]);
     expect(sketchSource(bare, {})).toBe('');
     expect(resolveChoices(bare, {})).toBe('');
+  });
+});
+
+describe('시리얼 통신 속도', () => {
+  it('Serial.begin()의 값을 읽어요', () => {
+    expect(serialBaud('void setup() {\n  Serial.begin(115200);\n}')).toBe(115200);
+    expect(serialBaud('Serial.begin( 9600 );')).toBe(9600);
+  });
+
+  it('Serial을 쓰지 않는 스케치는 null이에요', () => {
+    expect(serialBaud('void setup() {\n  pinMode(13, OUTPUT);\n}')).toBeNull();
+    expect(serialBaud('')).toBeNull();
+  });
+
+  it('주석 안의 Serial.begin()은 세지 않아요', () => {
+    expect(serialBaud('// Serial.begin(9600);\nvoid setup() {}')).toBeNull();
   });
 });

@@ -166,7 +166,7 @@ void loop() {
           }
         });
         timeline.at(now + 30, () => {
-          sim.log(String(reading));
+          sim.serial(String(reading));
           sim.highlight('Serial.println');
         });
       },

@@ -112,3 +112,13 @@ export function sketchSource(lesson: Lesson, values: Values): string {
 export function sketchLines(lesson: Lesson, values: Values): string[] {
   return lesson.code === undefined ? [] : sketchSource(lesson, values).split('\n');
 }
+
+/**
+ * 스케치가 Serial.begin()으로 정한 통신 속도. Serial을 쓰지 않는 스케치는 null이에요.
+ * 시리얼 모니터의 속도를 이 값에 맞춰야 글자가 깨지지 않아요.
+ */
+export function serialBaud(source: string): number | null {
+  const code = source.replace(/\/\/.*$/gm, '');
+  const begin = code.match(/\bSerial\.begin\(\s*(\d+)\s*\)/);
+  return begin ? Number(begin[1]) : null;
+}

@@ -3,8 +3,8 @@
 ## 1. 준비
 
 - [x] 1.1 OpenSpec을 초기화하고 `openspec/config.yaml`, `docs/TASKS.md`를 쓴다. `openspec list --json`이 이 저장소를 root로 보여 주면 끝.
-- [ ] 1.2 `vitest`를 개발 의존성으로 넣고 `vitest.config.ts`(환경 `node`, `@` 별칭)와 `test` 스크립트를 만든다. `npm test`가 오류 없이 끝나면 끝.
-- [ ] 1.3 `scripts/sync-sketches.mjs`로 원본 MDX에서 1일차 스케치 2개(`first_upload.ino`, `blink_timing.ino`)를 `src/lessons/__fixtures__/sketches/`에 뽑는다. 두 파일이 원본 `day-01.mdx`의 코드 블록과 같으면 끝.
+- [x] 1.2 `vitest`를 개발 의존성으로 넣고 `vitest.config.ts`(환경 `node`, `@` 별칭)와 `test` 스크립트를 만든다. `npm test`가 오류 없이 끝나면 끝.
+- [x] 1.3 `scripts/sync-sketches.mjs`로 원본 MDX에서 1일차 스케치 2개(`first_upload.ino`, `blink_timing.ino`)를 `src/lessons/__fixtures__/sketches/`에 뽑는다. 두 파일이 원본 `day-01.mdx`의 코드 블록과 같으면 끝.
 
 ## 2. 동작이 바뀌지 않는 정리
 

@@ -27,10 +27,10 @@ export const servo: Lesson = {
   summary:
     '서보모터는 각도를 알려 주면 그 자리로 돌아가서 버티는 모터예요. 0°에서 180° 사이를 왔다 갔다 하는 Sweep 예제로 팔(혼)을 움직여 봐요.',
   tips: [
-    '<code>#include &lt;Servo.h&gt;</code>로 서보 라이브러리를 불러와요.',
-    '<code>servo.attach(9)</code>는 9번 핀으로 신호(펄스)를 보내기 시작해요.',
-    '<code>servo.write(각도)</code>로 팔의 위치를 정해요. 신호선 위를 지나는 구슬이 펄스예요. 각도가 클수록 펄스가 길어져요.',
-    '<code>WAIT_MS</code>가 작을수록 빨리 움직여요.',
+    '`#include <Servo.h>`로 서보 라이브러리를 불러와요.',
+    '`servo.attach(9)`는 9번 핀으로 신호(펄스)를 보내기 시작해요.',
+    '`servo.write(각도)`로 팔의 위치를 정해요. 신호선 위를 지나는 구슬이 펄스예요. 각도가 클수록 펄스가 길어져요.',
+    '`WAIT_MS`가 작을수록 빨리 움직여요.',
   ],
   params: [
     { key: 'from', label: '시작 각도', type: 'range', min: 0, max: 180 - MIN_GAP, step: 5, value: 0, unit: '°' },

@@ -1,0 +1,99 @@
+'use client';
+
+import { useEffect, useMemo, useRef } from 'react';
+import type { Lesson, Values } from '@/lessons/types';
+import { fill, parseSketch, resolveChoices } from '@/lib/sketch';
+import { useStore, type Store } from '@/lib/store';
+
+/** 실행 중인 줄: snippet이 들어 있는 nth번째 줄 */
+export interface ActiveLine {
+  snippet: string;
+  nth: number;
+}
+
+/** 방금 바꾼 값. seq는 바꿀 때마다 늘어서, 같은 줄이라도 강조 애니메이션이 다시 시작돼요. */
+export interface Flash {
+  key: string;
+  seq: number;
+  /** 값이 바뀌면서 내용이 달라진 줄 번호(0부터) */
+  newLines: number[];
+}
+
+interface CodePanelProps {
+  lesson: Lesson;
+  values: Values;
+  flash: Flash | null;
+  active: Store<ActiveLine | null>;
+  /** 코드 안의 값 버튼을 눌렀을 때 */
+  onParamClick(key: string): void;
+}
+
+/** 스케치를 문법 강조해서 보여 줘요. 값은 누를 수 있는 버튼이고, 실행 중인 줄을 강조해요. */
+export function CodePanel({ lesson, values, flash, active, onParamClick }: CodePanelProps) {
+  const root = useRef<HTMLPreElement>(null);
+  const running = useStore(active);
+  const source = resolveChoices(lesson, values);
+  const lines = useMemo(() => parseSketch(source), [source]);
+  const texts = lines.map((line) => fill(line.raw, values));
+
+  let activeIndex = -1;
+  if (running) {
+    let seen = 0;
+    activeIndex = texts.findIndex((text) => text.includes(running.snippet) && seen++ === running.nth);
+  }
+
+  // 바꾼 값의 버튼(없으면 처음 바뀐 줄)이 보이는 곳까지 옮겨요.
+  useEffect(() => {
+    if (!flash) return;
+    const el = root.current;
+    const target = el?.querySelector('.code-param.is-flash') ?? el?.querySelector('.line.is-new');
+    target?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [flash]);
+
+  let flashed = false; // 같은 값이 여러 번 나오면 첫 번째 버튼만 깜빡여요.
+  return (
+    <pre className="code" id="code" aria-label="아두이노 코드" ref={root}>
+      {lines.map((line, i) => {
+        const isNew = flash?.newLines.includes(i) ?? false;
+        const className = `line${i === activeIndex ? ' is-active' : ''}${isNew ? ' is-new' : ''}`;
+        return (
+          <div key={isNew ? `${i}:${flash!.seq}` : i} className={className} data-text={texts[i]}>
+            <span className="ln" aria-hidden="true">
+              {i + 1}
+            </span>
+            {line.parts.map((part, j) => {
+              if (part.type === 'code') {
+                return part.tokens.map((token, k) =>
+                  token.kind ? (
+                    <span key={`${j}:${k}`} className={`tok-${token.kind}`}>
+                      {token.text}
+                    </span>
+                  ) : (
+                    token.text
+                  ),
+                );
+              }
+              const { key } = part;
+              const flashSeq = !flashed && flash?.key === key ? flash.seq : null;
+              const flashing = flashSeq !== null;
+              if (flashing) flashed = true;
+              const label = lesson.params.find((p) => p.key === key)?.label ?? key;
+              return (
+                <button
+                  key={flashing ? `${j}:${flashSeq}` : j}
+                  type="button"
+                  className={flashing ? 'code-param is-flash' : 'code-param'}
+                  data-param={key}
+                  title={`${label} 바꾸기`}
+                  onClick={() => onParamClick(key)}
+                >
+                  {String(values[key] ?? '')}
+                </button>
+              );
+            })}
+          </div>
+        );
+      })}
+    </pre>
+  );
+}

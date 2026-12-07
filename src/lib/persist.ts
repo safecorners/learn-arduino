@@ -1,0 +1,62 @@
+import { useSyncExternalStore } from 'react';
+import type { Values } from '@/lessons/types';
+
+const PREFIX = 'arduino-lab:';
+
+function read<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(PREFIX + key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function write(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(PREFIX + key, JSON.stringify(value));
+  } catch {
+    // 저장 공간이 없거나 막혀 있어도 앱은 계속 동작해요.
+  }
+}
+
+/** localStorage에 남기는 값. 서버에서 그릴 때는 fallback을 써서 화면이 어긋나지 않게 해요. */
+export interface PersistentStore<T> {
+  get(): T;
+  getServer(): T;
+  set(value: T): void;
+  subscribe(listener: () => void): () => void;
+}
+
+/** saveDelay(ms): 슬라이더처럼 연달아 바뀌는 값은 마지막 값만 저장해요. */
+function createPersistentStore<T>(key: string, fallback: T, saveDelay = 0): PersistentStore<T> {
+  let cached: { value: T } | null = null; // 처음 읽을 때 한 번만 localStorage를 열어요.
+  let timer = 0;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => (cached ??= { value: read(key, fallback) }).value,
+    getServer: () => fallback,
+    set(value) {
+      cached = { value };
+      clearTimeout(timer);
+      if (saveDelay) timer = window.setTimeout(() => write(key, value), saveDelay);
+      else write(key, value);
+      listeners.forEach((listener) => listener());
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+/** 수업마다 사용자가 바꿔 둔 실험 값 */
+export const savedValues = createPersistentStore<Record<string, Values>>('values', {}, 400);
+/** 한 번이라도 실행해 본 수업의 id */
+export const doneLessons = createPersistentStore<string[]>('done', []);
+
+export function usePersistent<T>(store: PersistentStore<T>): T {
+  return useSyncExternalStore(store.subscribe, store.get, store.getServer);
+}

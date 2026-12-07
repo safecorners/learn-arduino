@@ -38,6 +38,7 @@ export class Stage {
   private readonly pinMarker = createCallout('#0e8a8a', 20);
 
   private readonly outline: OutlinePass;
+  private readonly resizeObserver: ResizeObserver;
   private onTick: ((now: number, dt: number) => void) | null = null;
   private last = performance.now();
   private aspect = 1;
@@ -100,14 +101,29 @@ export class Stage {
 
     this.resetView();
     const host = canvas.parentElement ?? canvas;
-    new ResizeObserver(() => this.resize(host)).observe(host);
+    this.resizeObserver = new ResizeObserver(() => this.resize(host));
+    this.resizeObserver.observe(host);
     this.resize(host);
 
     this.renderer.setAnimationLoop((now) => this.frame(now));
   }
 
-  setTick(fn: (now: number, dt: number) => void): void {
+  setTick(fn: ((now: number, dt: number) => void) | null): void {
     this.onTick = fn;
+  }
+
+  /** 렌더 루프를 멈추고 WebGL 자원을 돌려줘요. 그 뒤에는 이 Stage를 쓸 수 없어요. */
+  dispose(): void {
+    this.renderer.setAnimationLoop(null);
+    this.onTick = null;
+    this.resizeObserver.disconnect();
+    this.controls.dispose();
+    this.clearLesson();
+    this.pinMarker.dispose();
+    this.outline.dispose();
+    this.scene.environment?.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
   }
 
   /** 보기 모드를 정해요. 브레드보드는 bench에서만 보이고, 모드가 바뀔 때만 시점을 되돌려요. */

@@ -82,7 +82,14 @@ describe('수업 목록', () => {
   });
 
   it('묶음의 짧은 이름: 일차가 있으면 "n일차", 없으면 제목', () => {
-    expect(units.map(unitLabel)).toEqual(['1일차', '더 해 보기']);
+    expect(units.map(unitLabel)).toEqual(['1일차', '2일차', '더 해 보기']);
+  });
+
+  it('일차 묶음이 일차 순서대로 놓이고, 이름 붙은 묶음은 그 뒤에 와요', () => {
+    const days = units.map((unit) => unit.day);
+    const named = days.indexOf(undefined);
+    expect(days.slice(0, named)).toEqual(days.slice(0, named).map((_, i) => i + 1));
+    expect(days.slice(named).every((day) => day === undefined)).toBe(true);
   });
 
   it('1일차는 원본의 세 단계 순서대로예요', () => {
@@ -99,7 +106,10 @@ describe('수업 목록', () => {
       ['knob', true],
       ['servo', true],
     ]);
-    expect(progressOf(lessons, [], {}).total).toBe(units[0].lessons.length);
+    // 진도의 전체 수는 일차 묶음에 든 필수 수업의 수예요.
+    const required = units.filter((unit) => unit.day).flatMap((unit) => unit.lessons);
+    expect(required.every((lesson) => !lesson.optional)).toBe(true);
+    expect(progressOf(lessons, [], {}).total).toBe(required.length);
   });
 
   it('확인 항목 id가 모든 수업에 걸쳐 겹치지 않아요', () => {

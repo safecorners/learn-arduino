@@ -12,8 +12,8 @@
 | # | 변경 | 브랜치 | PR | 상태 |
 |---|---|---|---|---|
 | 1 | `add-day-structure-and-day-01` | `feat/day-01-foundation` | [#2](https://github.com/safecorners/learn-arduino/pull/2) | 완료 |
-| 2 | `add-day-02-traffic-light` | `feat/day-02-traffic-light` | [#3](https://github.com/safecorners/learn-arduino/pull/3) | 검토 중 |
-| 3 | `add-day-03-pwm` | `feat/day-03-pwm` | | 대기 |
+| 2 | `add-day-02-traffic-light` | `feat/day-02-traffic-light` | [#3](https://github.com/safecorners/learn-arduino/pull/3) | 완료 |
+| 3 | `add-day-03-pwm` | `feat/day-03-pwm` | | 진행 중 |
 | 4 | `add-day-04-light-sensor` | `feat/day-04-light-sensor` | | 대기 |
 | 5 | `add-day-05-smart-streetlight` | `feat/day-05-smart-streetlight` | | 대기 |
 | 6 | `add-day-06-button-debounce` | `feat/day-06-button-debounce` | | 대기 |
@@ -115,11 +115,11 @@
 | 1 | `circuit`을 처음 열었을 때 | USB 전원이 꺼진 상태, 브레드보드 보기 | 기본안 (PR #2 머지) |
 | 1 | 스케치 없는 수업의 완료 표시 | 확인 체크를 모두 하면 완료 | 기본안 (PR #2 머지) |
 | 1 | "더 해 보기"의 수업과 진도 | 선택 수업으로 두고 진도의 전체 수에 넣지 않음 | 기본안 (PR #2 머지) |
-| 2 | 스케치 없는 `traffic-pattern` | 고른 순서, 시간, 쉬는 시간으로 스케치를 만들어 실행. 한 번 실행하면 끝낸 수업 | |
-| 2 | `traffic-sequence`의 "초록불 끄는 줄 빼기" | 실험 값으로 넣음 (기본값은 원본 스케치 그대로) | |
-| 2 | 브레드보드 보기에서 불빛이 하나일 때 | 세 불빛일 때와 같은 자리에 꽂고 GND 레일을 씀 | |
-| 2 | 2일차 수업의 첫 보기 | 모듈 보기 | |
-| 2 | 스케치에 `Serial`이 없는 수업의 시리얼 모니터 | 핀이 바뀐 기록(`redPin(11) → HIGH`)을 보여 줌. 4일차에서 다시 정함 | |
+| 2 | 스케치 없는 `traffic-pattern` | 고른 순서, 시간, 쉬는 시간으로 스케치를 만들어 실행. 한 번 실행하면 끝낸 수업 | 기본안 (PR #3 머지) |
+| 2 | `traffic-sequence`의 "초록불 끄는 줄 빼기" | 실험 값으로 넣음 (기본값은 원본 스케치 그대로) | 기본안 (PR #3 머지) |
+| 2 | 브레드보드 보기에서 불빛이 하나일 때 | 세 불빛일 때와 같은 자리에 꽂고 GND 레일을 씀 | 기본안 (PR #3 머지) |
+| 2 | 2일차 수업의 첫 보기 | 모듈 보기 | 기본안 (PR #3 머지) |
+| 2 | 스케치에 `Serial`이 없는 수업의 시리얼 모니터 | 핀이 바뀐 기록(`redPin(11) → HIGH`)을 보여 줌. 4일차에서 다시 정함 | 기본안 (PR #3 머지) |
 | 5 | 스케치 없는 `smart-light-condition` | 실험 값으로 코드를 만들어 보는 수업 | |
 | 4 | 스케치 없는 `light-measure` | 앞 수업의 회로를 다시 쓰고 측정값을 기록 | |
 | 4 | 시리얼 모니터의 통신 속도(115200, 9600) | 모니터에 속도를 표시 | |

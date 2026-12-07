@@ -13,8 +13,8 @@
 |---|---|---|---|---|
 | 1 | `add-day-structure-and-day-01` | `feat/day-01-foundation` | [#2](https://github.com/safecorners/learn-arduino/pull/2) | 완료 |
 | 2 | `add-day-02-traffic-light` | `feat/day-02-traffic-light` | [#3](https://github.com/safecorners/learn-arduino/pull/3) | 완료 |
-| 3 | `add-day-03-pwm` | `feat/day-03-pwm` | [#4](https://github.com/safecorners/learn-arduino/pull/4) | 검토 중 |
-| 4 | `add-day-04-light-sensor` | `feat/day-04-light-sensor` | | 대기 |
+| 3 | `add-day-03-pwm` | `feat/day-03-pwm` | [#4](https://github.com/safecorners/learn-arduino/pull/4) | 완료 |
+| 4 | `add-day-04-light-sensor` | `feat/day-04-light-sensor` | | 진행 중 |
 | 5 | `add-day-05-smart-streetlight` | `feat/day-05-smart-streetlight` | | 대기 |
 | 6 | `add-day-06-button-debounce` | `feat/day-06-button-debounce` | | 대기 |
 | 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | | 대기 |

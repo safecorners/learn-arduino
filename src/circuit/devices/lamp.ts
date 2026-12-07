@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import type { Hole } from '../../scene/grid';
+import { holeExists, type Hole } from '../../scene/grid';
 import { createLed, createResistor } from '../../scene/parts';
-import { isSignal, pinLabel } from '../pins';
+import { isDigital, isSignal, pinLabel } from '../pins';
 import type { BuildEnv, DeviceEnv, Lead, Leg, Net } from '../types';
 
 /**
@@ -57,14 +57,18 @@ export function createLamp(net: Net, env: DeviceEnv): Lamp {
 }
 
 /** 브레드보드에 꽂는 LED 하나와 220Ω 저항의 자리 */
-export interface LampLayout {
+export interface LampHoles {
   /** 보드에서 오는 선(신호 또는 5V)을 꽂는 구멍 */
   feed: Hole;
-  /** GND 선을 꽂는 구멍 */
-  ground: Hole;
   /** LED의 긴 다리(+), 짧은 다리(−) */
   led: [Hole, Hole];
   resistor: [Hole, Hole];
+}
+
+/** 점퍼선 두 가닥으로 보드에 바로 잇는 배치: GND 선도 이 회로에 꽂아요. */
+export interface LampLayout extends LampHoles {
+  /** GND 선을 꽂는 구멍 */
+  ground: Hole;
 }
 
 /**
@@ -73,19 +77,52 @@ export interface LampLayout {
  * 전원 핀은 앞쪽 줄에 있어서 아래쪽 절반(f~j)을 써요. 그래야 점퍼선이 짧아요.
  */
 export function lampLayout(at: number, series: Series, net: Net): LampLayout {
-  const [wire, part, led] = /^D\d+$/.test(net) ? ['a', 'b', 'e'] : ['j', 'i', 'f'];
+  const [wire, part, led] = isDigital(net) ? ['a', 'b', 'e'] : ['j', 'i', 'f'];
   const hole = (offset: number, row: string): Hole => ({ col: at + offset, row });
   return series === 'cathode'
     ? { feed: hole(0, wire), led: [hole(0, led), hole(1, led)], resistor: [hole(1, part), hole(5, part)], ground: hole(5, wire) }
     : { feed: hole(0, wire), resistor: [hole(0, part), hole(4, part)], led: [hole(4, led), hole(5, led)], ground: hole(5, wire) };
 }
 
-export function lampLegs(layout: LampLayout): Leg[] {
+/** name: 불빛이 여럿일 때 부품을 가리키는 이름 (예: 빨간) */
+export function lampLegs(holes: LampHoles, name = ''): Leg[] {
   return [
-    { part: 'LED', holes: layout.led },
-    { part: '220Ω 저항', holes: layout.resistor },
+    { part: name ? `${name} LED` : 'LED', holes: holes.led },
+    { part: name ? `${name} LED의 220Ω 저항` : '220Ω 저항', holes: holes.resistor },
   ];
 }
+
+/** 레일 배치에서 불빛 사이의 간격(칸). LED 받침(지름 5.9mm)이 서로 붙어 보이지 않는 간격이에요. */
+const RAIL_STEP = 4;
+/** 브레드보드 위쪽 가장자리의 GND 레일(−). 디지털 핀 줄과 가까운 쪽이에요. */
+const GND_RAIL = 'top-';
+
+function railHole(col: number): Hole {
+  const hole: Hole = { col, row: GND_RAIL };
+  if (!holeExists(hole)) throw new Error(`GND 레일의 ${col}칸에는 구멍이 없어요. 시작하는 칸(at)을 옮겨 주세요.`);
+  return hole;
+}
+
+/**
+ * GND 레일을 함께 쓰는 불빛 하나의 자리예요. slot은 왼쪽부터 0, 1, 2이고 자리마다 네 칸씩 떨어져 있어요.
+ * 자리는 at과 slot으로만 정해져서, 다른 불빛을 더 꽂아도 이미 꽂은 불빛은 움직이지 않아요.
+ * - 신호선은 c줄에 꽂아요. a·b줄 위로는 옆 칸 저항의 몸통이 지나가고, d줄은 LED 받침에 걸려요.
+ * - 저항은 LED의 짧은 다리 칸에서 세로로 GND 레일까지 가요. b줄에서 레일까지가 저항 다리 간격(네 칸)과 같아요.
+ */
+export function railLamp(at: number, slot: number): LampHoles {
+  const col = at + slot * RAIL_STEP;
+  return {
+    feed: { col, row: 'c' },
+    led: [
+      { col, row: 'e' },
+      { col: col + 1, row: 'e' },
+    ],
+    resistor: [{ col: col + 1, row: 'b' }, railHole(col + 1)],
+  };
+}
+
+/** 레일 배치의 GND 선을 꽂는 구멍. 불빛이 몇 개든 이 선 하나가 레일을 보드의 GND에 이어요. */
+export const railGround = (at: number): Hole => railHole(at - 1);
 
 /** 브레드보드 보기의 점퍼선 두 가닥: 보드에서 오는 선과 GND로 돌아가는 선 */
 export function lampLeads(id: string, net: Net, layout: LampLayout, series: Series, color: Lead['color']): Lead[] {
@@ -123,13 +160,25 @@ export function lampLeads(id: string, net: Net, layout: LampLayout, series: Seri
       ];
 }
 
-/** 브레드보드에 LED와 저항을 꽂아요. */
-export function buildLamp(layout: LampLayout, color: string, env: BuildEnv) {
-  const between = ([a, b]: [Hole, Hole]) => env.hole(a).lerp(env.hole(b), 0.5);
+/** 두 구멍에 다리를 꽂는 부품의 자리: 가운데, 다리 사이의 거리, 첫 구멍에서 둘째 구멍을 향하는 방향(y축 회전) */
+function across([a, b]: [Hole, Hole], env: BuildEnv) {
+  const from = env.hole(a);
+  const to = env.hole(b);
+  return { mid: from.clone().lerp(to, 0.5), span: from.distanceTo(to), turn: Math.atan2(from.z - to.z, to.x - from.x) };
+}
+
+/** 브레드보드에 LED와 저항을 꽂아요. 저항은 가로로도, 레일까지 세로로도 꽂을 수 있어요. */
+export function buildLamp(holes: LampHoles, color: string, env: BuildEnv) {
   const led = createLed(color);
-  led.group.position.copy(between(layout.led));
-  const resistor = createResistor(220);
-  resistor.position.copy(between(layout.resistor));
+  const ledAt = across(holes.led, env);
+  led.group.position.copy(ledAt.mid);
+  led.group.rotation.y = ledAt.turn;
+
+  const resistorAt = across(holes.resistor, env);
+  const resistor = createResistor(220, resistorAt.span);
+  resistor.position.copy(resistorAt.mid);
+  resistor.rotation.y = resistorAt.turn;
+
   const object = new THREE.Group();
   object.add(led.group, resistor);
   return { object, led };

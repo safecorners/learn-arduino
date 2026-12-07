@@ -7,3 +7,6 @@ export function pinLabel(pin: string): string {
 
 /** 스케치가 다루는 핀(D13, A0 …)인지. 전원(5V, GND)은 아니에요. */
 export const isSignal = (net: string) => /^[DA]\d+$/.test(net);
+
+/** 디지털 핀(D0~D13)인지. 보드 뒤쪽 줄에 있어요. */
+export const isDigital = (net: string) => /^D\d+$/.test(net);

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import layout from '@/scene/uno-layout.json';
 import { checkBreadboard } from '../netlist';
 import { planWiring } from '../plan';
 import type { DeviceEnv } from '../types';
+import { lampLegs, railGround, railLamp } from './lamp';
 import { led } from './led';
 import { trafficLight } from './traffic';
 
@@ -54,6 +56,39 @@ describe('led', () => {
         expect(checkBreadboard({ led: led({ pin, series, at: 3 }) })).toEqual([]);
       }
     }
+  });
+});
+
+describe('레일 배치의 자리', () => {
+  it('자리마다 신호선은 c줄, LED는 e줄 두 칸, 저항은 b줄에서 GND 레일까지예요', () => {
+    expect(railLamp(10, 0)).toEqual({
+      feed: { col: 10, row: 'c' },
+      led: [
+        { col: 10, row: 'e' },
+        { col: 11, row: 'e' },
+      ],
+      resistor: [
+        { col: 11, row: 'b' },
+        { col: 11, row: 'top-' },
+      ],
+    });
+  });
+
+  it('자리는 네 칸씩 떨어져 있고, GND 선은 첫 자리의 왼쪽 레일에 꽂아요', () => {
+    expect([0, 1, 2].map((slot) => railLamp(10, slot).feed.col)).toEqual([10, 14, 18]);
+    expect(railGround(10)).toEqual({ col: 9, row: 'top-' });
+  });
+
+  it('레일의 빈칸에 걸리는 자리는 오류예요', () => {
+    // 레일은 여섯째 칸마다 구멍이 없어요: 5칸에서 시작하면 저항이 6칸 레일에, 7칸에서 시작하면 GND 선이 6칸 레일에 걸려요.
+    expect(() => railLamp(5, 0)).toThrow('GND 레일의 6칸');
+    expect(() => railGround(7)).toThrow('GND 레일의 6칸');
+    expect(() => railLamp(10, 2)).not.toThrow();
+  });
+
+  it('부품 이름에 불빛의 이름을 붙여요', () => {
+    expect(lampLegs(railLamp(10, 2), '빨간').map((leg) => leg.part)).toEqual(['빨간 LED', '빨간 LED의 220Ω 저항']);
+    expect(lampLegs(railLamp(10, 0)).map((leg) => leg.part)).toEqual(['LED', '220Ω 저항']);
   });
 });
 
@@ -127,8 +162,91 @@ describe('trafficLight', () => {
     expect(() => trafficLight({})).toThrow('이을 불빛이 없어요');
   });
 
-  it('브레드보드 보기는 아직 불빛 하나만 꾸며요', () => {
-    const spec = trafficLight({ r: 'D11', y: 'D12' });
-    expect(() => spec.footprint('breadboard')).toThrow('불빛 하나만');
+  it('불빛을 디지털 핀과 전원에 섞어 잇거나, 전원에 둘 이상 이으면 오류예요', () => {
+    expect(() => trafficLight({ r: 'D11', y: '5V' })).toThrow('하나만 전원에');
+    expect(() => trafficLight({ r: '5V', y: '5V' })).toThrow('하나만 전원에');
+  });
+});
+
+describe('trafficLight: 브레드보드의 공통 GND 레일', () => {
+  const three = trafficLight({ r: 'D11', y: 'D12', g: 'D13' });
+  const pins: Record<string, number[]> = layout.pins;
+
+  it('세 불빛: 신호선 3개와 GND 선 하나로 이어요', () => {
+    const plan = planWiring({ lamp: three }, 'breadboard');
+    expect(plan.wires.map((w) => [w.lead, w.pin, w.colorName, w.to])).toEqual([
+      ['lamp.r', 'D11', '주황', '빨간 LED 긴 다리 (+)'],
+      ['lamp.y', 'D12', '노랑', '노란 LED 긴 다리 (+)'],
+      ['lamp.g', 'D13', '초록', '초록 LED 긴 다리 (+)'],
+      ['lamp.gnd', 'GND.1', '검정', 'GND 레일 (−)'],
+    ]);
+    // 왼쪽부터 초록, 노랑, 빨강이고 GND 선은 그 왼쪽의 레일에 꽂아요.
+    expect(plan.wires.map((w) => w.hole)).toEqual([
+      { col: 18, row: 'c' },
+      { col: 14, row: 'c' },
+      { col: 10, row: 'c' },
+      { col: 9, row: 'top-' },
+    ]);
+    expect(plan.intro).toContain('LED 3개와 220Ω 저항 3개');
+  });
+
+  it('세 불빛: LED 3개와 저항 3개를 꽂고, 저항의 한쪽 다리는 모두 GND 레일이에요', () => {
+    const { legs } = three.footprint('breadboard');
+    expect(legs.map((leg) => leg.part)).toEqual([
+      '빨간 LED',
+      '빨간 LED의 220Ω 저항',
+      '노란 LED',
+      '노란 LED의 220Ω 저항',
+      '초록 LED',
+      '초록 LED의 220Ω 저항',
+    ]);
+    const resistors = legs.filter((leg) => leg.part.endsWith('저항'));
+    expect(resistors.map((leg) => leg.holes[1].row)).toEqual(['top-', 'top-', 'top-']);
+    expect(checkBreadboard({ lamp: three })).toEqual([]);
+  });
+
+  it('불빛이 하나나 둘이어도 올바른 회로이고, 점퍼선은 불빛 수 + 1개예요', () => {
+    const cases = [{ r: 'D11' }, { g: 'D13' }, { r: 'D11', y: 'D12' }, { y: 'D12', g: 'D13' }] as const;
+    for (const wired of cases) {
+      const spec = trafficLight(wired);
+      expect(checkBreadboard({ lamp: spec }), JSON.stringify(wired)).toEqual([]);
+      expect(planWiring({ lamp: spec }, 'breadboard').wires).toHaveLength(Object.keys(wired).length + 1);
+    }
+  });
+
+  it('불빛 하나: 안내 글과 GND 줄이 레일을 말해요', () => {
+    const plan = planWiring({ lamp: trafficLight({ r: 'D11' }) }, 'breadboard');
+    expect(plan.intro).toContain('빨간 LED와 220Ω 저항');
+    expect(plan.wires.map((w) => [w.pin, w.to])).toEqual([
+      ['D11', '빨간 LED 긴 다리 (+)'],
+      ['GND.1', 'GND 레일 (−)'],
+    ]);
+  });
+
+  it('다른 불빛을 더해도 이미 꽂은 불빛과 GND 선은 같은 구멍에 있어요', () => {
+    const one = trafficLight({ r: 'D11' }).footprint('breadboard');
+    const all = three.footprint('breadboard');
+    const lead = (footprint: typeof one, id: string) => footprint.leads.find((l) => l.id === id)?.hole;
+    expect(lead(one, 'r')).toEqual(lead(all, 'r'));
+    expect(lead(one, 'gnd')).toEqual(lead(all, 'gnd'));
+    expect(one.legs).toEqual(all.legs.filter((leg) => leg.part.startsWith('빨간')));
+  });
+
+  it('두 보기에서 선의 이름과 보드 핀이 같아요', () => {
+    const wires = (view: 'module' | 'breadboard') => planWiring({ lamp: three }, view).wires.map((w) => [w.lead, w.pin]);
+    expect(wires('breadboard')).toEqual(wires('module'));
+  });
+
+  it('점퍼선이 서로 가로지르지 않아요: 보드 핀의 왼쪽-오른쪽 순서와 구멍의 순서가 같아요', () => {
+    const { wires } = planWiring({ lamp: three }, 'breadboard');
+    const byPin = [...wires].sort((a, b) => pins[a.pin][0] - pins[b.pin][0]).map((w) => w.lead);
+    const byHole = [...wires].sort((a, b) => a.hole!.col - b.hole!.col).map((w) => w.lead);
+    expect(byPin).toEqual(['lamp.gnd', 'lamp.g', 'lamp.y', 'lamp.r']);
+    expect(byHole).toEqual(byPin);
+  });
+
+  it('시작하는 칸을 옮겨도 올바른 회로이고, 레일의 빈칸에 걸리면 오류예요', () => {
+    expect(checkBreadboard({ lamp: trafficLight({ r: 'D11', y: 'D12', g: 'D13' }, { at: 2 }) })).toEqual([]);
+    expect(() => trafficLight({ r: 'D11', y: 'D12', g: 'D13' }, { at: 5 })).toThrow('GND 레일의 6칸');
   });
 });

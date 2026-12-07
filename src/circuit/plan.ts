@@ -1,7 +1,8 @@
 import type { WireInfo } from '../lessons/types';
 import type { Hole } from '../scene/grid';
 import { WIRE_COLORS } from './colors';
-import type { Circuit, CircuitView, Net } from './types';
+import { isDigital } from './pins';
+import type { Circuit, CircuitView } from './types';
 
 /** 보드와 장치를 잇는 점퍼선 한 가닥. 3D 전선과 배선 표의 한 줄이 모두 이것에서 나와요. */
 export interface PlannedWire extends WireInfo {
@@ -16,8 +17,6 @@ export interface WirePlan {
   /** 배선 탭 맨 위의 안내 글 */
   intro: string;
 }
-
-const isDigital = (net: Net) => /^D\d+$/.test(net);
 
 /** 보드의 GND 핀: GND.1은 디지털 핀 줄에, GND.2와 GND.3은 전원 핀 줄에 있어요. */
 const GND_NEAR_DIGITAL = ['GND.1', 'GND.2', 'GND.3'];

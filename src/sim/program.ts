@@ -12,8 +12,20 @@ export interface Arduino {
   line(snippet: string, nth?: number): void;
   /** delay(ms). `yield* a.delay(...)`로 써요. snippet을 주면 기다리는 동안 그 줄을 강조해요. */
   delay(ms: number, snippet?: string, nth?: number): Generator<number, void, void>;
-  /** 시리얼 모니터에 한 줄 남겨요. */
+  /** 실행 기록에 한 줄 남겨요. Serial이 없는 스케치에서 핀이 바뀐 것을 알릴 때 써요. */
   log(text: string): void;
+  /** 스케치의 Serial이에요. */
+  readonly serial: SerialPort;
+}
+
+/** Serial.begin / print / println */
+export interface SerialPort {
+  /** Serial.begin(baud). 부르기 전에 보낸 글은 실제 보드처럼 나가지 않아요. */
+  begin(baud: number): void;
+  /** 줄을 바꾸지 않고 이어서 보내요. */
+  print(value: string | number): void;
+  /** 보낸 뒤 줄을 바꿔요. 여기서 한 줄이 시리얼 모니터에 나와요. */
+  println(value?: string | number): void;
 }
 
 type Steps = Generator<number, void, void>;
@@ -60,6 +72,8 @@ export function createProgram(host: Host, def: ProgramDef): Behaviour {
   let passStart = 0; // 지금 loop() 한 바퀴가 시작한 시각
   let pending: Shown[] = []; // 실행했지만 아직 보여 주지 않은 줄
   let shows: (Shown & { at: number })[] = []; // 보여 줄 줄과 그 시각
+  let baud = 0; // Serial.begin()으로 정한 속도. 0이면 아직 열지 않았어요.
+  let outgoing = ''; // print()로 보냈지만 아직 줄이 끝나지 않은 글
 
   const api: Arduino = {
     get values() {
@@ -81,6 +95,20 @@ export function createProgram(host: Host, def: ProgramDef): Behaviour {
     },
     log(text) {
       io?.log(text);
+    },
+    serial: {
+      begin(next) {
+        baud = next;
+      },
+      print(value) {
+        if (baud) outgoing += String(value);
+      },
+      println(value = '') {
+        if (!baud) return;
+        const text = outgoing + String(value);
+        outgoing = '';
+        io?.serial(text);
+      },
     },
   };
 
@@ -124,6 +152,8 @@ export function createProgram(host: Host, def: ProgramDef): Behaviour {
       steps = null;
       pending = [];
       shows = [];
+      baud = 0;
+      outgoing = '';
     },
     update(_now, dt) {
       if (!io) return;
@@ -146,6 +176,7 @@ export function createProgram(host: Host, def: ProgramDef): Behaviour {
       steps = null;
       pending = [];
       shows = [];
+      outgoing = '';
     },
   };
 }

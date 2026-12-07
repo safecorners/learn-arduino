@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import type { Lesson, Values } from '@/lessons/types';
-import { fill, parseSketch, resolveChoices } from '@/lib/sketch';
+import { fill, parseSketch, resolveChoices, templateValues } from '@/lib/sketch';
 import { useStore, type Store } from '@/lib/store';
 
 /** 실행 중인 줄: snippet이 들어 있는 nth번째 줄 */
@@ -34,7 +34,9 @@ export function CodePanel({ lesson, values, flash, active, onParamClick }: CodeP
   const running = useStore(active);
   const source = resolveChoices(lesson, values);
   const lines = useMemo(() => parseSketch(source), [source]);
-  const texts = lines.map((line) => fill(line.raw, values));
+  // 실험 값에 수업이 만든 값(주석에 적는 초 단위 시간 등)을 더해 채워요.
+  const filled = templateValues(lesson, values);
+  const texts = lines.map((line) => fill(line.raw, filled));
 
   let activeIndex = -1;
   if (running) {
@@ -74,10 +76,22 @@ export function CodePanel({ lesson, values, flash, active, onParamClick }: CodeP
                 );
               }
               const { key } = part;
+              const param = lesson.params.find((p) => p.key === key);
+              // 수업이 만든 값과 주석 안의 값은 바꿀 수 있는 단추가 아니라 글자로 보여 줘요.
+              if (!param || part.comment) {
+                const text = String(filled[key] ?? '');
+                return part.comment ? (
+                  <span key={j} className="tok-comment">
+                    {text}
+                  </span>
+                ) : (
+                  text
+                );
+              }
               const flashSeq = !flashed && flash?.key === key ? flash.seq : null;
               const flashing = flashSeq !== null;
               if (flashing) flashed = true;
-              const label = lesson.params.find((p) => p.key === key)?.label ?? key;
+              const label = param.label;
               return (
                 <button
                   key={flashing ? `${j}:${flashSeq}` : j}

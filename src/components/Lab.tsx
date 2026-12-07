@@ -2,13 +2,16 @@
 
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { lessons } from '@/lessons';
-import { doneLessons, usePersistent } from '@/lib/persist';
+import { resolveView, viewsOf } from '@/circuit/views';
+import { lessons, locate, unitLabel } from '@/lessons';
+import { doneLessons, savedChecks, savedView, usePersistent } from '@/lib/persist';
+import { progressOf } from '@/lib/progress';
 import { createStore } from '@/lib/store';
 import type { Stage } from '@/scene/stage';
 import { LessonNav } from './LessonNav';
 import { NO_PINS, PinReadout, type PinStates } from './PinReadout';
 import { StageCanvas } from './StageCanvas';
+import { ViewToggle } from './ViewToggle';
 import { Workbench } from './Workbench';
 
 /**
@@ -24,7 +27,14 @@ export function Lab({ children }: { children: ReactNode }) {
   const [stage, setStage] = useState<Stage | null>(null);
   const [pins] = useState(() => createStore<PinStates>(NO_PINS));
   const done = usePersistent(doneLessons);
-  const doneCount = lessons.filter((l) => done.includes(l.id)).length;
+  const checks = usePersistent(savedChecks);
+  // 진도는 선택 활동을 뺀 수업으로 세요.
+  const progress = progressOf(lessons, done, checks);
+  const { unit, number } = locate(lesson);
+
+  // 회로 보기(모듈, 브레드보드): 고른 보기를 이 수업이 지원하지 않으면 수업의 기본 보기를 써요.
+  const views = viewsOf(lesson);
+  const view = resolveView(lesson, usePersistent(savedView));
 
   const markDone = useCallback((lessonId: string) => {
     const list = doneLessons.get();
@@ -57,20 +67,23 @@ export function Lab({ children }: { children: ReactNode }) {
             id="progress-bar"
             role="progressbar"
             aria-valuemin={0}
-            aria-valuemax={lessons.length}
-            aria-valuenow={doneCount}
+            aria-valuemax={progress.total}
+            aria-valuenow={progress.done}
           >
-            <div className="progress-fill" id="progress-fill" style={{ width: `${(doneCount / lessons.length) * 100}%` }} />
+            <div className="progress-fill" id="progress-fill" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
           </div>
-          <span id="progress-text">{`${doneCount}/${lessons.length}`}</span>
+          <span id="progress-text">{`${progress.done}/${progress.total}`}</span>
         </div>
       </header>
 
-      <LessonNav current={lesson} done={done} />
+      <LessonNav current={lesson} done={done} checks={checks} />
 
       <main className="stage">
         <StageCanvas onReady={setStage} />
         <div className="stage-toolbar" role="toolbar" aria-label="3D 화면">
+          {view && views.length > 1 ? (
+            <ViewToggle lesson={lesson} views={views} view={view} onChange={(next) => savedView.set(next)} />
+          ) : null}
           <span className="hint">드래그 회전 · 오른쪽 드래그 이동 · 스크롤 확대</span>
           <button type="button" id="reset-view" title="화면 초기화 (R)" onClick={() => stage?.resetView()}>
             화면 초기화
@@ -79,7 +92,15 @@ export function Lab({ children }: { children: ReactNode }) {
         <PinReadout pins={pins} />
       </main>
 
-      <Workbench key={lesson.id} lesson={lesson} number={index + 1} stage={stage} pins={pins} onStarted={markDone} />
+      <Workbench
+        key={lesson.id}
+        lesson={lesson}
+        kicker={`${unitLabel(unit)} · ${number}/${unit.lessons.length}`}
+        view={view}
+        stage={stage}
+        pins={pins}
+        onStarted={markDone}
+      />
       {children}
     </div>
   );

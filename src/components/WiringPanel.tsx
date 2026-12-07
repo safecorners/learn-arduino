@@ -1,14 +1,8 @@
 'use client';
 
 import { useEffect, useState, type CSSProperties } from 'react';
+import { pinLabel } from '@/circuit/pins';
 import type { WireInfo, Wiring } from '@/lessons/types';
-
-/** 보드에 적힌 대로 핀 이름을 보여 줘요: D9 → 9번 핀, GND.2 → GND */
-export function pinLabel(pin: string): string {
-  const name = pin.replace(/\.\d+$/, '');
-  const digital = name.match(/^D(\d+)$/);
-  return digital ? `${digital[1]}번 핀` : name;
-}
 
 const wireColor = (color: string) => ({ '--wire': color }) as CSSProperties;
 

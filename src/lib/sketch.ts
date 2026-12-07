@@ -3,10 +3,14 @@ import type { Lesson, Values } from '@/lessons/types';
 const KEYWORDS = new Set([
   'void', 'int', 'long', 'const', 'for', 'if', 'else', 'while', 'return',
   'unsigned', 'bool', 'float', 'char', 'byte', 'true', 'false', 'Servo',
+  'enum', 'switch', 'case', 'break',
 ]);
-const CONSTANTS = new Set(['HIGH', 'LOW', 'INPUT', 'OUTPUT', 'INPUT_PULLUP', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5']);
+const CONSTANTS = new Set([
+  'HIGH', 'LOW', 'INPUT', 'OUTPUT', 'INPUT_PULLUP', 'LED_BUILTIN', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5',
+]);
 const PLACEHOLDER = /\{\{(\w+)\}\}/g;
-const TOKEN = /(\/\/.*$)|("(?:[^"\\]|\\.)*")|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*(?:\.\w+)?)(\s*\()?/g;
+// 수: 30000UL처럼 뒤에 붙는 U, L, UL까지 한 덩어리로 봐요.
+const TOKEN = /(\/\/.*$)|("(?:[^"\\]|\\.)*")|(\b\d+(?:\.\d+)?(?:UL|U|L)?\b)|([A-Za-z_]\w*(?:\.\w+)?)(\s*\()?/g;
 /** #include <Servo.h> 같은 전처리 줄 */
 const DIRECTIVE = /^(\s*#\w+)(\s*)(<[^>]*>|"[^"]*")?(.*)$/;
 
@@ -16,8 +20,8 @@ export interface Token {
   kind?: TokenKind;
   text: string;
 }
-/** 코드 한 줄은 색을 입힌 코드 조각과 값 버튼({{key}} 자리)으로 이루어져요. */
-export type Part = { type: 'code'; tokens: Token[] } | { type: 'param'; key: string };
+/** 코드 한 줄은 색을 입힌 코드 조각과 값({{key}} 자리)으로 이루어져요. comment: 주석 안에 있는 값 */
+export type Part = { type: 'code'; tokens: Token[] } | { type: 'param'; key: string; comment: boolean };
 export interface SketchLine {
   /** {{key}}가 그대로 들어 있는 원래 줄 */
   raw: string;
@@ -56,9 +60,14 @@ function highlight(text: string): Token[] {
   return [...tokens, ...tokenize(rest)];
 }
 
-/** choice 파라미터 자리에 선택한 코드 조각을 넣어요. 그 안의 {{key}}는 남겨 둬요. */
+/** 실험 값에 수업이 만든 값(derive)을 더한, 코드 템플릿에 채울 값 */
+export function templateValues(lesson: Lesson, values: Values): Values {
+  return lesson.derive ? { ...values, ...lesson.derive(values) } : values;
+}
+
+/** choice 파라미터 자리에 선택한 코드 조각을 넣어요. 그 안의 {{key}}는 남겨 둬요. 스케치 없는 수업은 빈 글자예요. */
 export function resolveChoices(lesson: Lesson, values: Values): string {
-  return lesson.code.replace(PLACEHOLDER, (whole, key: string) => {
+  return (lesson.code ?? '').replace(PLACEHOLDER, (whole, key: string) => {
     const p = lesson.params.find((x) => x.key === key);
     if (p?.type !== 'choice') return whole;
     return p.options.find((o) => o.value === values[key])?.code ?? '';
@@ -69,14 +78,19 @@ export function resolveChoices(lesson: Lesson, values: Values): string {
 export function parseSketch(source: string): SketchLine[] {
   return source.split('\n').map((raw) => {
     const parts: Part[] = [];
+    // 주석(//)이 시작되면 그 줄의 나머지는 값 자리 뒤에 오는 글자까지 모두 주석이에요.
+    let comment = false;
     const code = (text: string) => {
-      if (text) parts.push({ type: 'code', tokens: highlight(text) });
+      if (!text) return;
+      const tokens: Token[] = comment ? [{ kind: 'comment', text }] : highlight(text);
+      comment ||= tokens.some((token) => token.kind === 'comment');
+      parts.push({ type: 'code', tokens });
     };
     let last = 0;
     for (const m of raw.matchAll(PLACEHOLDER)) {
       code(raw.slice(last, m.index));
       last = m.index + m[0].length;
-      parts.push({ type: 'param', key: m[1] });
+      parts.push({ type: 'param', key: m[1], comment });
     }
     code(raw.slice(last));
     return { raw, parts };
@@ -88,12 +102,13 @@ export function fill(raw: string, values: Values): string {
   return raw.replace(PLACEHOLDER, (_, key: string) => String(values[key] ?? ''));
 }
 
-/** 값을 모두 채운 코드를 줄 단위로 */
-export function sketchLines(lesson: Lesson, values: Values): string[] {
-  return fill(resolveChoices(lesson, values), values).split('\n');
+/** 값을 모두 채운, 실제 보드에 올릴 수 있는 코드. 스케치 없는 수업은 빈 글자예요. */
+export function sketchSource(lesson: Lesson, values: Values): string {
+  const all = templateValues(lesson, values);
+  return fill(resolveChoices(lesson, all), all);
 }
 
-/** 값을 모두 채운, 실제 보드에 올릴 수 있는 코드 */
-export function sketchSource(lesson: Lesson, values: Values): string {
-  return fill(resolveChoices(lesson, values), values);
+/** 값을 모두 채운 코드를 줄 단위로. 스케치 없는 수업은 줄이 없어요. */
+export function sketchLines(lesson: Lesson, values: Values): string[] {
+  return lesson.code === undefined ? [] : sketchSource(lesson, values).split('\n');
 }

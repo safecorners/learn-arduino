@@ -1,0 +1,121 @@
+import type * as THREE from 'three';
+import type { PinMode, SimIO, Value, Values } from '../lessons/types';
+import type { Hole } from '../scene/grid';
+import type { SimClock } from '../sim/clock';
+import type { WireColor } from './colors';
+
+/**
+ * 한 회로를 보여 주는 두 가지 방법이에요.
+ * module: 수업 키트의 모듈을 점퍼선으로 보드에 바로 이어요.
+ * breadboard: 낱개 부품을 브레드보드에 꽂아 같은 회로를 꾸며요.
+ */
+export type CircuitView = 'module' | 'breadboard';
+/** 화면에 보여 주는 순서 */
+export const CIRCUIT_VIEWS: readonly CircuitView[] = ['module', 'breadboard'];
+
+/** 보드 쪽 연결점: 전원(5V, GND) 또는 신호 핀(D13, A0 …). GND는 실제로 어느 GND 핀을 쓸지 배선 계획이 골라요. */
+export type Net = 'GND' | '5V' | `D${number}` | `A${number}`;
+
+/** 보드로 가는 점퍼선 한 가닥 */
+export interface Lead {
+  /** 장치 안에서의 이름 (예: r, gnd). 두 보기에서 같은 이름을 써요. */
+  id: string;
+  net: Net;
+  /** 배선 표의 "연결할 곳" */
+  to: string;
+  /** 이 선이 하는 일 */
+  note: string;
+  /** 신호선의 색. 5V와 GND는 정해진 색(빨강, 검정)을 써요. */
+  color?: WireColor;
+  /** 브레드보드 보기: 점퍼선을 꽂는 구멍 */
+  hole?: Hole;
+}
+
+/** 브레드보드에 꽂는 낱개 부품 하나와 그 다리가 들어가는 구멍들 */
+export interface Leg {
+  part: string;
+  holes: Hole[];
+}
+
+/** 한 보기에서 장치가 차지하는 자리. 3D 없이 계산하는 순수 데이터예요. */
+export interface Footprint {
+  leads: Lead[];
+  legs: Leg[];
+  /** 배선 탭 맨 위의 안내 글. 이 보기에 부품이 없으면 비워 둬요. */
+  intro: string;
+}
+
+/** 장치가 바깥에 알리는 통로 */
+export interface DeviceEnv {
+  /** 핀 상태가 바뀌었어요. 스케치가 실행 중일 때만 화면에 나와요. */
+  pin(name: string, level: number, mode: PinMode): void;
+}
+
+/** 모듈 보기에서 모듈을 놓는 자리: 보드 뒤쪽(디지털 핀 쪽) 옆, 앞쪽(전원 핀 쪽) 옆 */
+export type Lane = 'back' | 'front';
+
+export interface BuildEnv {
+  /** 브레드보드 구멍 윗면의 월드 좌표 */
+  hole(hole: Hole): THREE.Vector3;
+  /** 모듈을 놓을 자리(모듈 머리핀의 가운데)의 월드 좌표 */
+  slot(lane: Lane): THREE.Vector3;
+}
+
+export interface Built {
+  object: THREE.Object3D;
+  /** 모듈 보기: 점퍼선이 꽂히는 단자 윗면의 월드 좌표 */
+  socket?(leadId: string): THREE.Vector3;
+}
+
+/** 수업 하나에 놓인 장치. 3D 부품 없이도 동작해서 테스트할 수 있어요. */
+export interface Device<H> {
+  /** 수업 동작이 쓰는 조작 (예: led.set(true)) */
+  handle: H;
+  /** 스케치가 멈추면 처음 상태로 돌아가요. */
+  reset(): void;
+  /** 실험 값이 바뀌면 불려요 (예: LED 색). */
+  setValues?(values: Values): void;
+  /** 3D 부품을 만들어요 (브라우저에서만). 이 보기에 부품이 없으면 null이에요. 만든 뒤에는 handle이 부품도 함께 움직여요. */
+  build(view: CircuitView, env: BuildEnv): Built | null;
+}
+
+/** 수업의 회로에 적는 장치 선언 */
+export interface DeviceSpec<H = unknown> {
+  footprint(view: CircuitView): Footprint;
+  create(env: DeviceEnv): Device<H>;
+}
+
+/** 수업의 회로: 이름 → 장치 */
+export type Circuit = Record<string, DeviceSpec>;
+export type DevicesOf<C extends Circuit> = { [K in keyof C]: C[K] extends DeviceSpec<infer H> ? H : never };
+
+/** 점퍼선 한 가닥. 뽑으면 3D 화면에서 사라져요. */
+export interface WireHandle {
+  setPlugged(plugged: boolean): void;
+}
+
+/** 수업 동작(program)이 받는 것 */
+export interface CircuitContext<C extends Circuit = Circuit> {
+  /** 지금 실험 값. 읽을 때마다 최신 값이에요. */
+  readonly values: Values;
+  /** 3D 화면에서 조작한 값을 실험 값에 반영해요. */
+  setValue(key: string, value: Value): void;
+  readonly devices: DevicesOf<C>;
+  readonly view: CircuitView;
+  readonly clock: SimClock;
+  /** lead: "장치 이름.선 이름" (예: lamp.gnd) */
+  wire(lead: string): WireHandle;
+  board: {
+    /** 보드의 USB 전원. 꺼지면 전원 LED도 꺼져요. */
+    setPower(on: boolean): void;
+  };
+}
+
+/** 수업의 동작. 스케치를 옮겨 쓴 수업은 createProgram()이 만들어 줘요. */
+export interface Behaviour {
+  /** 처음 한 번, 그리고 실험 값이 바뀔 때마다 불려요. */
+  setValues?(values: Values, changed?: string): void;
+  start?(io: SimIO): void;
+  update?(now: number, dt: number): void;
+  stop?(): void;
+}

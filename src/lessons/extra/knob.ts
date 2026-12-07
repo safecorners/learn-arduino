@@ -1,13 +1,15 @@
 import * as THREE from 'three';
-import { createLed, createPot, createResistor, createWire } from '../scene/parts';
-import { Timeline } from '../sim/timeline';
-import type { Lesson, SimIO } from './types';
+import { createLed, createPot, createResistor, createWire } from '../../scene/parts';
+import { Timeline } from '../../sim/timeline';
+import type { SceneLesson, SimIO } from '../types';
 
 const READ_INTERVAL = 50; // delay(50)
 
-export const knob: Lesson = {
+export const knob: SceneLesson = {
   id: 'knob',
   title: '노브로 밝기 조절',
+  // "더 해 보기"의 수업은 진도에 넣지 않아요.
+  optional: true,
   summary:
     '가변저항(노브)을 돌리면 A0 핀의 전압이 0~5V 사이에서 바뀌어요. analogRead()로 이 값을 0~1023 숫자로 읽고, 그 값으로 LED 밝기를 정해요.',
   tips: [
@@ -98,7 +100,7 @@ void loop() {
     ],
   },
 
-  mount(stage, initial) {
+  mount({ stage, values: initial }) {
     const { board, breadboard: bb } = stage;
     const g = new THREE.Group();
     stage.lessonGroup.add(g);

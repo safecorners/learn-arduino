@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { wirePlug, wireTube } from '../scene/parts';
-import { createServo, createServoDial, SERVO_WIRES, type ServoWire } from '../scene/servo';
-import { finish } from '../scene/util';
-import type { Lesson, SimIO, Values } from './types';
+import { wirePlug, wireTube } from '../../scene/parts';
+import { createServo, createServoDial, SERVO_WIRES, type ServoWire } from '../../scene/servo';
+import { finish } from '../../scene/util';
+import type { SceneLesson, SimIO, Values } from '../types';
 
 /** 서보 전선이 꽂히는 보드 핀 */
 const PIN: Record<ServoWire, string> = { gnd: 'GND.2', vcc: '5V', sig: 'D9' };
@@ -20,9 +20,11 @@ const BEAD_SPEED = 0.075; // 구슬 속도(mm/ms)
 /** Servo 라이브러리가 각도마다 보내는 펄스 길이(ms): 0° = 0.544, 180° = 2.4 */
 const pulseMs = (deg: number) => 0.544 + (deg / 180) * 1.856;
 
-export const servo: Lesson = {
+export const servo: SceneLesson = {
   id: 'servo',
   title: '서보모터 움직이기',
+  // "더 해 보기"의 수업은 진도에 넣지 않아요.
+  optional: true,
   view: 'direct',
   summary:
     '서보모터는 각도를 알려 주면 그 자리로 돌아가서 버티는 모터예요. 0°에서 180° 사이를 왔다 갔다 하는 Sweep 예제로 팔(혼)을 움직여 봐요.',
@@ -104,7 +106,7 @@ void loop() {
     },
   },
 
-  mount(stage, initial) {
+  mount({ stage, values: initial }) {
     const g = new THREE.Group();
     stage.lessonGroup.add(g);
 

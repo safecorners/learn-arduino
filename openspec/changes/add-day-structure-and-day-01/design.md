@@ -37,7 +37,7 @@
 
 ### 3. 장치(`DeviceSpec`)는 세 가지를 따로 준다
 - `footprint(view)`: 순수 데이터. 보드로 가는 선(`leads`), 브레드보드에 꽂는 다리(`legs`), 배선 탭의 안내 글.
-- `create(env)`: 3D 없이 동작하는 장치. 수업 동작이 쓰는 `handle`(예: `led.set(1)`)을 줍니다. handle은 자기 핀 상태를 스스로 알립니다.
+- `create(env)`: 3D 없이 동작하는 장치. 수업 동작이 쓰는 `handle`(예: `led.set(true)`)을 줍니다. handle은 자기 핀 상태를 스스로 알립니다.
 - `build(view, env)`: 3D 부품. 브라우저에서만 부릅니다. 만든 뒤에는 handle이 부품도 함께 움직입니다.
 
 이렇게 나누면 배선 계획과 수업 동작을 Node에서 테스트할 수 있습니다. 이번 변경의 장치는 `trafficLight`(신호등 모듈 ↔ LED + 220Ω)와 `led`(브레드보드 보기에만 있는 낱개 LED) 둘입니다.
@@ -45,6 +45,7 @@
 ### 4. 배선 계획 하나에서 3D 전선과 배선 표를 만든다
 `planWiring(circuit, view)`가 모든 장치의 `leads`를 모아 보드 핀을 정하고(`GND`는 장치가 디지털 핀을 쓰면 `GND.1`, 아니면 `GND.2`부터), 전선 색을 정합니다(5V 빨강, GND 검정, 나머지는 장치가 정한 색). 그 결과(`PlannedWire[]`)를 조립 코드는 3D 전선으로, 배선 탭은 표로 그립니다. 같은 핀을 두 번 쓰거나 5V가 둘 이상 필요하면 오류를 냅니다.
 - 대안: 지금처럼 따로 적고 테스트로 비교하기. 어긋남을 뒤늦게 잡을 뿐 없애지는 못해서 버렸습니다.
+- 브레드보드에서 LED 회로를 놓는 절반은 핀이 있는 쪽을 따릅니다. 디지털 핀은 보드 뒤쪽 줄에 있어서 위쪽 절반(a~e), 전원 핀은 앞쪽 줄에 있어서 아래쪽 절반(f~j)에 꽂습니다. 점퍼선이 보드를 가로지르지 않게 하려는 것입니다.
 
 ### 5. 브레드보드 회로는 그물(netlist)로 검사한다
 `src/circuit/netlist.ts`가 브레드보드의 이어진 구멍 묶음(세로 5칸, 전원 레일)을 기준으로 없는 구멍, 겹친 구멍, 양 다리가 같은 묶음에 꽂힌 부품, 다른 핀끼리 만나는 묶음, 하나만 꽂힌 묶음을 찾습니다. 격자 상수는 `src/scene/parts.ts`에서 `src/scene/grid.ts`(three 없음)로 옮겨 3D와 검사가 같은 값을 씁니다.
@@ -59,9 +60,9 @@
 ```ts
 program: (ctx) => createProgram(ctx, {
   *loop(a) {
-    a.line('digitalWrite(LED_BUILTIN, HIGH)'); led.set(1);
+    a.line('digitalWrite(LED_BUILTIN, HIGH)'); led.set(true);
     yield* a.delay(Number(a.values.onMs), 'delay(', 0);
-    a.line('digitalWrite(LED_BUILTIN, LOW)'); led.set(0);
+    a.line('digitalWrite(LED_BUILTIN, LOW)'); led.set(false);
     yield* a.delay(Number(a.values.offMs), 'delay(', 1);
   },
 })
@@ -79,6 +80,8 @@ program: (ctx) => createProgram(ctx, {
 
 ### 10. 완료 판정은 한 곳에서
 `src/lib/progress.ts`의 `isComplete(lesson, done, checks)`: 스케치가 있으면 `done`에 있을 때, 없으면 확인 항목을 모두 체크했을 때입니다. 목록의 ✓, 묶음 머리글의 수, 위쪽 진도가 모두 이 함수를 씁니다. 확인 체크는 `arduino-lab:checks`(`수업 id → 체크한 항목 id[]`)에 저장합니다.
+
+진도는 선택 수업(`optional`)을 뺀 수업으로 셉니다. "더 해 보기"의 `knob`, `servo`는 원본 수업에 없는 수업이라 선택 수업으로 둡니다. 묶음 머리글의 수는 선택 수업까지 넣어 셉니다.
 
 ### 11. 테스트는 Node에서, 3D 없이
 `vitest`(환경 `node`, `@` 별칭)만 추가합니다. 테스트는 `footprint`, `planWiring`, 그물 검사, `create()`로 만든 장치와 `program()`만 쓰고 `build()`는 부르지 않습니다. 원본 스케치는 `scripts/sync-sketches.mjs`로 원본 MDX에서 뽑아 `src/lessons/__fixtures__/sketches/`에 두고 글자 그대로 비교합니다.

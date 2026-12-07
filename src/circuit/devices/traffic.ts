@@ -148,12 +148,12 @@ export function trafficLight(
       const lamps = Object.fromEntries(wired.map((light) => [light, createLamp(pins[light]!, env)])) as Partial<
         Record<Light, Lamp>
       >;
-      const unwired = (light: Light): Led => ({
-        set() {
+      const unwired = (light: Light): Led => {
+        const fail = (): never => {
           throw new Error(`신호등의 ${NAMES[light].pin}을 보드에 잇지 않았어요.`);
-        },
-        level: 0,
-      });
+        };
+        return { set: fail, pwm: fail, level: 0 };
+      };
       const handle = Object.fromEntries(
         LIGHTS.map((light) => [light, lamps[light]?.handle ?? unwired(light)]),
       ) as TrafficLight;

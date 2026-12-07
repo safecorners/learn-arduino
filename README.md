@@ -28,6 +28,11 @@ npm run check      # 타입 검사 + 테스트 + 빌드
 2. **세 가지 불빛에 순서 주기** (`traffic-sequence`): 빨강 → 초록 → 노랑 순서로 한 번에 하나씩 켜요. "초록불 끄는 줄"을 빼고 실행해서, 끄지 않으면 어떻게 되는지 볼 수 있어요.
 3. **나만의 신호 패턴 만들기** (`traffic-pattern`): 켜지는 순서, 불빛마다의 시간, 모두 쉬는 시간을 고르면 그대로 스케치가 만들어져요. 원본 수업에는 스케치가 없는 단계예요.
 
+**3일차 · PWM과 숨쉬는 LED**
+1. **숫자로 밝기 조절하기** (`pwm-brightness`): `analogWrite`에 0~255의 값을 주어 빨간불의 밝기를 정해요. 값을 바꾸면 바로 밝기가 바뀌고, 핀 표시에 값과 켜져 있는 시간의 비율이 나와요.
+2. **조금씩 밝아지는 빛 만들기** (`pwm-fade-up`): `for`문이 밝기를 0부터 255까지 5씩 올려요. 한 단계마다 기다리는 시간과 다 밝아진 뒤 쉬는 시간을 바꿀 수 있어요.
+3. **숨쉬는 LED 완성하기** (`pwm-breathe`): 밝아지는 반복문 뒤에 어두워지는 반복문을 이어요. 두 반복문의 기다리는 시간을 따로 바꿔 호흡의 리듬을 만들어요.
+
 **더 해 보기** (선택 활동이라 진도에 넣지 않아요)
 1. **노브로 밝기 조절** (`knob`): `analogRead`, `analogWrite`(PWM). 노브 위치, 밝기 조절과 켜기/끄기 모드, 기준값을 바꿀 수 있어요.
 2. **서보모터 움직이기** (`servo`): `Servo.h`, `attach`, `write`. 예제 Sweep으로 서보 팔을 왔다 갔다 해요. 실행하면 팔이 돌면서 각도판에 지금 각도가, 신호선에는 펄스가 흘러가는 모습이 보여요.
@@ -39,6 +44,9 @@ npm run check      # 타입 검사 + 테스트 + 빌드
 회로를 선언한 수업은 3D 화면 아래의 **모듈 | 브레드보드** 단추로 보기를 바꿀 수 있어요. 모듈 보기는 수업 키트의 모듈을 보드에 바로 잇고, 브레드보드 보기는 같은 회로를 낱개 부품으로 꾸며요. 스케치는 두 보기에서 같아요.
 신호등은 브레드보드 보기에서 불빛마다 LED와 220Ω 저항을 꽂고, 저항의 한쪽 다리를 GND 레일(−)에 모아요. 그래서 불빛이 셋이어도 GND로 가는 점퍼선은 하나예요.
 
+핀 표시(3D 화면 왼쪽 위)는 스케치가 다루는 핀의 상태를 보여 줘요. `analogWrite`로 쓴 핀은 `PWM 100 · 39%`처럼 값과 켜져 있는 시간의 비율이 나오고, 막대가 켜진 구간과 꺼진 구간이 번갈아 나오는 무늬가 돼요.
+스케치 창은 창보다 긴 줄을 옆으로 넘기지 않고 줄을 바꿔 보여 줘요. 이어지는 줄은 줄 번호 없이 들여 써 있어요. "복사"한 스케치에는 이 줄바꿈이 들어가지 않아요.
+
 진도는 선택 활동을 뺀 수업으로 세요. 스케치가 있는 수업은 한 번 실행하면, 스케치가 없는 수업은 확인 항목을 모두 체크하면 끝이에요.
 
 ## 구조
@@ -47,14 +55,15 @@ src/
   app/         Next.js 라우트: 루트 레이아웃, /lessons 레이아웃(화면 틀), /lessons/[id] 페이지(주소와 메타데이터)
   components/  React 컴포넌트: Lab(화면 전체), LessonNav(일차별 목록), Workbench(수업 패널과 시뮬레이션 연결),
                수업 정보 탭(개요, 배선 표, 확인 체크), 실험 값, 코드 패널, 시리얼 모니터, 핀 표시, 보기 전환
-  lessons/     수업 묶음(day1/, day2/, extra/ …)과 수업 데이터(설명, 파라미터, 코드 템플릿, 확인 항목), 동작
+  lessons/     수업 묶음(day1/, day2/, day3/, extra/ …)과 수업 데이터(설명, 파라미터, 코드 템플릿, 확인 항목), 동작
                __fixtures__/sketches/: 원본 수업의 스케치 (기본값을 채운 코드와 비교하는 테스트용)
   circuit/     회로 선언: 장치(devices/), 배선 계획(plan), 브레드보드 회로 검사(netlist),
                실행(runtime), 3D 조립(assemble), 보기(views)
   sim/         실행 상태 머신(Runner), 스케치를 옮겨 쓰는 도우미(program), 가상 시계(clock), 시간 예약(Timeline)
   scene/       Three.js 장면(Stage), 보드, 브레드보드와 격자(grid), LED, 저항, 노브, 서보, 전선,
                키트 모듈(modules), 안내 표시(callout), 윤곽선 후처리(OutlinePass)
-  lib/         코드 템플릿 해석과 문법 강조(sketch), 완료 판정과 진도(progress), 작은 상태 저장소(store), localStorage 저장(persist)
+  lib/         코드 템플릿 해석과 문법 강조(sketch), 완료 판정과 진도(progress), 핀 표시의 글(pin-state),
+               작은 상태 저장소(store), localStorage 저장(persist)
 scripts/extract-board.mjs   공식 보드 설계 파일 → src/scene/uno-layout.json
 scripts/sync-sketches.mjs   원본 수업 문서의 스케치 → src/lessons/__fixtures__/sketches/
 vendor/arduino-uno-r3/      Arduino UNO R3 EAGLE 보드 파일 (CC BY-SA 4.0)
@@ -110,7 +119,8 @@ Arduino는 Arduino SA의 상표이며, 이 프로젝트는 Arduino와 관련이 
      3D 부품, 점퍼선, 배선 표가 이 선언에서 만들어져요.
    - `views`(선택): 지원하는 보기. 처음 것이 기본 보기예요 (생략하면 모듈, 브레드보드).
    - `program(ctx)`: 동작. 스케치가 있으면 `createProgram(ctx, { *setup(a) {…}, *loop(a) {…} })`로 스케치를 한 줄씩 옮겨 적어요.
-     `a.line('코드 조각')`으로 실행 줄을 알리고, `yield* a.delay(ms, 'delay(', 몇 번째)`로 기다리고, 장치는 `ctx.devices.led.set(true)`처럼 다뤄요.
+     `a.line('코드 조각')`으로 실행 줄을 알리고, `yield* a.delay(ms, 'delay(', 몇 번째)`로 기다리고, 장치는 `ctx.devices.led.set(true)`(digitalWrite)나 `ctx.devices.led.pwm(100)`(analogWrite)처럼 다뤄요.
+     `for`문도 제너레이터 안에 스케치와 같은 모양으로 적어요 (`day3/pwm-fade-up.ts`).
      스케치가 없으면 `{ setValues(values) {…} }`만 돌려줘도 돼요.
    - 새 장치는 `src/circuit/devices/`에 만들어요: `footprint(view)`(점퍼선과 브레드보드 구멍, 순수 데이터), `create(env)`(3D 없이 동작하는 조작), `build(view, env)`(3D 부품).
 3. **장면을 직접 만드는 수업** (`SceneLesson`, 예: `day1/meet.ts`, `extra/servo.ts`)

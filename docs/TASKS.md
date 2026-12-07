@@ -4,7 +4,7 @@
 세부 작업은 변경마다 `openspec/changes/<변경>/tasks.md`에 있고, 여기에는 변경과 수업 단위의 진행 상황만 적습니다.
 
 - 수업이 검증까지 끝나면 이 문서에 체크합니다.
-- 변경 하나는 브랜치 하나, PR 하나입니다. 일차가 끝날 때마다 멈추고 검토를 받습니다.
+- 변경 하나는 브랜치 하나, PR 하나입니다. 일차가 끝날 때마다 멈추고 검토를 받습니다. (2026-12-08에는 요청에 따라 3일차부터 멈추지 않고 이어서 진행했습니다. 그동안의 "확정할 것"은 기본안으로 구현하고 아래 표에 "기본안 (검토 전)"으로 적었습니다.)
 - 스케치는 원본 그대로 옮기고, 기본값을 채운 코드가 원본 `.ino`와 같은지 테스트로 확인합니다.
 
 ## 변경 순서
@@ -12,8 +12,8 @@
 | # | 변경 | 브랜치 | PR | 상태 |
 |---|---|---|---|---|
 | 1 | `add-day-structure-and-day-01` | `feat/day-01-foundation` | [#2](https://github.com/safecorners/learn-arduino/pull/2) | 완료 |
-| 2 | `add-day-02-traffic-light` | `feat/day-02-traffic-light` | [#3](https://github.com/safecorners/learn-arduino/pull/3) | 검토 중 |
-| 3 | `add-day-03-pwm` | `feat/day-03-pwm` | | 대기 |
+| 2 | `add-day-02-traffic-light` | `feat/day-02-traffic-light` | [#3](https://github.com/safecorners/learn-arduino/pull/3) | 완료 |
+| 3 | `add-day-03-pwm` | `feat/day-03-pwm` | [#4](https://github.com/safecorners/learn-arduino/pull/4) | 검토 중 |
 | 4 | `add-day-04-light-sensor` | `feat/day-04-light-sensor` | | 대기 |
 | 5 | `add-day-05-smart-streetlight` | `feat/day-05-smart-streetlight` | | 대기 |
 | 6 | `add-day-06-button-debounce` | `feat/day-06-button-debounce` | | 대기 |
@@ -38,6 +38,7 @@
 - [x] 테스트(vitest): 목록, 템플릿, 원본 일치, 실행 줄, 배선
 - [x] 원본 수업 문서를 저장소로 가져오기 (`docs/10days-arduino/`: 1~9일차, 부품 도감, 9일차 그림)
 - [x] 브레드보드의 공통 GND 레일: 신호등 불빛 1~3개 (2일차)
+- [x] 밝기 조절(`Led.pwm`)과 PWM 핀 표시, 코드 창의 긴 줄 줄바꿈 (3일차)
 - [ ] 3D 직접 조작: 끌기 (4일차)
 - [ ] 3D 직접 조작: 누르기, 접점 튐 (6일차)
 - [ ] 소리와 음소거 (7일차)
@@ -57,9 +58,9 @@
 - [x] `traffic-pattern` 나만의 신호 패턴 만들기 (원본 스케치 없음, 고른 순서와 시간으로 스케치를 만듦)
 
 ### 3일차 · PWM과 숨쉬는 LED
-- [ ] `pwm-brightness` 숫자로 밝기 조절하기 (pwm_brightness)
-- [ ] `pwm-fade-up` 조금씩 밝아지는 빛 만들기 (pwm_fade_up)
-- [ ] `pwm-breathe` 숨쉬는 LED 완성하기 (pwm_breathe)
+- [x] `pwm-brightness` 숫자로 밝기 조절하기 (pwm_brightness)
+- [x] `pwm-fade-up` 조금씩 밝아지는 빛 만들기 (pwm_fade_up)
+- [x] `pwm-breathe` 숨쉬는 LED 완성하기 (pwm_breathe)
 
 ### 4일차 · 조도센서로 빛 읽기
 - [ ] `light-sensor-read` 조도센서의 값 읽기 (light_sensor_read)
@@ -115,11 +116,17 @@
 | 1 | `circuit`을 처음 열었을 때 | USB 전원이 꺼진 상태, 브레드보드 보기 | 기본안 (PR #2 머지) |
 | 1 | 스케치 없는 수업의 완료 표시 | 확인 체크를 모두 하면 완료 | 기본안 (PR #2 머지) |
 | 1 | "더 해 보기"의 수업과 진도 | 선택 수업으로 두고 진도의 전체 수에 넣지 않음 | 기본안 (PR #2 머지) |
-| 2 | 스케치 없는 `traffic-pattern` | 고른 순서, 시간, 쉬는 시간으로 스케치를 만들어 실행. 한 번 실행하면 끝낸 수업 | |
-| 2 | `traffic-sequence`의 "초록불 끄는 줄 빼기" | 실험 값으로 넣음 (기본값은 원본 스케치 그대로) | |
-| 2 | 브레드보드 보기에서 불빛이 하나일 때 | 세 불빛일 때와 같은 자리에 꽂고 GND 레일을 씀 | |
-| 2 | 2일차 수업의 첫 보기 | 모듈 보기 | |
-| 2 | 스케치에 `Serial`이 없는 수업의 시리얼 모니터 | 핀이 바뀐 기록(`redPin(11) → HIGH`)을 보여 줌. 4일차에서 다시 정함 | |
+| 2 | 스케치 없는 `traffic-pattern` | 고른 순서, 시간, 쉬는 시간으로 스케치를 만들어 실행. 한 번 실행하면 끝낸 수업 | 기본안 (PR #3 머지) |
+| 2 | `traffic-sequence`의 "초록불 끄는 줄 빼기" | 실험 값으로 넣음 (기본값은 원본 스케치 그대로) | 기본안 (PR #3 머지) |
+| 2 | 브레드보드 보기에서 불빛이 하나일 때 | 세 불빛일 때와 같은 자리에 꽂고 GND 레일을 씀 | 기본안 (PR #3 머지) |
+| 2 | 2일차 수업의 첫 보기 | 모듈 보기 | 기본안 (PR #3 머지) |
+| 2 | 스케치에 `Serial`이 없는 수업의 시리얼 모니터 | 핀이 바뀐 기록(`redPin(11) → HIGH`)을 보여 줌. 4일차에서 다시 정함 | 기본안 (PR #3 머지) |
+| 3 | `pwm-brightness`에서 실행 중에 밝기 값을 바꿀 때 | 바꾸는 즉시 반영 (실제 보드는 다시 업로드) | 기본안 (검토 전) |
+| 3 | 3D LED의 밝기 | 눈이 느끼는 밝기에 맞춰 작은 값(10)도 보이게 | 기본안 (검토 전) |
+| 3 | PWM 핀 표시 | 값과 비율(`PWM 100 · 39%`), 켜짐/꺼짐 무늬의 막대. `knob`도 같이 바뀜 | 기본안 (검토 전) |
+| 3 | `Serial` 없는 스케치의 모니터 (반복문) | 핀에 쓴 값이 바뀔 때마다 한 줄 (`redPin(11) → 125`) | 기본안 (검토 전) |
+| 3 | `for`문이 더하는 값(5) | 실험 값으로 넣지 않음 | 기본안 (검토 전) |
+| 3 | 코드 창보다 긴 줄 | 창 너비에서 줄바꿈, 이어지는 줄은 들여쓰기. 모든 수업에 적용 | 기본안 (검토 전) |
 | 5 | 스케치 없는 `smart-light-condition` | 실험 값으로 코드를 만들어 보는 수업 | |
 | 4 | 스케치 없는 `light-measure` | 앞 수업의 회로를 다시 쓰고 측정값을 기록 | |
 | 4 | 시리얼 모니터의 통신 속도(115200, 9600) | 모니터에 속도를 표시 | |

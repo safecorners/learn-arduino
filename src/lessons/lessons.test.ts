@@ -82,7 +82,7 @@ describe('수업 목록', () => {
   });
 
   it('묶음의 짧은 이름: 일차가 있으면 "n일차", 없으면 제목', () => {
-    expect(units.map(unitLabel)).toEqual(['1일차', '2일차', '더 해 보기']);
+    expect(units.map(unitLabel)).toEqual(['1일차', '2일차', '3일차', '더 해 보기']);
   });
 
   it('일차 묶음이 일차 순서대로 놓이고, 이름 붙은 묶음은 그 뒤에 와요', () => {

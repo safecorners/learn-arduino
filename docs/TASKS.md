@@ -20,8 +20,8 @@
 | U1 | `redesign-paper-layout` | `feat/ui-paper-layout` | [#7](https://github.com/safecorners/learn-arduino/pull/7) | 완료 |
 | U2 | `add-scene-cards` | `feat/ui-scene-cards` | [#8](https://github.com/safecorners/learn-arduino/pull/8) | 완료 |
 | 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | [#10](https://github.com/safecorners/learn-arduino/pull/10) | 완료 |
-| 7b | `add-day-07-servo` | `feat/day-07-servo` | [#11](https://github.com/safecorners/learn-arduino/pull/11) | 검토 중 |
-| 8 | `add-day-08-millis-traffic` | `feat/day-08-millis-traffic` | | 대기 |
+| 7b | `add-day-07-servo` | `feat/day-07-servo` | [#11](https://github.com/safecorners/learn-arduino/pull/11) | 완료 |
+| 8 | `add-day-08-millis-traffic` | `feat/day-08-millis-traffic` | | 진행 중 |
 | 9 | `add-day-09-door-state-machine` | `feat/day-09-door` | | 대기 |
 | 10 | `add-parts-catalog` | `feat/parts-catalog` | | 대기 |
 
@@ -192,11 +192,11 @@ U2 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 조작
 | 7 | 부저의 켜짐 신호 | 모듈의 조작 카드에서 고름(기본 HIGH일 때 울림). `BUZZER_ON`은 스케치 값, `BUZZER_OFF`는 그 반대 | 기본안 (PR #10 머지) |
 | 7 | 소리 | 처음에는 켜짐. 도구 막대의 단추로 끄고 그 선택을 저장. 작은 음량 | 기본안 (PR #10 머지) |
 | 7 | 후방감지기의 부등호 | 스케치 값 `<`, `<=`(기본 `<`) | 기본안 (PR #10 머지) |
-| 7 | 서보 전원 | 원본대로 건전지 팩(AA 4개, 6V)을 브레드보드 뒤쪽 레일에 꽂고 보드 GND를 − 레일에 이음(공통 GND) | 기본안 (PR #11 검토 중) |
-| 7 | 예전 Sweep 수업(`servo`) | 원본의 단독 테스트로 바꾸고 7일차로 옮김. 주소는 그대로 | 기본안 (PR #11 검토 중) |
-| 7 | `attach()` 직후의 각도 | 라이브러리의 기본 펄스(1.5ms)대로 90°쯤 | 기본안 (PR #11 검토 중) |
-| 7 | 서보 선택 수업의 제목 | "조도센서로 서보 각도 바꾸기", "거리로 서보 차단기 움직이기" | 기본안 (PR #11 검토 중) |
-| 7 | `servo-gate`의 부등호 | 스케치 값 `<`, `<=`(기본 `<`) | 기본안 (PR #11 검토 중) |
-| 7 | 멈췄을 때 서보 | 팔은 그 자리에 남음 | 기본안 (PR #11 검토 중) |
+| 7 | 서보 전원 | 원본대로 건전지 팩(AA 4개, 6V)을 브레드보드 뒤쪽 레일에 꽂고 보드 GND를 − 레일에 이음(공통 GND) | 기본안 (PR #11 머지) |
+| 7 | 예전 Sweep 수업(`servo`) | 원본의 단독 테스트로 바꾸고 7일차로 옮김. 주소는 그대로 | 기본안 (PR #11 머지) |
+| 7 | `attach()` 직후의 각도 | 라이브러리의 기본 펄스(1.5ms)대로 90°쯤 | 기본안 (PR #11 머지) |
+| 7 | 서보 선택 수업의 제목 | "조도센서로 서보 각도 바꾸기", "거리로 서보 차단기 움직이기" | 기본안 (PR #11 머지) |
+| 7 | `servo-gate`의 부등호 | 스케치 값 `<`, `<=`(기본 `<`) | 기본안 (PR #11 머지) |
+| 7 | 멈췄을 때 서보 | 팔은 그 자리에 남음 | 기본안 (PR #11 머지) |
 | 8, 9 | 스케치 없는 `millis-concept`, `door-states` | 설명과 그림 중심 | |
 | 도감 | 3D로 보여 줄 부품 | 수업에서 만든 6종만 3D, 나머지는 설명과 아이콘 | |

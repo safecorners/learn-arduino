@@ -61,6 +61,11 @@ export interface Footprint {
    * (디지털 핀을 쓰는 장치는 디지털 핀 줄, 아니면 전원 핀 줄).
    */
   ground?: 'digital' | 'power';
+  /**
+   * 이 장치의 선이 다른 부품에 꽂힐 때 그 부품의 id (예: 전원 레일 → breadboard).
+   * 적으면 이 장치는 카드가 없고, 선은 그 부품의 조작 카드에 나와요.
+   */
+  partOf?: string;
 }
 
 /** 장치가 바깥에 알리는 통로 */

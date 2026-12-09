@@ -31,6 +31,8 @@ export function powerRail({ at = 2 }: PowerRailOptions = {}): DeviceSpec<null> {
     legs: [],
     intro: '보드의 5V 핀은 하나라서, 5V와 GND를 브레드보드의 앞쪽 전원 레일(+, −)에 이어 두 모듈이 나눠 쓰게 해요.',
     ground: 'power',
+    // 레일은 브레드보드의 한 부분이라 카드가 따로 없어요. 선은 브레드보드의 조작 카드에 나와요.
+    partOf: 'breadboard',
   };
   const none: Footprint = { leads: [], legs: [], intro: '' };
   return {

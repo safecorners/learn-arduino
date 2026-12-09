@@ -88,7 +88,7 @@ export function buzzer(
       card: {
         name: '능동부저 모듈',
         icon: 'buzzer',
-        about: '켜짐 신호를 주면 정해진 높이의 소리가 나요. 모듈마다 HIGH에 울리는 것과 LOW에 울리는 것이 있어요.',
+        about: '켜짐 신호를 주면 소리가 나요. HIGH에 울리는 모듈과 LOW에 울리는 모듈이 있어요.',
       },
     };
   };
@@ -111,7 +111,7 @@ export function buzzer(
     card: {
       name: '능동부저',
       icon: 'buzzer',
-      about: '+ 다리에 HIGH가 들어오면 정해진 높이의 소리가 나요. 다리에 극성이 있어서 방향을 맞춰 꽂아요.',
+      about: '+ 다리에 HIGH가 들어오면 소리가 나요. 다리에 극성이 있어서 방향을 맞춰 꽂아요.',
     },
   });
 

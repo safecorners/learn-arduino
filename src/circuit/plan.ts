@@ -37,7 +37,7 @@ export function planWiring(circuit: Circuit, view: CircuitView): WirePlan {
   const intros: string[] = [];
 
   for (const [name, spec] of Object.entries(circuit)) {
-    const { leads, intro, ground } = spec.footprint(view);
+    const { leads, intro, ground, partOf } = spec.footprint(view);
     if (intro) intros.push(intro);
     const side = ground ?? (leads.some((lead) => isDigital(lead.net)) ? 'digital' : 'power');
     const gndPins = side === 'digital' ? GND_NEAR_DIGITAL : GND_NEAR_POWER;
@@ -46,7 +46,7 @@ export function planWiring(circuit: Circuit, view: CircuitView): WirePlan {
       const id = `${name}.${lead.id}`;
       const { color, name: colorName } =
         WIRE_COLORS[lead.net === '5V' ? 'red' : lead.net === 'GND' ? 'black' : (lead.color ?? 'orange')];
-      const base = { lead: id, to: lead.to, color, colorName, note: lead.note, hole: lead.hole, part: name };
+      const base = { lead: id, to: lead.to, color, colorName, note: lead.note, hole: lead.hole, part: partOf ?? name };
       if (lead.from) {
         // 레일에서 나눠 받는 선은 보드 핀을 차지하지 않아요.
         wires.push({ ...base, pin: lead.net, from: lead.from, source: startName(lead.from) });

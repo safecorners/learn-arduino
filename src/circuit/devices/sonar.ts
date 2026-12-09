@@ -39,6 +39,9 @@ export const speedOfSound = (celsius: number) => (331.3 + 0.606 * celsius) / 10_
 /** 거리(cm)까지 갔다 돌아오는 시간(µs). 흔들림은 넣지 않아요. */
 export const roundTrip = (cm: number, celsius: number) => (2 * cm) / speedOfSound(celsius);
 
+/** 자의 축척 안내. 조작 카드와 배선 안내에 나와요. */
+const SCALE_NOTE = '센서 앞의 자는 실제 길이의 1/5로 줄여 그렸어요. 자의 숫자가 실제 거리(cm)예요.';
+
 /** 흔들림의 씨앗. 정해져 있어서 실행할 때마다, 그리고 테스트에서도 같은 값이 나와요. */
 const SEED = 20261215;
 
@@ -124,7 +127,7 @@ export function sonar(
   const card = {
     name: '초음파 센서',
     icon: 'sonar' as const,
-    about: '초음파를 보내고 돌아오기까지 걸린 시간으로 거리를 재요. 앞의 책을 끌어 거리를 바꿔 보세요. 자는 실제 길이의 1/5로 그렸어요.',
+    about: '초음파가 갔다 돌아오는 시간으로 거리를 재요. 앞의 책을 끌어 거리를 바꿔 보세요.',
   };
 
   return {
@@ -135,8 +138,8 @@ export function sonar(
           legs: [],
           intro:
             power === 'rail'
-              ? '초음파 센서를 받침에 세우고, 아래로 나온 핀 네 개에 점퍼선을 꽂아요. Trig와 Echo는 보드의 핀에, Vcc와 Gnd는 브레드보드의 전원 레일에 이어요.'
-              : '초음파 센서를 받침에 세우고, 아래로 나온 핀 네 개(Vcc, Trig, Echo, Gnd)에 점퍼선을 꽂아 보드에 바로 이어요.',
+              ? `초음파 센서를 받침에 세우고, 아래로 나온 핀 네 개에 점퍼선을 꽂아요. Trig와 Echo는 보드의 핀에, Vcc와 Gnd는 브레드보드의 전원 레일에 이어요. ${SCALE_NOTE}`
+              : `초음파 센서를 받침에 세우고, 아래로 나온 핀 네 개(Vcc, Trig, Echo, Gnd)에 점퍼선을 꽂아 보드에 바로 이어요. ${SCALE_NOTE}`,
           card,
         };
       }
@@ -149,8 +152,7 @@ export function sonar(
           { ...gnd, hole: wireHole('gnd'), to: 'Gnd 다리의 칸', note: '전류가 돌아가는 길이에요. 보드와 센서의 기준(0V)을 맞춰요.' },
         ],
         legs: [{ part: '초음파 센서', holes: legHoles }],
-        intro:
-          '초음파 센서를 브레드보드의 맨 앞줄에 꽂아 앞을 보게 세워요. 다리 네 개가 서로 다른 칸에 들어가요. 같은 칸의 안쪽 구멍에 점퍼선을 꽂아 보드에 이어요.',
+        intro: `초음파 센서를 브레드보드의 맨 앞줄에 꽂아 앞을 보게 세워요. 다리 네 개가 서로 다른 칸에 들어가요. 같은 칸의 안쪽 구멍에 점퍼선을 꽂아 보드에 이어요. ${SCALE_NOTE}`,
         card,
       };
     },

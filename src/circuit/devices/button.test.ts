@@ -12,6 +12,7 @@ function env() {
   const pins: { name: string; level: number; mode: string }[] = [];
   const clock = { now: 0, frame: 0 };
   const device: DeviceEnv = {
+    view: 'module',
     pin: (name, level, mode) => pins.push({ name, level, mode }),
     now: () => clock.now,
     frame: () => clock.frame,

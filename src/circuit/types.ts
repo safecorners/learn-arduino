@@ -65,6 +65,8 @@ export interface Footprint {
 
 /** 장치가 바깥에 알리는 통로 */
 export interface DeviceEnv {
+  /** 이 장치가 놓인 회로 보기. 보기마다 부품이 달라서 동작이 다를 수 있어요 (모듈과 낱개 부저). */
+  readonly view: CircuitView;
   /** 핀 상태가 바뀌었어요. 스케치가 실행 중일 때만 화면에 나와요. */
   pin(name: string, level: number, mode: PinMode): void;
   /** 스케치가 보는 지금 시각(ms). millis()와 같은 시계예요. */

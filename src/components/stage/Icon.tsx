@@ -84,6 +84,21 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M8 9V7.500a1.500 1.500 0 0 1 1.500-1.500h5A1.500 1.500 0 0 1 16 7.500V9M12 3v1" />
     </>
   ),
+  sonar: (
+    <>
+      <rect x="2" y="7" width="20" height="10" rx="1.5" />
+      <circle cx="7.5" cy="12" r="3" />
+      <circle cx="16.5" cy="12" r="3" />
+      <path d="M9 17v3M11 17v3M13 17v3M15 17v3" />
+    </>
+  ),
+  buzzer: (
+    <>
+      <circle cx="9" cy="12" r="6" />
+      <circle cx="9" cy="12" r="1" />
+      <path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.500 8.500 0 0 1 0 12" />
+    </>
+  ),
   breadboard: (
     <>
       <rect x="2.500" y="5" width="19" height="14" rx="1.500" />

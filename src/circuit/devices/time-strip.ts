@@ -63,9 +63,10 @@ export function timeStrip({ spot = [0, 58], nowKey = 'now', watch = [] }: TimeSt
           const object = new THREE.Group();
           strip.room.position.add(strip.group.position);
           object.add(strip.group, strip.room);
-          // 설명 카드의 점은 띠의 왼쪽 뒤 모서리에 찍어요. 깃발 글자와 띠 앞의 경과 시간 식을 덮지 않아요.
-          strip.group.userData.anchor = new THREE.Vector3(spot[0] + strip.x(0) - 2, 1, spot[1] - 9);
+          // 설명 카드의 점은 띠의 왼쪽 끝, 0 눈금 앞의 빈 자리에 찍어요. 깃발 이름과 눈금 숫자, 띠 앞의 식을 덮지 않아요.
+          strip.group.userData.anchor = new THREE.Vector3(spot[0] + strip.x(0) - 7.5, 1, spot[1] - 5);
           strip.group.userData.focusWith = watch;
+          strip.group.userData.wide = true;
           view = strip;
           strip.show(state);
 

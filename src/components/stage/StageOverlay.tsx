@@ -286,6 +286,8 @@ export function StageOverlay({
   // 3D 화면 위에 떠 있는 것(도구 막대, 패널 단추, 조작 카드)이 가린 만큼 장면이 비켜나요.
   // 그래서 고른 부품도, 나머지도 가려지지 않고 계속 보여요.
   const shownId = shown?.info.id;
+  /** 옆으로 긴 부품(시간 띠)은 넓은 화면에서도 카드 아래의 자리에 보여요. 카드 오른쪽의 좁은 세로 자리보다 커요. */
+  const shownWide = Boolean(shown?.object.userData.wide);
   const settled = useRef(false);
   /** 배선 안내. 배선 카드를 볼 때 왼쪽 위를 덮어서, 장면이 그 아래로 비켜나요. */
   const intro = useRef<HTMLDivElement>(null);
@@ -300,7 +302,7 @@ export function StageOverlay({
         // 패널 단추는 넓은 화면에서 오른쪽 가장자리에 세로로 서 있어요. 좁은 화면에서는 도구 막대 아래에 있어요.
         right: toggle && toggle.offsetHeight > toggle.offsetWidth ? host.clientWidth - toggle.offsetLeft + 4 : 0,
       };
-      if (el && compact) inset.top = el.offsetTop + el.offsetHeight + 6;
+      if (el && (compact || shownWide)) inset.top = el.offsetTop + el.offsetHeight + 6;
       else if (el) inset.left = el.offsetLeft + el.offsetWidth + 6;
       else if (intro.current) inset.top = intro.current.offsetTop + intro.current.offsetHeight + 6;
       // 처음 한 번은 바로 맞추고, 그 뒤에 카드가 뜨고 닫힐 때는 부드럽게 옮겨요.
@@ -314,12 +316,13 @@ export function StageOverlay({
     if (shownId && card.current) observer.observe(card.current);
     if (intro.current) observer.observe(intro.current);
     return () => observer.disconnect();
-  }, [stage, host, shownId, compact, wireMode]);
+  }, [stage, host, shownId, shownWide, compact, wireMode]);
   useEffect(() => () => stage.setInset({}, true), [stage]);
 
   // 조작 카드가 3D 화면의 한쪽을 덮어요. 남은 자리에 고른 부품을 크게 보여 주고, 닫으면 보던 시점으로 돌아가요.
   // 넓은 화면에서는 둘레의 부품도 함께 보이게 조금만 다가가요. 더 크게는 "여기로 확대"로 봐요.
-  const shownBox = shown?.focus ?? shown?.box;
+  // 좁은 화면에서는 카드 아래 자리가 작아서, 함께 보여 줄 부품까지 담으면 고른 부품의 글자를 읽을 수 없어요.
+  const shownBox = compact ? shown?.box : (shown?.focus ?? shown?.box);
   useEffect(() => {
     if (!shownBox) return;
     const back = stage.remember();
@@ -468,7 +471,7 @@ export function StageOverlay({
           running={running}
           onChange={onChange}
           onReset={() => onReset(params.map((param) => param.key))}
-          onZoom={() => stage.focus(shown.focus ?? shown.box)}
+          onZoom={() => stage.focus(compact ? shown.box : (shown.focus ?? shown.box))}
           onToggleRun={onToggleRun}
           onClose={close}
           onPointWire={setPointed}

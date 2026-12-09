@@ -2,9 +2,9 @@
 
 ## 1. 기반
 
-- [ ] 1.1 레일에서 시작하는 선: `Lead.from`, `planWiring`(보드 핀을 차지하지 않음, `source` 이름표), `stageViewOf`(구멍을 쓰는 선이 있으면 `bench`), 배선 카드와 조작 카드의 이름표, 카드를 골라도 보드 핀을 가리키지 않음. 테스트가 통과하면 끝.
-- [ ] 1.2 옆으로 꽂는 점퍼선(`Built.socketDir`, `createWire`의 끝 방향)과 매 화면의 움직임(`Built.tick`, 회로의 `update()`가 부름). 타입 검사와 기존 테스트가 통과하면 끝.
-- [ ] 1.3 소리: `DeviceEnv.tone` → `SimIO.tone`, `src/lib/sound.ts`(Web Audio), 음소거 저장, 도구 막대의 소리 단추(소리 나는 장치가 있는 수업만). 테스트(멈추면 소리가 꺼짐, 단추가 보이는 수업)가 통과하면 끝.
+- [x] 1.1 레일에서 시작하는 선: `Lead.from`, `planWiring`(보드 핀을 차지하지 않음, `source` 이름표), `stageViewOf`(구멍을 쓰는 선이 있으면 `bench`), 배선 카드와 조작 카드의 이름표, 카드를 골라도 보드 핀을 가리키지 않음. 테스트가 통과하면 끝.
+- [x] 1.2 옆으로 꽂는 점퍼선(`Built.socketDir`, `createWire`의 끝 방향)과 매 화면의 움직임(`Built.tick`, 회로의 `update()`가 부름). 타입 검사와 기존 테스트가 통과하면 끝.
+- [x] 1.3 소리: `DeviceEnv.tone` → `SimIO.tone`, `src/lib/sound.ts`(Web Audio), 음소거 저장, 도구 막대의 소리 단추(소리 나는 장치가 있는 수업만). 테스트(멈추면 소리가 꺼짐, 단추가 보이는 수업)가 통과하면 끝.
 
 ## 2. 장치
 

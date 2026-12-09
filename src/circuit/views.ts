@@ -1,7 +1,7 @@
 import { BOARD, BOARD_PARTS, BREADBOARD } from '../lessons/board-parts';
 import { isCircuitLesson, type Lesson, type PartInfo, type Wiring } from '../lessons/types';
 import type { StageView } from '../scene/stage';
-import { planWiring } from './plan';
+import { planWiring, usesBreadboard } from './plan';
 import { CIRCUIT_VIEWS, type CircuitView } from './types';
 
 /** 수업이 지원하는 보기를 화면에 보여 주는 순서로. 회로를 선언하지 않은 수업은 없어요. */
@@ -26,17 +26,28 @@ export function wiringOf(lesson: Lesson, view: CircuitView | undefined): Wiring 
   return plan.wires.length ? plan : undefined;
 }
 
+/** 회로에 소리를 내는 장치(능동부저)가 있는지. 있으면 도구 막대에 소리 단추를 보여 줘요. */
+export function hasSound(lesson: Lesson): boolean {
+  return isCircuitLesson(lesson) && Object.values(lesson.circuit).some((spec) => spec.sound);
+}
+
 /** 보기 전환 단추의 이름. 모듈 보기에 꽂을 부품이 없는 수업은 "보드만"이에요. */
 export function viewLabel(lesson: Lesson, view: CircuitView): string {
   if (view === 'breadboard') return '브레드보드';
   return wiringOf(lesson, view) ? '모듈' : '보드만';
 }
 
-/** 3D 화면의 구도: 브레드보드 보기는 bench, 모듈 보기는 direct, 부품이 없으면 보드만 크게 */
+/**
+ * 3D 화면의 구도: 브레드보드 보기는 bench, 모듈 보기는 direct, 부품이 없으면 보드만 크게.
+ * 모듈 보기라도 브레드보드의 구멍을 쓰는 선(전원 레일)이 있으면 bench예요.
+ */
 export function stageViewOf(lesson: Lesson, view: CircuitView | undefined): StageView {
   if (!isCircuitLesson(lesson)) return lesson.view ?? 'bench';
   if (view === 'breadboard') return 'bench';
-  return wiringOf(lesson, view) ? 'direct' : 'board';
+  if (!view) return 'board';
+  const plan = planWiring(lesson.circuit, view);
+  if (!plan.wires.length) return 'board';
+  return usesBreadboard(plan) ? 'bench' : 'direct';
 }
 
 /**

@@ -15,6 +15,7 @@ function env() {
     pin: (name, level, mode) => pins.push({ name, level, mode }),
     now: () => clock.now,
     frame: () => clock.frame,
+    tone() {},
   };
   return { pins, clock, device };
 }

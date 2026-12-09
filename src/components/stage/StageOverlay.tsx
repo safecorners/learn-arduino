@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import * as THREE from 'three';
-import { pinLabel } from '@/circuit/pins';
+import { pinLabel, wireStart } from '@/circuit/pins';
 import type { Param, PartInfo, Value, Values, WireInfo, Wiring } from '@/lessons/types';
 import type { Rect } from '@/lib/callouts';
 import type { LabelMode } from '@/lib/labels';
@@ -169,7 +169,7 @@ export function StageOverlay({
         anchor: scene.wireAnchors[i] ?? stage.board.pin(wire.pin),
         title: wire.to,
         text: `${wire.colorName} 선. ${wire.note}`,
-        wire: { color: wire.color, pin: pinLabel(wire.pin) },
+        wire: { color: wire.color, pin: wireStart(wire) },
       })),
     [wiring, scene, stage],
   );
@@ -181,7 +181,9 @@ export function StageOverlay({
   // 가리킬 핀: 조작 카드의 전선 줄이 먼저, 그다음 배선 카드(올린 것, 없으면 고른 것)
   const pointing = pointed ?? (wireMode ? (wireOf(hoveredWire) ?? wireOf(pickedWire)) : undefined) ?? null;
   useEffect(() => {
-    stage.markPin(pointing?.pin ?? null, pointing ? pinLabel(pointing.pin) : '');
+    // 레일에서 시작하는 선은 가리킬 보드 핀이 없어요.
+    const pin = pointing && !pointing.source ? pointing.pin : null;
+    stage.markPin(pin, pin ? pinLabel(pin) : '');
     return () => stage.markPin(null);
   }, [stage, pointing]);
 
@@ -315,7 +317,7 @@ export function StageOverlay({
             {told ? (
               <>
                 <p className="wire-told" style={{ '--wire': told.color } as CSSProperties}>
-                  <span className="wire-pin">{pinLabel(told.pin)}</span>
+                  <span className="wire-pin">{wireStart(told)}</span>
                   <span className="wire-line" aria-hidden="true" />
                   <b>{told.to}</b>
                 </p>

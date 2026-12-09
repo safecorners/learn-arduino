@@ -76,6 +76,8 @@ export interface SimIO {
   /** snippet이 들어 있는 nth번째 코드 줄을 강조해요. null이면 강조를 지워요. */
   highlight(snippet: string | null, nth?: number): void;
   pin(name: string, level: number, mode: PinMode): void;
+  /** 소리를 켜거나 꺼요 (능동부저). source는 소리를 내는 곳(핀 이름)이에요. */
+  tone?(source: string, on: boolean): void;
 }
 
 /** 부품 카드의 그림 이름. 그림은 components/stage/Icon.tsx에 있어요. */
@@ -147,6 +149,11 @@ export interface WireInfo {
   note: string;
   /** 이 선이 닿는 부품의 id. 그 부품의 조작 카드에 이 선이 나와요. */
   part?: string;
+  /**
+   * 보드 핀이 아닌 곳에서 시작하는 선의 시작점 이름 (예: "+ 레일").
+   * 있으면 카드에 보드 핀 대신 이것을 적고, 골라도 보드 핀을 가리키지 않아요.
+   */
+  source?: string;
 }
 
 /** 수업의 배선 정보(핀 배치) */

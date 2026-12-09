@@ -21,6 +21,7 @@ import type { LabelMode } from '@/lib/labels';
 import { addSample, NO_RECORD, type MeasureRecord } from '@/lib/measure';
 import { savedValues, usePersistent } from '@/lib/persist';
 import { serialBaud, sketchLines, sketchSource } from '@/lib/sketch';
+import { speaker } from '@/lib/sound';
 import { createStore, useStore, type Store } from '@/lib/store';
 import type { Stage } from '@/scene/stage';
 import { Runner, type RunState } from '@/sim/runner';
@@ -190,6 +191,7 @@ export function Workbench({ lesson, kicker, view, stage, stageFailed, overlay, l
         // 보드의 L LED는 13번 핀과 연결되어 있어요.
         if (name === 'D13') board.led('L').setLevel(level);
       },
+      tone: (source, on) => speaker.set(source, on),
     };
     const runner = new Runner(io, {
       onState(state) {
@@ -197,6 +199,7 @@ export function Workbench({ lesson, kicker, view, stage, stageFailed, overlay, l
         if (state === 'idle') {
           pins.set(NO_PINS);
           board.led('L').setLevel(0);
+          speaker.silence();
         }
       },
       onClear: () => serial.set(NO_LINES),
@@ -222,6 +225,7 @@ export function Workbench({ lesson, kicker, view, stage, stageFailed, overlay, l
       clearTimeout(txTimer);
       board.led('TX').setLevel(0);
       pins.set(NO_PINS);
+      speaker.silence();
     };
     // 보기(모듈, 브레드보드)를 바꾸면 부품을 그 보기로 다시 만들어요. 실행 중이었다면 멈춰요.
   }, [stage, lesson, view, pins, serial, activeLine, scene]);
@@ -278,6 +282,8 @@ export function Workbench({ lesson, kicker, view, stage, stageFailed, overlay, l
   function toggleRun() {
     const runner = sim.current?.runner;
     if (!runner) return;
+    // 브라우저는 사용자가 누른 순간에만 소리 장치를 깨울 수 있어요.
+    if (runner.state === 'idle') speaker.unlock();
     runner.toggle();
     if (runner.state !== 'idle') revealSketch();
   }

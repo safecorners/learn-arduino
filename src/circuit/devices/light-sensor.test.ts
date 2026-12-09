@@ -7,7 +7,7 @@ import { AMBIENT, levelOf, lightOn, lightSensor, NOISE } from './light-sensor';
 
 function env() {
   const pins: { name: string; level: number; mode: string }[] = [];
-  const device: DeviceEnv = { pin: (name, level, mode) => pins.push({ name, level, mode }), now: () => 0, frame: () => 0 };
+  const device: DeviceEnv = { pin: (name, level, mode) => pins.push({ name, level, mode }), now: () => 0, frame: () => 0, tone() {} };
   return { pins, device };
 }
 

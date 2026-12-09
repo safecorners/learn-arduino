@@ -30,6 +30,11 @@ export interface Lead {
   color?: WireColor;
   /** 브레드보드 보기: 점퍼선을 꽂는 구멍 */
   hole?: Hole;
+  /**
+   * 보드 핀이 아니라 브레드보드의 구멍(전원 레일 등)에서 시작하는 선이에요.
+   * 보드 핀을 차지하지 않고, net은 선의 색과 뜻(5V, GND)만 정해요.
+   */
+  from?: Hole;
 }
 
 /** 브레드보드에 꽂는 낱개 부품 하나와 그 다리가 들어가는 구멍들 */
@@ -66,6 +71,8 @@ export interface DeviceEnv {
   now(): number;
   /** 화면이 그린 데까지 흐른 시각(ms). 사용자가 방금 한 조작은 이 시각에 일어난 것으로 쳐요. */
   frame(): number;
+  /** 소리를 켜거나 꺼요. source: 소리를 내는 곳 (장치의 핀 이름). 스케치가 실행 중일 때만 들려요. */
+  tone(source: string, on: boolean): void;
 }
 
 /** 모듈 보기에서 모듈을 놓는 자리: 보드 뒤쪽(디지털 핀 쪽) 옆, 앞쪽(전원 핀 쪽) 옆 */
@@ -90,6 +97,10 @@ export interface Built {
   body?: THREE.Object3D;
   /** 모듈 보기: 점퍼선이 꽂히는 단자 윗면의 월드 좌표 */
   socket?(leadId: string): THREE.Vector3;
+  /** 단자에 꽂힌 커넥터가 서는 방향. 없으면 위예요 (누운 핀에는 옆으로 꽂아요). */
+  socketDir?(leadId: string): THREE.Vector3;
+  /** 스케치가 실행되는 동안 화면을 그릴 때마다 불려요 (초음파, 소리 물결처럼 움직이는 표시). dt: 흐른 시간(ms) */
+  tick?(dt: number): void;
 }
 
 /** 수업 하나에 놓인 장치. 3D 부품 없이도 동작해서 테스트할 수 있어요. */
@@ -109,6 +120,8 @@ export interface Device<H> {
 /** 수업의 회로에 적는 장치 선언 */
 export interface DeviceSpec<H = unknown> {
   footprint(view: CircuitView): Footprint;
+  /** 소리를 내는 장치예요. 이 장치가 있는 수업은 3D 화면의 도구 막대에 소리 단추가 보여요. */
+  sound?: boolean;
   create(env: DeviceEnv): Device<H>;
 }
 

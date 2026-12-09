@@ -40,6 +40,7 @@ export function createRuntime<C extends Circuit>(
     pin: (name, level, mode) => io?.pin(name, level, mode),
     now: () => clock.now,
     frame: () => clock.frame,
+    tone: (source, on) => io?.tone?.(source, on),
   };
   const devices = Object.fromEntries(
     Object.entries(lesson.circuit).map(([name, spec]) => [name, spec.create(env)]),

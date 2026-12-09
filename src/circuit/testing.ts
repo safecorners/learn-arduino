@@ -16,11 +16,14 @@ export function recordIO() {
   const serial: string[] = [];
   const lines: { snippet: string | null; nth: number }[] = [];
   const pins: { name: string; level: number; mode: string }[] = [];
+  /** 소리를 켜고 끈 기록: 그때의 소리 상태 */
+  const tones: { source: string; on: boolean }[] = [];
   const io: SimIO = {
     log: (text) => logs.push(text),
     serial: (text) => serial.push(text),
     highlight: (snippet, nth = 0) => lines.push({ snippet, nth }),
     pin: (name, level, mode) => pins.push({ name, level, mode }),
+    tone: (source, on) => tones.push({ source, on }),
   };
-  return { io, logs, serial, lines, pins };
+  return { io, logs, serial, lines, pins, tones };
 }

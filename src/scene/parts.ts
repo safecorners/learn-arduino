@@ -116,14 +116,21 @@ const HOUSING_H = 13;
  * 구멍에 세워 꽂은 점퍼선 끝: 검은 커넥터와 전선 색 마개를 g에 넣어요.
  * 전선이 시작하는 점(마개 위)을 돌려줘요. hole은 구멍 윗면 좌표예요.
  */
-export function wirePlug(g: THREE.Group, hole: THREE.Vector3, color: string): THREE.Vector3 {
+export function wirePlug(g: THREE.Group, hole: THREE.Vector3, color: string, dir: THREE.Vector3 = UP): THREE.Vector3 {
+  // 커넥터는 dir 쪽으로 서 있어요. 기본은 위(구멍에 세워 꽂음), 옆을 주면 누운 핀에 옆으로 꽂아요.
+  const turn = new THREE.Quaternion().setFromUnitVectors(UP, dir.clone().normalize());
+  const along = (d: number) => hole.clone().addScaledVector(dir.clone().normalize(), d);
   const housing = new THREE.Mesh(new RoundedBoxGeometry(2.5, HOUSING_H, 2.5, 2, 0.35), mat.blackPlastic());
-  housing.position.set(hole.x, hole.y + HOUSING_H / 2 + 0.2, hole.z);
+  housing.position.copy(along(HOUSING_H / 2 + 0.2));
+  housing.quaternion.copy(turn);
   const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, 2.4, 16), mat.wire(color));
-  boot.position.set(hole.x, hole.y + HOUSING_H + 1.2, hole.z);
+  boot.position.copy(along(HOUSING_H + 1.2));
+  boot.quaternion.copy(turn);
   g.add(housing, boot);
-  return hole.clone().setY(hole.y + HOUSING_H + 2);
+  return along(HOUSING_H + 2);
 }
+
+const UP = new THREE.Vector3(0, 1, 0);
 
 /** 점들을 부드럽게 잇는 전선. 곡선도 함께 돌려줘요 (신호 애니메이션에 써요). */
 export function wireTube(
@@ -144,14 +151,18 @@ export function wireApex(from: THREE.Vector3, to: THREE.Vector3, lift = 18): THR
   return mid;
 }
 
-/** 양 끝에 검은 커넥터가 달린 점퍼선. from/to는 구멍 윗면 좌표예요. */
-export function createWire(from: THREE.Vector3, to: THREE.Vector3, color: string, lift = 18): THREE.Group {
+/**
+ * 양 끝에 검은 커넥터가 달린 점퍼선. from/to는 구멍 윗면 좌표예요.
+ * toDir: to 쪽 커넥터가 서는 방향. 없으면 위예요 (누운 핀에 옆으로 꽂을 때 줘요).
+ */
+export function createWire(from: THREE.Vector3, to: THREE.Vector3, color: string, lift = 18, toDir: THREE.Vector3 = UP): THREE.Group {
   const g = new THREE.Group();
   const a = wirePlug(g, from, color);
-  const b = wirePlug(g, to, color);
+  const b = wirePlug(g, to, color, toDir);
   const mid = wireApex(from, to, lift);
   const up = new THREE.Vector3(0, 5, 0);
-  g.add(wireTube([a, a.clone().add(up), mid, b.clone().add(up), b], color).mesh);
+  const out = toDir.clone().normalize().multiplyScalar(5);
+  g.add(wireTube([a, a.clone().add(up), mid, b.clone().add(out), b], color).mesh);
   finish(g);
   return g;
 }

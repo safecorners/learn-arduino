@@ -111,7 +111,7 @@ export function createPhotocell(span = PITCH): Photocell {
 // ───────────────────────── 가림판과 손전등 ─────────────────────────
 
 /** 가림판 한 변의 길이. 센서(지름 5mm)를 넉넉히 덮어요. */
-export const SHADE_SIZE = 12;
+export const SHADE_SIZE = 15;
 
 /** 센서를 가리는 검은 판. 가운데에 잡는 손잡이가 있어요. 원점은 판 아랫면의 가운데예요. */
 export function createShade(): THREE.Group {

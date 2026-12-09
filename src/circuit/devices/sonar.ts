@@ -30,6 +30,8 @@ export const TIMEOUT_US = 30_000;
 export const DISTANCE = { min: 2, max: 50 } as const;
 /** 한 번 잴 때마다 왕복 시간이 흔들리는 폭(µs, ±). 약 ±0.1cm예요. */
 export const JITTER_US = 6;
+/** 자를 센서 가운데에서 오른쪽으로 비켜 놓는 거리. 책(폭 30)의 오른쪽 끝이 자 위에 걸쳐요. */
+const RULER_SHIFT = 4;
 
 /** 책을 놓는 방법. 비스듬하거나 치우면 초음파가 센서로 돌아오지 않아요. */
 export type SonarTarget = 'face' | 'tilted' | 'none';
@@ -210,8 +212,8 @@ export function sonar(
           const emitter = sensor.emitter();
           const front = emitter.z;
           const ruler = createRuler(DISTANCE.max);
-          // 자는 책의 오른쪽 옆에 놓여요.
-          ruler.position.set(sensor.group.position.x + 11, 0, front);
+          // 책의 오른쪽 끝이 자 위에 올라서요. 책 앞면이 닿은 눈금이 곧 거리예요. 숫자는 책 오른쪽에 보여요.
+          ruler.position.set(sensor.group.position.x + RULER_SHIFT, 0, front);
           const rulerLabels = createRulerLabels(DISTANCE.max);
           rulerLabels.position.copy(ruler.position);
           buildEnv.overlay(rulerLabels);

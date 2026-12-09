@@ -55,6 +55,8 @@ export interface LightSensorOptions {
 const TRAVEL = 14;
 /** 가림판이 센서 윗면에서 떠 있는 높이(mm) */
 const HOVER = 3;
+/** 설명 카드의 점을 센서 머리에서 가림판의 반대쪽으로 옮기는 거리 */
+const ANCHOR_SHIFT = 9;
 /** 손전등이 센서 윗면에서 떠 있는 높이(mm) */
 const TORCH_AT = 24;
 /** 실험 값의 간격(%). 끌어서 바꾼 값도 여기에 맞춰요. */
@@ -205,6 +207,8 @@ export function lightSensor(
             },
           });
 
+          // 설명 카드의 점은 가림판이 덮는 센서 머리가 아니라 그 반대쪽에 찍어요. 가린 모습이 점에 묻히지 않아요.
+          placed.object.userData.anchor = top.clone().addScaledVector(away, -ANCHOR_SHIFT);
           return { object, body: placed.object, socket: placed.socket };
         },
       };

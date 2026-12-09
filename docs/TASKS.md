@@ -16,10 +16,10 @@
 | 3 | `add-day-03-pwm` | `feat/day-03-pwm` | [#4](https://github.com/safecorners/learn-arduino/pull/4) | 완료 |
 | 4 | `add-day-04-light-sensor` | `feat/day-04-light-sensor` | [#5](https://github.com/safecorners/learn-arduino/pull/5) | 완료 |
 | 5 | `add-day-05-smart-streetlight` | `feat/day-05-smart-streetlight` | [#6](https://github.com/safecorners/learn-arduino/pull/6) | 완료 |
-| 6 | `add-day-06-button-debounce` | `feat/day-06-buttons` | [#9](https://github.com/safecorners/learn-arduino/pull/9) | 검토 중 |
+| 6 | `add-day-06-button-debounce` | `feat/day-06-buttons` | [#9](https://github.com/safecorners/learn-arduino/pull/9) | 완료 |
 | U1 | `redesign-paper-layout` | `feat/ui-paper-layout` | [#7](https://github.com/safecorners/learn-arduino/pull/7) | 완료 |
 | U2 | `add-scene-cards` | `feat/ui-scene-cards` | [#8](https://github.com/safecorners/learn-arduino/pull/8) | 완료 |
-| 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | | 대기 |
+| 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | | 진행 중 |
 | 7b | `add-day-07-servo` | `feat/day-07-servo` | | 대기 |
 | 8 | `add-day-08-millis-traffic` | `feat/day-08-millis-traffic` | | 대기 |
 | 9 | `add-day-09-door-state-machine` | `feat/day-09-door` | | 대기 |
@@ -175,16 +175,16 @@ U2 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 조작
 | U2 | 휴대폰 폭에서 조작 카드를 열 때 | 고른 부품으로 다가가고, 닫으면 보던 시점으로 돌아감 | 기본안 (PR #8 머지) |
 | U2 | 실행할 때의 카드 표시 | 바뀌지 않음. 가리고 싶으면 "숨김" | 기본안 (PR #8 머지) |
 | U2 | `circuit`의 "풀어 볼 연결" | 보드의 조작 카드(USB 전원 아래) | 기본안 (PR #8 머지) |
-| 6 | 버튼 모듈의 눌림값 | 누르면 HIGH(1), 평소에는 LOW(0). 브레드보드 보기는 10kΩ 풀다운 저항으로 같은 값 | 기본안 (검토 전) |
-| 6 | 스케치의 `PRESSED` | 스케치 값(HIGH, LOW). 기본값 HIGH에서 원본과 같음. LOW로 두면 뗄 때 바뀜 | 기본안 (검토 전) |
-| 6 | 접점 튐 | 버튼의 조작 카드에서 "접점이 튀는 시간" 0~20ms, 기본 8ms. 누를 때 0~3번, 뗄 때 0~1번. 실행마다 같은 순서. 첫 수업의 버튼은 튀지 않음 | 기본안 (검토 전) |
-| 6 | 접점 튐의 잦기 | 디바운싱 전 스케치에서 한 번 누르면 대개 3~5번 셈 | 기본안 (검토 전) |
-| 6 | 버튼을 누르는 방법 | 3D의 버튼을 누르고 있기, 또는 조작 카드의 "누르고 있기"(스페이스·엔터). 누른 상태는 저장하지 않음 | 기본안 (검토 전) |
-| 6 | 디바운싱 시간 | 스케치 값 0~100ms, 기본 30ms(원본 그대로) | 기본안 (검토 전) |
-| 6 | 기다리지 않는 `loop()`의 속도 | 한 바퀴를 1ms로 침. 실행 줄은 평소에 마지막 줄, 누른 순간의 줄은 120ms씩 차례로 | 기본안 (검토 전) |
-| 6 | `millis-elapsed-time`의 값 | 간격(`interval`)과 출력 간격(`delay`). 알림 글의 "1초"는 간격을 따라 바뀜. 보드만, L LED 카드 없음 | 기본안 (검토 전) |
-| 6 | 브레드보드의 GND | 버튼의 풀다운 저항도 GND 레일에. LED와 함께 쓰는 수업은 레일을 LED 쪽 점퍼선 하나로 GND에 이음(모듈 5개, 브레드보드 4개) | 기본안 (검토 전) |
-| 6 | 선택 활동 `millis-interval-blink` | 6일차 묶음 안에 "선택"으로 두고 진도(18)에 넣지 않음 | 기본안 (검토 전) |
+| 6 | 버튼 모듈의 눌림값 | 누르면 HIGH(1), 평소에는 LOW(0). 브레드보드 보기는 10kΩ 풀다운 저항으로 같은 값 | 기본안 (PR #9 머지) |
+| 6 | 스케치의 `PRESSED` | 스케치 값(HIGH, LOW). 기본값 HIGH에서 원본과 같음. LOW로 두면 뗄 때 바뀜 | 기본안 (PR #9 머지) |
+| 6 | 접점 튐 | 버튼의 조작 카드에서 "접점이 튀는 시간" 0~20ms, 기본 8ms. 누를 때 0~3번, 뗄 때 0~1번. 실행마다 같은 순서. 첫 수업의 버튼은 튀지 않음 | 기본안 (PR #9 머지) |
+| 6 | 접점 튐의 잦기 | 디바운싱 전 스케치에서 한 번 누르면 대개 3~5번 셈 | 기본안 (PR #9 머지) |
+| 6 | 버튼을 누르는 방법 | 3D의 버튼을 누르고 있기, 또는 조작 카드의 "누르고 있기"(스페이스·엔터). 누른 상태는 저장하지 않음 | 기본안 (PR #9 머지) |
+| 6 | 디바운싱 시간 | 스케치 값 0~100ms, 기본 30ms(원본 그대로) | 기본안 (PR #9 머지) |
+| 6 | 기다리지 않는 `loop()`의 속도 | 한 바퀴를 1ms로 침. 실행 줄은 평소에 마지막 줄, 누른 순간의 줄은 120ms씩 차례로 | 기본안 (PR #9 머지) |
+| 6 | `millis-elapsed-time`의 값 | 간격(`interval`)과 출력 간격(`delay`). 알림 글의 "1초"는 간격을 따라 바뀜. 보드만, L LED 카드 없음 | 기본안 (PR #9 머지) |
+| 6 | 브레드보드의 GND | 버튼의 풀다운 저항도 GND 레일에. LED와 함께 쓰는 수업은 레일을 LED 쪽 점퍼선 하나로 GND에 이음(모듈 5개, 브레드보드 4개) | 기본안 (PR #9 머지) |
+| 6 | 선택 활동 `millis-interval-blink` | 6일차 묶음 안에 "선택"으로 두고 진도(18)에 넣지 않음 | 기본안 (PR #9 머지) |
 | 7 | 5V가 둘 이상 필요한 회로의 모듈 보기 | 브레드보드 전원 레일 사용 | |
 | 7 | 서보 전원 | 원본대로 외부 전원(건전지 팩)과 공통 GND | |
 | 8, 9 | 스케치 없는 `millis-concept`, `door-states` | 설명과 그림 중심 | |

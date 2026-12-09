@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createBoard, type Board } from './board';
 import { createCallout } from './callout';
-import { FX_LAYER, OutlinePass } from './outlinePass';
+import { FX_LAYER, OutlinePass, type Backdrop } from './outlinePass';
 import { createBreadboard, type Breadboard } from './parts';
 import { Pointer } from './pointer';
 
@@ -19,6 +19,12 @@ const HOMES = {
   direct: { target: new THREE.Vector3(6, 8, -2), zoom: 1 },
 } as const;
 export type StageView = keyof typeof HOMES;
+/**
+ * 3D 화면의 배경: 크림색 종이와 모눈. 잉크색 윤곽선과 한 벌이에요.
+ * WebGL이 뜨기 전에 보이는 CSS 배경(globals.css의 --paper, --paper-edge, --grid)과 같은 색이에요.
+ */
+const PAPER: Backdrop = { center: '#fbf6ea', edge: '#ece2cd', grid: '#d5c7a9' };
+const INK = '#241d15';
 /** 아이소메트릭에 가까운 시점: 앞-오른쪽 위에서 내려다봐요. */
 const HOME_DIRECTION = new THREE.Vector3(0.62, 0.95, 1).normalize();
 
@@ -38,7 +44,7 @@ export class Stage {
   readonly pointer: Pointer;
   private readonly overlayScene = new THREE.Scene();
   /** 배선 표에서 고른 핀을 가리키는 표시. 수업이 바뀌어도 남아 있어요. */
-  private readonly pinMarker = createCallout('#0e8a8a', 20);
+  private readonly pinMarker = createCallout('#086b69', 20);
 
   private readonly outline: OutlinePass;
   private readonly resizeObserver: ResizeObserver;
@@ -52,7 +58,7 @@ export class Stage {
     // 여기 antialias는 그 위에 덮어 그리는 안내 표시(각도판, 이름표)의 가장자리를 다듬어요.
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.outline = new OutlinePass(this.renderer);
+    this.outline = new OutlinePass(this.renderer, { lineColor: INK, background: PAPER });
     // Neutral 톤 매핑은 색상과 채도를 지켜 줘요 (ACES는 밝은 색을 바래게 해요).
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.0;
@@ -73,7 +79,8 @@ export class Stage {
     this.controls.maxPolarAngle = Math.PI * 0.46;
     this.controls.zoomToCursor = true;
 
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xb8c2d0, 0.9));
+    // 종이에 놓인 것처럼, 아래에서 올라오는 빛과 그림자에 따뜻한 색을 줘요.
+    this.scene.add(new THREE.HemisphereLight(0xfffdf8, 0xd6c8b0, 0.9));
     const key = new THREE.DirectionalLight(0xfff6ea, 2.4);
     key.position.set(-90, 200, 120);
     key.castShadow = true;
@@ -82,13 +89,13 @@ export class Stage {
     key.shadow.blurSamples = 16;
     key.shadow.bias = -0.0004;
     Object.assign(key.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 10, far: 600 });
-    const fill = new THREE.DirectionalLight(0xdfe9ff, 0.7);
+    const fill = new THREE.DirectionalLight(0xe8ecf4, 0.7);
     fill.position.set(160, 90, -60);
     this.scene.add(key, fill);
 
     // 바닥은 투명하고 그림자만 받아요. 배경은 OutlinePass가 그려요.
     // 효과 레이어에 둬서 바닥과 부품 사이에도 실루엣 선이 생기게 해요.
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.ShadowMaterial({ opacity: 0.16 }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.ShadowMaterial({ color: 0x4a3620, opacity: 0.2 }));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     ground.layers.set(FX_LAYER);

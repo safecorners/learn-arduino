@@ -139,8 +139,8 @@ export function createBadge(height: number, background = ACCENT, color = '#fffff
   };
 }
 
-/** 배경 없는 작은 글자 (눈금 숫자). 흰 테두리로 어디서나 읽히게 해요. */
-export function createTextSprite(text: string, height: number, color = '#475569'): THREE.Sprite {
+/** 배경 없는 작은 글자 (눈금 숫자). 종이색 테두리로 어디서나 읽히게 해요. */
+export function createTextSprite(text: string, height: number, color = '#5a5145'): THREE.Sprite {
   const scale = 4;
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d')!;
@@ -153,7 +153,7 @@ export function createTextSprite(text: string, height: number, color = '#475569'
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
   ctx.lineWidth = 5 * scale;
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.strokeStyle = 'rgba(251, 246, 234, 0.94)';
   ctx.strokeText(text, canvas.width / 2, canvas.height / 2 + scale);
   ctx.fillStyle = color;
   ctx.fillText(text, canvas.width / 2, canvas.height / 2 + scale);

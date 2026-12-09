@@ -1,11 +1,15 @@
 'use client';
 
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { resolveView, viewsOf } from '@/circuit/views';
 import { lessons, locate, unitLabel } from '@/lessons';
-import { doneLessons, savedChecks, savedView, usePersistent } from '@/lib/persist';
+import type { Lesson } from '@/lessons/types';
+import { layoutOf, type Layout } from '@/lib/layout';
+import { doneLessons, savedChecks, savedLayout, savedView, usePersistent } from '@/lib/persist';
 import { progressOf } from '@/lib/progress';
+import { lessonHref } from '@/lib/routes';
 import { createStore } from '@/lib/store';
 import type { Stage } from '@/scene/stage';
 import { LessonNav } from './LessonNav';
@@ -13,6 +17,38 @@ import { NO_PINS, PinReadout, type PinStates } from './PinReadout';
 import { StageCanvas } from './StageCanvas';
 import { ViewToggle } from './ViewToggle';
 import { Workbench } from './Workbench';
+
+interface StepProps {
+  id: string;
+  /** 옮겨 갈 수업. 처음과 끝에서는 없어요. */
+  to: Lesson | undefined;
+  label: string;
+  arrow: string;
+  /** 화살표를 글자 앞에 둬요 (이전). */
+  lead?: boolean;
+}
+
+/** 위쪽 바의 "이전"과 "다음". 더 갈 곳이 없으면 누를 수 없는 글자로 남아요. */
+function Step({ id, to, label, arrow, lead = false }: StepProps) {
+  const mark = <span aria-hidden="true">{arrow}</span>;
+  const text = (
+    <>
+      {lead ? mark : null}
+      <span className="label">{label}</span>
+      {lead ? null : mark}
+    </>
+  );
+  return to ? (
+    // scroll={false}: 좁은 화면에서 수업을 바꿔도 보던 위치를 그대로 둬요.
+    <Link id={id} href={lessonHref(to)} scroll={false} aria-label={`${label} 수업: ${to.title}`} title={to.title}>
+      {text}
+    </Link>
+  ) : (
+    <span id={id} aria-disabled="true">
+      {text}
+    </span>
+  );
+}
 
 /**
  * 앱 화면 전체예요: 위쪽 바, 수업 목록, 3D 화면, 수업 패널.
@@ -31,10 +67,15 @@ export function Lab({ children }: { children: ReactNode }) {
   // 진도는 선택 활동을 뺀 수업으로 세요.
   const progress = progressOf(lessons, done, checks);
   const { unit, number } = locate(lesson);
+  const kicker = `${unitLabel(unit)} · ${number}/${unit.lessons.length}`;
 
   // 회로 보기(모듈, 브레드보드): 고른 보기를 이 수업이 지원하지 않으면 수업의 기본 보기를 써요.
   const views = viewsOf(lesson);
   const view = resolveView(lesson, usePersistent(savedView));
+
+  // 수업 목록과 수업 패널은 접을 수 있어요. 접으면 3D 화면이 그만큼 넓어져요.
+  const layout = layoutOf(usePersistent(savedLayout));
+  const toggle = (part: keyof Layout) => savedLayout.set({ ...layout, [part]: !layout[part] });
 
   const markDone = useCallback((lessonId: string) => {
     const list = doneLessons.get();
@@ -52,15 +93,38 @@ export function Lab({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [stage]);
 
+  const navLabel = layout.nav ? '수업 목록 접기' : '수업 목록 펴기';
+  const panelLabel = layout.panel ? '수업 패널 접기' : '수업 패널 펴기';
   return (
-    <div className="app">
+    <div className="app" data-nav={layout.nav ? 'open' : 'closed'} data-panel={layout.panel ? 'open' : 'closed'}>
       <header className="topbar">
         <div className="brand">
+          <button
+            type="button"
+            className="icon-button"
+            id="toggle-nav"
+            aria-expanded={layout.nav}
+            aria-controls="lesson-list"
+            aria-label={navLabel}
+            title={navLabel}
+            onClick={() => toggle('nav')}
+          >
+            <span aria-hidden="true">☰</span>
+          </button>
           <span className="brand-mark" aria-hidden="true">
             ◎
           </span>
           <h1>아두이노 랩</h1>
         </div>
+        {/* 지금 수업과 이전/다음: 목록과 패널을 접어도, 좁은 화면에서도 여기서 옮겨 가요. */}
+        <nav className="lesson-switch" aria-label="수업 이동">
+          <Step id="prev-lesson" to={lessons[index - 1]} label="이전" arrow="←" lead />
+          <p className="where" id="lesson-where">
+            <b>{kicker}</b>
+            <span>{lesson.title}</span>
+          </p>
+          <Step id="next-lesson" to={lessons[index + 1]} label="다음" arrow="→" />
+        </nav>
         <div className="progress" role="region" aria-label="진도">
           <div
             className="progress-bar"
@@ -76,7 +140,7 @@ export function Lab({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <LessonNav current={lesson} done={done} checks={checks} />
+      <LessonNav current={lesson} done={done} checks={checks} collapsed={!layout.nav} />
 
       <main className="stage">
         <StageCanvas onReady={setStage} />
@@ -90,15 +154,29 @@ export function Lab({ children }: { children: ReactNode }) {
           </button>
         </div>
         <PinReadout pins={pins} />
+        {/* 패널을 접어도 이 손잡이는 3D 화면에 남아 있어서 다시 펼 수 있어요. */}
+        <button
+          type="button"
+          className="panel-toggle"
+          id="toggle-panel"
+          aria-expanded={layout.panel}
+          aria-controls="panel"
+          aria-label={panelLabel}
+          title={panelLabel}
+          onClick={() => toggle('panel')}
+        >
+          <span aria-hidden="true">{layout.panel ? '›' : '‹'}</span>
+        </button>
       </main>
 
       <Workbench
         key={lesson.id}
         lesson={lesson}
-        kicker={`${unitLabel(unit)} · ${number}/${unit.lessons.length}`}
+        kicker={kicker}
         view={view}
         stage={stage}
         pins={pins}
+        open={layout.panel}
         onStarted={markDone}
       />
       {children}

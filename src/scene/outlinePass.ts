@@ -25,7 +25,7 @@ const fragmentShader = /* glsl */ `
   uniform float pixelRatio;
   uniform vec3 bgCenter;
   uniform vec3 bgEdge;
-  uniform vec3 dotColor;
+  uniform vec3 gridColor;
   uniform vec2 resolution;
   varying vec2 vUv;
 
@@ -71,11 +71,18 @@ const fragmentShader = /* glsl */ `
     #include <tonemapping_fragment>
     vec3 lit = gl_FragColor.rgb;
 
-    // 배경: 은은한 원형 그라데이션 + 점 격자
+    // 배경: 종이의 은은한 원형 그라데이션 + 모눈 (24px마다 가는 선, 다섯 칸마다 굵은 선).
+    // 화면에 붙은 무늬라 시점을 돌려도 움직이지 않아요.
     vec2 p = (vUv - vec2(0.5, 0.56)) * vec2(resolution.x / resolution.y, 1.0);
     vec3 bg = mix(bgCenter, bgEdge, smoothstep(0.05, 0.95, length(p)));
-    vec2 cell = mod(gl_FragCoord.xy / pixelRatio, 20.0) - 10.0;
-    bg = mix(bg, dotColor, (1.0 - smoothstep(0.7, 1.5, length(cell))) * 0.35);
+    vec2 px = gl_FragCoord.xy / pixelRatio;
+    vec2 fine = abs(mod(px + 12.0, 24.0) - 12.0); // 가장 가까운 선까지의 거리
+    vec2 bold = abs(mod(px + 60.0, 120.0) - 60.0);
+    float ink = max(
+      (1.0 - smoothstep(0.35, 0.95, min(fine.x, fine.y))) * 0.5,
+      (1.0 - smoothstep(0.5, 1.2, min(bold.x, bold.y))) * 0.95
+    );
+    bg = mix(bg, gridColor, ink);
 
     vec3 color = srgbToLinear(bg) * (1.0 - scene.a) + lit;
     color = mix(color, srgbToLinear(lineColor), clamp(e, 0.0, 1.0) * lineOpacity);
@@ -83,6 +90,20 @@ const fragmentShader = /* glsl */ `
     #include <colorspace_fragment>
   }
 `;
+
+/** 3D 화면의 배경: 가운데와 가장자리의 종이색, 모눈의 색 */
+export interface Backdrop {
+  center: string;
+  edge: string;
+  grid: string;
+}
+
+interface OutlineOptions {
+  lineColor?: string;
+  thickness?: number;
+  opacity?: number;
+  background?: Backdrop;
+}
 
 /**
  * 화면 기반 윤곽선 후처리.
@@ -102,7 +123,12 @@ export class OutlinePass {
 
   constructor(
     private renderer: THREE.WebGLRenderer,
-    { lineColor = '#151c28', thickness = 1.25, opacity = 0.92 } = {},
+    {
+      lineColor = '#241d15',
+      thickness = 1.25,
+      opacity = 0.92,
+      background = { center: '#fbf6ea', edge: '#ece2cd', grid: '#d5c7a9' },
+    }: OutlineOptions = {},
   ) {
     this.thickness = thickness;
     this.colorTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
@@ -126,15 +152,15 @@ export class OutlinePass {
         normalThreshold: { value: 0.2 },
         lineColor: { value: new THREE.Color(lineColor) },
         lineOpacity: { value: opacity },
-        bgCenter: { value: new THREE.Color('#fbfcfd') },
-        bgEdge: { value: new THREE.Color('#dde3ea') },
-        dotColor: { value: new THREE.Color('#9aa8b8') },
+        bgCenter: { value: new THREE.Color(background.center) },
+        bgEdge: { value: new THREE.Color(background.edge) },
+        gridColor: { value: new THREE.Color(background.grid) },
       },
       depthTest: false,
       depthWrite: false,
     });
     // 배경 색은 sRGB 값 그대로 셰이더에 넘겨요.
-    for (const k of ['lineColor', 'bgCenter', 'bgEdge', 'dotColor']) {
+    for (const k of ['lineColor', 'bgCenter', 'bgEdge', 'gridColor']) {
       const c = this.material.uniforms[k].value as THREE.Color;
       c.convertLinearToSRGB();
     }

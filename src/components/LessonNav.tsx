@@ -2,11 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { lessons, locate, unitLabel, units } from '@/lessons';
+import { locate, unitLabel, units } from '@/lessons';
 import type { Lesson } from '@/lessons/types';
 import { isComplete, type CheckState } from '@/lib/progress';
-
-const href = (lesson: Lesson) => `/lessons/${lesson.id}`;
+import { lessonHref } from '@/lib/routes';
 
 /** 넘치는 목록에서 item이 보이는 곳까지 옮겨요. 페이지 전체는 움직이지 않아요. */
 function reveal(box: HTMLElement, item: HTMLElement): void {
@@ -24,13 +23,16 @@ interface LessonNavProps {
   done: readonly string[];
   /** 수업마다 체크해 둔 확인 항목 */
   checks: CheckState;
+  /** 접혀 있으면 지금 묶음의 수업 번호만 남은 레일이 돼요. */
+  collapsed: boolean;
 }
 
-/** 왼쪽의 수업 목록: 일차별 묶음을 하나씩 펴서 보고, 이전/다음으로 옮겨 가요. */
-export function LessonNav({ current, done, checks }: LessonNavProps) {
+/** 왼쪽의 수업 목록: 일차별 묶음을 하나씩 펴서 봐요. 접으면 지금 묶음의 수업 번호만 남아요. */
+export function LessonNav({ current, done, checks, collapsed }: LessonNavProps) {
   const nav = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const here = locate(current).unit.id;
+  const currentUnit = locate(current).unit;
+  const here = currentUnit.id;
   // 펴 둔 묶음. 다른 묶음의 수업으로 옮겨 가면 그 묶음을 펴요.
   const [open, setOpen] = useState<string | null>(here);
   const [seen, setSeen] = useState(here);
@@ -39,22 +41,44 @@ export function LessonNav({ current, done, checks }: LessonNavProps) {
     setOpen(here);
   }
 
-  const index = lessons.indexOf(current);
-  const prev = lessons[index - 1];
-  const next = lessons[index + 1];
-
   // 지금 수업이 목록에서 보이게 해요 (넓은 화면은 위아래로, 좁은 화면은 옆으로 넘쳐요).
+  // 접혀 있을 때는 목록이 보이지 않으니, 다시 펼 때 맞춰요.
   useEffect(() => {
+    if (collapsed) return;
     const item = list.current?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!item || !list.current || !nav.current) return;
     reveal(list.current, item);
     reveal(nav.current, item);
-  }, [current]);
+  }, [current, collapsed]);
 
   return (
-    <nav className="lessons" aria-label="수업 목록" ref={nav}>
-      <h2>수업</h2>
-      <div className="units" id="lesson-list" ref={list}>
+    <nav className={collapsed ? 'lessons is-collapsed' : 'lessons'} aria-label="수업 목록" ref={nav}>
+      <h2 hidden={collapsed}>수업</h2>
+      {collapsed ? (
+        <>
+          <p className="rail-unit">{unitLabel(currentUnit)}</p>
+          <ol className="rail" id="lesson-rail">
+            {currentUnit.lessons.map((lesson, i) => {
+              const isDone = isComplete(lesson, done, checks);
+              return (
+                <li key={lesson.id}>
+                  <Link
+                    href={lessonHref(lesson)}
+                    scroll={false}
+                    aria-current={lesson === current ? 'page' : undefined}
+                    aria-label={`${i + 1}. ${lesson.title}`}
+                    title={lesson.title}
+                    className={isDone ? 'is-done' : undefined}
+                  >
+                    <span className="num">{isDone ? '✓' : i + 1}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      ) : null}
+      <div className="units" id="lesson-list" ref={list} hidden={collapsed}>
         {units.map((unit) => {
           const isOpen = unit.id === open;
           // 머리글의 수는 선택 활동까지 넣어서, 이 묶음의 수업 가운데 끝낸 수예요.
@@ -83,7 +107,7 @@ export function LessonNav({ current, done, checks }: LessonNavProps) {
                     <li key={lesson.id}>
                       {/* scroll={false}: 좁은 화면에서 수업을 바꿔도 보던 위치를 그대로 둬요. */}
                       <Link
-                        href={href(lesson)}
+                        href={lessonHref(lesson)}
                         scroll={false}
                         aria-current={lesson === current ? 'page' : undefined}
                         className={isDone ? 'is-done' : undefined}
@@ -100,27 +124,7 @@ export function LessonNav({ current, done, checks }: LessonNavProps) {
           );
         })}
       </div>
-      <div className="lesson-nav">
-        {prev ? (
-          <Link id="prev-lesson" href={href(prev)} scroll={false}>
-            ← 이전
-          </Link>
-        ) : (
-          <span id="prev-lesson" aria-disabled="true">
-            ← 이전
-          </span>
-        )}
-        {next ? (
-          <Link id="next-lesson" href={href(next)} scroll={false}>
-            다음 →
-          </Link>
-        ) : (
-          <span id="next-lesson" aria-disabled="true">
-            다음 →
-          </span>
-        )}
-      </div>
-      <p className="credit">
+      <p className="credit" hidden={collapsed}>
         보드 배치:{' '}
         <a href="https://docs.arduino.cc/hardware/uno-rev3/" target="_blank" rel="noopener">
           Arduino UNO R3 설계 파일

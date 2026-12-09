@@ -66,6 +66,8 @@ interface WorkbenchProps {
   /** 3D 장면. 준비되기 전에는 null이에요. */
   stage: Stage | null;
   pins: Store<PinStates>;
+  /** 수업 패널이 펴져 있는지. 접어도 시뮬레이션은 그대로 돌아요. */
+  open: boolean;
   /** 스케치가 처음 실행되기 시작했을 때 */
   onStarted(lessonId: string): void;
 }
@@ -74,7 +76,7 @@ interface WorkbenchProps {
  * 수업 하나의 오른쪽 패널(설명, 실험 값, 스케치)과 시뮬레이션이에요.
  * 수업마다 key를 달리해서 새로 만들기 때문에, 탭이나 실행 상태 같은 것은 수업을 옮기면 처음으로 돌아가요.
  */
-export function Workbench({ lesson, kicker, view, stage, pins, onStarted }: WorkbenchProps) {
+export function Workbench({ lesson, kicker, view, stage, pins, open, onStarted }: WorkbenchProps) {
   const { values, setValue, reset } = useLessonValues(lesson);
   const [runState, setRunState] = useState<RunState>('idle');
   const [flash, setFlash] = useState<Flash | null>(null);
@@ -234,7 +236,7 @@ export function Workbench({ lesson, kicker, view, stage, pins, onStarted }: Work
   // 통신 속도는 스케치의 Serial.begin()에서 읽어요. 값을 바꿔도 달라지지 않아서 기본값으로 한 번만 구해요.
   const baud = useMemo(() => serialBaud(sketchSource(lesson, defaults(lesson))), [lesson]);
   return (
-    <aside className="panel" id="panel" ref={panel}>
+    <aside className="panel" id="panel" ref={panel} hidden={!open}>
       <LessonInfo lesson={lesson} kicker={kicker} wiring={wiring} onPoint={pointPin} />
 
       <section className="params" id="params" aria-labelledby="params-title" ref={paramsSection}>

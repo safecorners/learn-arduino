@@ -218,6 +218,8 @@ export function sonar(
           rulerLabels.position.copy(ruler.position);
           buildEnv.overlay(rulerLabels);
           const book = createBook();
+          // 카드가 책을 덮으면 거리를 읽을 수 없어요.
+          book.userData.vital = true;
           object.add(ruler, book);
 
           // 물결은 자 바로 위로 퍼져요. 공중에 그리면 자에서 비껴 보여요.

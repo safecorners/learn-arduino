@@ -44,6 +44,8 @@ interface Shape {
 
 /** 이름표가 올라와도 되는 큰 바탕 */
 const BACKDROPS = new Set(['board', 'breadboard']);
+/** 배선 카드가 비킬 보드 핀 둘레의 크기 */
+const PLUG = 9;
 /** 3D 화면이 이보다 좁으면(px) 카드 대신 점만 보여 줘요. */
 const COMPACT = 560;
 /** 3D 화면이 이보다 낮으면 설명 카드를 이름만 보여요 (px) */
@@ -221,6 +223,18 @@ export function StageOverlay({
         return [{ id: `wire:${i}`, anchor, title: wire.to, text: `${wire.colorName} 선. ${wire.note}`, wire: { color: wire.color, pin: wireStart(wire) } }];
       }),
     [wiring, scene, stage],
+  );
+  /** 배선 카드가 덮지 않을 자리: 부품, 그리고 선이 꽂히는 보드 핀 하나하나 (배선 보기는 어디에 꽂는지 보여 줘야 해요) */
+  const wireShun = useMemo(
+    () => [
+      ...partRooms,
+      ...(wiring?.wires ?? []).flatMap((wire) => {
+        if (wire.source) return [];
+        const pin = stage.board.pin(wire.pin);
+        return pin ? [new THREE.Box3().setFromCenterAndSize(pin, new THREE.Vector3(PLUG, PLUG, PLUG))] : [];
+      }),
+    ],
+    [partRooms, wiring, stage],
   );
   const [pickedWire, setPickedWire] = useState<string | null>(null);
   const [hoveredWire, setHoveredWire] = useState<string | null>(null);
@@ -412,7 +426,7 @@ export function StageOverlay({
             onSelect={toggleWire}
             onHover={setHoveredWire}
             blocked={blocked}
-            shun={partRooms}
+            shun={wireShun}
           />
         </>
       ) : (

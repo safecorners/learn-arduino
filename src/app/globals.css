@@ -224,6 +224,7 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 /* 표시 선택은 고른 것을 잉크색으로 칠해서, 회로 보기 전환과 한눈에 구별돼요. */
 .labels-toggle::before { content: '카드'; align-self: center; padding: 0 4px 0 8px; font-size: 11px; color: var(--muted); }
 .labels-toggle button[aria-checked='true'], .labels-toggle button[aria-checked='true']:hover { background: var(--edge); }
+.stage-toolbar .sound-toggle[aria-pressed='false'] { color: var(--muted); text-decoration: line-through; }
 /* 3D 화면이 좁으면 조작 안내를 빼고 단추만 남겨요. 더 좁으면 두 줄로 접어요. */
 @container (max-width: 720px) {
   .stage-toolbar .hint { display: none; }

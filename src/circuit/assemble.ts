@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { CircuitLesson, Rig, SceneContext } from '../lessons/types';
 import { createWire, wireApex } from '../scene/parts';
 import { createRuntime, type RuntimeHooks } from './runtime';
-import type { BuildEnv, CircuitView, Lane } from './types';
+import type { BuildEnv, Built, CircuitView, Lane } from './types';
 
 /** 모듈 보기에서 모듈의 머리핀이 놓이는 자리 (보드 오른쪽 옆) */
 const SLOTS: Record<Lane, THREE.Vector3Tuple> = { back: [12, 0, -14], front: [12, 0, 14] };
@@ -28,24 +28,27 @@ export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, 
     setValue,
     overlay: (object) => stage.overlay.add(object),
   };
-  const sockets = new Map<string, (lead: string) => THREE.Vector3>();
+  const builds = new Map<string, Built>();
   const parts: Record<string, THREE.Object3D> = {};
   for (const [name, device] of Object.entries(runtime.devices)) {
     const built = device.build(view, env);
     if (!built) continue;
     root.add(built.object);
     parts[name] = built.body ?? built.object;
-    if (built.socket) sockets.set(name, built.socket);
+    builds.set(name, built);
   }
 
   const wires = new Map<string, THREE.Group>();
   const wireAnchors = runtime.plan.wires.map((wire, i) => {
     const [device, lead] = wire.lead.split('.');
-    const end = wire.hole ? env.hole(wire.hole) : sockets.get(device)?.(lead);
+    const built = builds.get(device);
+    const end = wire.hole ? env.hole(wire.hole) : built?.socket?.(lead);
     if (!end) throw new Error(`${lesson.id}: ${wire.lead} 선을 꽂을 곳이 없어요.`);
-    const from = board.pin(wire.pin);
+    // 레일에서 나눠 받는 선은 보드 핀이 아니라 그 구멍에서 시작해요.
+    const from = wire.from ? env.hole(wire.from) : board.pin(wire.pin);
     const lift = LIFTS[i % LIFTS.length];
-    const mesh = createWire(from, end, wire.color, lift);
+    const dir = wire.hole ? undefined : built?.socketDir?.(lead);
+    const mesh = createWire(from, end, wire.color, lift, dir);
     wires.set(wire.lead, mesh);
     root.add(mesh);
     return wireApex(from, end, lift);
@@ -63,7 +66,10 @@ export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, 
     wireAnchors,
     setValues: runtime.setValues,
     start: runtime.start,
-    update: runtime.update,
+    update(now, dt) {
+      runtime.update(now, dt);
+      for (const built of builds.values()) built.tick?.(dt);
+    },
     stop: runtime.stop,
     dispose() {
       runtime.stop();

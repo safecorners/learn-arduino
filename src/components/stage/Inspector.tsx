@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type CSSProperties, type Ref } from 'react';
-import { pinLabel } from '@/circuit/pins';
+import { wireStart } from '@/circuit/pins';
 import type { Param, PartInfo, Value, Values, WireInfo } from '@/lessons/types';
 import { InlineText } from '../InlineText';
 import { ParamControl, revealParam } from '../ParamPanel';
@@ -101,7 +101,7 @@ export function Inspector({
             <ul className="wires" aria-label="이 부품에 이어진 선">
               {wires.map((wire) => (
                 <li
-                  key={wire.pin}
+                  key={`${wire.pin}:${wire.to}`}
                   className="wire"
                   style={wireColor(wire.color)}
                   tabIndex={0}
@@ -110,7 +110,7 @@ export function Inspector({
                   onFocus={() => onPointWire(wire)}
                   onBlur={() => onPointWire(null)}
                 >
-                  <span className="wire-pin">{pinLabel(wire.pin)}</span>
+                  <span className="wire-pin">{wireStart(wire)}</span>
                   <span className="wire-line" aria-hidden="true" />
                   <span className="wire-to">{wire.to}</span>
                   <span className="wire-note">

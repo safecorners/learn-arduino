@@ -10,6 +10,7 @@ import { recordIO } from '@/circuit/testing';
 import { partsOf, viewsOf, wiringOf } from '@/circuit/views';
 import { progressOf } from '@/lib/progress';
 import { sketchLines, sketchSource, templateValues } from '@/lib/sketch';
+import { isRail } from '@/scene/grid';
 import layout from '@/scene/uno-layout.json';
 import { lessons, locate, unitLabel, units } from './index';
 import { defaults, isCircuitLesson, isVisible, type Check, type CircuitLesson, type Lesson } from './types';
@@ -82,7 +83,7 @@ describe('수업 목록', () => {
   });
 
   it('묶음의 짧은 이름: 일차가 있으면 "n일차", 없으면 제목', () => {
-    expect(units.map(unitLabel)).toEqual(['1일차', '2일차', '3일차', '4일차', '5일차', '6일차', '더 해 보기']);
+    expect(units.map(unitLabel)).toEqual(['1일차', '2일차', '3일차', '4일차', '5일차', '6일차', '7일차', '더 해 보기']);
   });
 
   it('일차 묶음이 일차 순서대로 놓이고, 이름 붙은 묶음은 그 뒤에 와요', () => {
@@ -112,7 +113,7 @@ describe('수업 목록', () => {
       .flatMap((unit) => unit.lessons)
       .filter((lesson) => !lesson.optional);
     expect(progressOf(lessons, [], {}).total).toBe(required.length);
-    expect(required).toHaveLength(18);
+    expect(required).toHaveLength(21);
   });
 
   it('확인 항목 id가 모든 수업에 걸쳐 겹치지 않아요', () => {
@@ -206,14 +207,17 @@ describe('회로와 배선', () => {
   });
 
   it.each(cases)('%s (%s): 전선이 보드에 있는 핀에 하나씩 꽂혀요', (_id, view, lesson) => {
-    const { wires } = planWiring(lesson.circuit, view);
+    // 레일에서 나눠 받는 선(from)은 보드 핀에 꽂지 않아요.
+    const wires = planWiring(lesson.circuit, view).wires.filter((wire) => !wire.from);
     for (const wire of wires) expect(pins, wire.lead).toContain(wire.pin);
     expect(new Set(wires.map((wire) => wire.pin)).size).toBe(wires.length);
   });
 
-  it.each(cases)('%s (%s): 브레드보드 보기는 꽂는 구멍이, 모듈 보기는 단자가 있어요', (_id, view, lesson) => {
+  it.each(cases)('%s (%s): 브레드보드 보기는 꽂는 구멍이, 모듈 보기는 단자(또는 전원 레일)가 있어요', (_id, view, lesson) => {
     for (const wire of planWiring(lesson.circuit, view).wires) {
-      expect(wire.hole !== undefined, wire.lead).toBe(view === 'breadboard');
+      const rail = wire.hole !== undefined && isRail(wire.hole.row);
+      expect(wire.hole !== undefined, wire.lead).toBe(view === 'breadboard' || rail);
+      if (wire.from) expect(isRail(wire.from.row), wire.lead).toBe(true);
     }
   });
 
@@ -287,7 +291,8 @@ describe('부품 카드와 값의 자리', () => {
     for (const view of viewsOf(lesson)) {
       for (const [name, spec] of Object.entries(lesson.circuit)) {
         const footprint = spec.footprint(view);
-        const present = footprint.leads.length > 0 || footprint.legs.length > 0;
+        // 다른 부품의 한 부분(전원 레일 → 브레드보드)은 카드가 따로 없어요.
+        const present = (footprint.leads.length > 0 || footprint.legs.length > 0) && !footprint.partOf;
         expect(Boolean(footprint.card), `${name} (${view})`).toBe(present);
       }
     }

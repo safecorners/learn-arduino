@@ -3,20 +3,22 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { resolveView, viewsOf, wiringOf } from '@/circuit/views';
+import { hasSound, resolveView, viewsOf, wiringOf } from '@/circuit/views';
 import { lessons, locate, unitLabel } from '@/lessons';
 import type { Lesson } from '@/lessons/types';
 import { labelsOf } from '@/lib/labels';
 import { layoutOf, type Layout } from '@/lib/layout';
-import { doneLessons, savedChecks, savedLabels, savedLayout, savedView, usePersistent } from '@/lib/persist';
+import { doneLessons, savedChecks, savedLabels, savedLayout, savedSound, savedView, usePersistent } from '@/lib/persist';
 import { progressOf } from '@/lib/progress';
 import { lessonHref } from '@/lib/routes';
+import { speaker } from '@/lib/sound';
 import { createStore } from '@/lib/store';
 import type { Stage } from '@/scene/stage';
 import { LessonNav } from './LessonNav';
 import { NO_PINS, PinReadout, type PinStates } from './PinReadout';
 import { StageCanvas } from './StageCanvas';
 import { LabelsToggle } from './stage/LabelsToggle';
+import { SoundToggle } from './stage/SoundToggle';
 import { ViewToggle } from './ViewToggle';
 import { Workbench } from './Workbench';
 
@@ -85,6 +87,10 @@ export function Lab({ children }: { children: ReactNode }) {
   // 수업 목록과 수업 패널은 접을 수 있어요. 접으면 3D 화면이 그만큼 넓어져요.
   const layout = layoutOf(usePersistent(savedLayout));
   const toggle = (part: keyof Layout) => savedLayout.set({ ...layout, [part]: !layout[part] });
+
+  // 소리(능동부저): 끈 선택은 모든 수업에 남아요.
+  const sound = usePersistent(savedSound);
+  useEffect(() => speaker.setMuted(!sound), [sound]);
 
   const markDone = useCallback((lessonId: string) => {
     const list = doneLessons.get();
@@ -159,6 +165,7 @@ export function Lab({ children }: { children: ReactNode }) {
             <ViewToggle lesson={lesson} views={views} view={view} onChange={(next) => savedView.set(next)} />
           ) : null}
           {stage ? <LabelsToggle mode={labels} hasWires={hasWires} onChange={(next) => savedLabels.set(next)} /> : null}
+          {hasSound(lesson) ? <SoundToggle on={sound} onChange={(next) => savedSound.set(next)} /> : null}
           <span className="hint">드래그 회전 · 스크롤 확대</span>
           <button type="button" id="reset-view" title="화면 초기화 (R)" onClick={() => stage?.resetView(true)}>
             화면 초기화

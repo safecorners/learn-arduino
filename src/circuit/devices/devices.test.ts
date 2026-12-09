@@ -9,7 +9,7 @@ import { trafficLight } from './traffic';
 
 function env() {
   const pins: string[] = [];
-  const device: DeviceEnv = { pin: (name, level, mode) => pins.push(`${name}=${level} ${mode}`), now: () => 0, frame: () => 0 };
+  const device: DeviceEnv = { view: 'module', pin: (name, level, mode) => pins.push(`${name}=${level} ${mode}`), now: () => 0, frame: () => 0, tone() {} };
   return { pins, device };
 }
 

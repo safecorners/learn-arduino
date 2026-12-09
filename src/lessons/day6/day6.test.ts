@@ -78,8 +78,8 @@ describe('6일차 묶음', () => {
     ]);
   });
 
-  it('진도의 전체 수는 18이에요: 선택 활동은 넣지 않아요', () => {
-    expect(progressOf(lessons, [], {}).total).toBe(18);
+  it('6일차의 필수 수업은 4개예요: 선택 활동은 진도에 넣지 않아요', () => {
+    expect(progressOf(day6.lessons, [], {}).total).toBe(4);
     expect(progressOf(lessons, ['millis-interval-blink'], {}).done).toBe(0);
   });
 

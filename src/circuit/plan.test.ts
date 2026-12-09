@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planWiring } from './plan';
+import { planWiring, usesBreadboard } from './plan';
 import { fakeDevice } from './testing';
 
 const lead = (id: string, net: Parameters<typeof fakeDevice>[0][number]['net'], color?: 'yellow' | 'green') => ({
@@ -74,5 +74,32 @@ describe('planWiring', () => {
     const b = { ...fakeDevice([]), footprint: () => ({ leads: [], legs: [], intro: '' }) };
     const c = { ...fakeDevice([]), footprint: () => ({ leads: [], legs: [], intro: '둘.' }) };
     expect(planWiring({ a, b, c }, 'module').intro).toBe('하나. 둘.');
+  });
+
+  it('레일에서 나눠 받는 선은 보드 핀을 차지하지 않고 레일 이름으로 시작해요', () => {
+    const rails = fakeDevice([
+      { ...lead('vcc', '5V'), hole: { col: 2, row: 'bot+' } },
+      { ...lead('gnd', 'GND'), hole: { col: 2, row: 'bot-' } },
+    ]);
+    const a = fakeDevice([
+      { ...lead('vcc', '5V'), from: { col: 4, row: 'bot+' } },
+      lead('s', 'D2'),
+      { ...lead('gnd', 'GND'), from: { col: 4, row: 'bot-' } },
+    ]);
+    const b = fakeDevice([{ ...lead('vcc', '5V'), from: { col: 8, row: 'bot+' } }, lead('s', 'D6')]);
+    const plan = planWiring({ rails, a, b }, 'module');
+    expect(plan.wires.map((w) => [w.lead, w.source ?? w.pin])).toEqual([
+      ['rails.vcc', '5V'],
+      ['rails.gnd', 'GND.2'],
+      ['a.vcc', '+ 레일'],
+      ['a.s', 'D2'],
+      ['a.gnd', '− 레일'],
+      ['b.vcc', '+ 레일'],
+      ['b.s', 'D6'],
+    ]);
+    // 5V 선의 색은 레일에서 시작해도 빨강이에요.
+    expect(plan.wires.find((w) => w.lead === 'b.vcc')?.colorName).toBe(plan.wires[0].colorName);
+    expect(usesBreadboard(plan)).toBe(true);
+    expect(usesBreadboard(planWiring({ a: fakeDevice([lead('s', 'D2')]) }, 'module'))).toBe(false);
   });
 });

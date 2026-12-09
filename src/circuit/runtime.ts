@@ -36,10 +36,12 @@ export function createRuntime<C extends Circuit>(
 
   const clock = new SimClock();
   const env: DeviceEnv = {
+    view,
     // 핀 상태는 스케치가 실행 중일 때만 화면에 나와요.
     pin: (name, level, mode) => io?.pin(name, level, mode),
     now: () => clock.now,
     frame: () => clock.frame,
+    tone: (source, on) => io?.tone?.(source, on),
   };
   const devices = Object.fromEntries(
     Object.entries(lesson.circuit).map(([name, spec]) => [name, spec.create(env)]),

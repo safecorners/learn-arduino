@@ -14,6 +14,8 @@ import { Inspector } from './Inspector';
 /** 3D 장면에 올라간 수업의 부품과 전선의 자리 */
 export interface SimScene {
   parts: Record<string, THREE.Object3D>;
+  /** 부품 id → 딸린 것까지 모두 담은 물체 (카드가 비킬 자리) */
+  spans?: Record<string, THREE.Object3D>;
   wireAnchors: THREE.Vector3[];
 }
 
@@ -28,6 +30,10 @@ interface Shape {
   info: PartInfo;
   object: THREE.Object3D;
   box: THREE.Box3;
+  /** 딸린 것까지 모두 담은 자리. 카드가 이 자리를 비켜요. 없으면 box예요. */
+  room?: THREE.Box3;
+  /** 어느 카드도 덮지 말아야 할 자리 (서보의 각도판) */
+  vital?: THREE.Box3;
   /** 점을 찍을 자리 */
   anchor: THREE.Vector3;
   /** 보드 위의 한 부분이면, 닿은 점이 이 상자 안일 때만 골라요. */
@@ -38,8 +44,14 @@ interface Shape {
 
 /** 이름표가 올라와도 되는 큰 바탕 */
 const BACKDROPS = new Set(['board', 'breadboard']);
+/** 배선 카드가 비킬 보드 핀 둘레의 크기 */
+const PLUG = 9;
 /** 3D 화면이 이보다 좁으면(px) 카드 대신 점만 보여 줘요. */
 const COMPACT = 560;
+/** 3D 화면이 이보다 낮으면 설명 카드를 이름만 보여요 (px) */
+const SHORT = 520;
+/** 이보다 긴 배선 안내는 처음에 접어 둬요 (글자 수) */
+const LONG_INTRO = 150;
 
 /** 부품이 3D 화면에서 차지하는 자리를 구해요. 화면에 없는 부품은 빼요. */
 function shapesOf(stage: Stage, scene: SimScene, parts: readonly PartInfo[]): Shape[] {
@@ -66,6 +78,17 @@ function shapesOf(stage: Stage, scene: SimScene, parts: readonly PartInfo[]): Sh
     object.updateWorldMatrix(true, true);
     const box = new THREE.Box3().setFromObject(object);
     if (box.isEmpty()) return [];
+    // 카드가 비킬 자리: 딸린 것(자와 책, 가림판, 각도판)까지 모두
+    const span = scene.spans?.[info.id];
+    let room: THREE.Box3 | undefined;
+    let vital: THREE.Box3 | undefined;
+    if (span && span !== object) {
+      span.updateWorldMatrix(true, true);
+      room = new THREE.Box3().setFromObject(span);
+      span.traverse((child) => {
+        if (child.userData.vital) (vital ??= new THREE.Box3()).expandByObject(child);
+      });
+    }
     const centre = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
     // 큰 바탕은 한가운데에 부품이 올라가 있어서, 앞쪽 귀퉁이 가까이에 점을 찍어요.
@@ -74,14 +97,29 @@ function shapesOf(stage: Stage, scene: SimScene, parts: readonly PartInfo[]): Sh
       info.id === 'board'
         ? new THREE.Vector3(box.min.x + size.x * 0.1, box.max.y, box.max.z - size.z * 0.1)
         : info.id === 'breadboard'
-          ? new THREE.Vector3(box.max.x - size.x * 0.08, box.max.y, box.max.z - size.z * 0.12)
-          : new THREE.Vector3(centre.x, box.max.y, centre.z);
-    return [{ info, object, box, anchor }];
+          ? freeCorner(
+              [
+                new THREE.Vector3(box.max.x - size.x * 0.08, box.max.y, box.max.z - size.z * 0.12),
+                new THREE.Vector3(box.min.x + size.x * 0.08, box.max.y, box.max.z - size.z * 0.12),
+              ],
+              Object.entries(scene.spans ?? scene.parts).flatMap(([id, part]) => (id === info.id ? [] : [part])),
+              box,
+            )
+          : ((object.userData.anchor as THREE.Vector3 | undefined)?.clone() ?? new THREE.Vector3(centre.x, box.max.y, centre.z));
+    return [{ info, object, box, room, vital, anchor }];
   });
 }
 
 /** 3D 화면 위에 얹은 층의 너비를 따라가요. */
 function useWidth(host: HTMLElement): number {
+  return useSize(host, () => host.clientWidth);
+}
+
+function useHeight(host: HTMLElement): number {
+  return useSize(host, () => host.clientHeight);
+}
+
+function useSize(host: HTMLElement, read: () => number): number {
   return useSyncExternalStore(
     useCallback(
       (notify: () => void) => {
@@ -91,7 +129,7 @@ function useWidth(host: HTMLElement): number {
       },
       [host],
     ),
-    () => host.clientWidth,
+    read,
     () => 0,
   );
 }
@@ -143,14 +181,27 @@ export function StageOverlay({
   /** 조작 카드를 열기 전에 초점이 있던 곳. 닫으면 돌아가요. */
   const opener = useRef<Element | null>(null);
   const compact = useWidth(host) < COMPACT;
+  // 3D 화면이 낮으면(태블릿 가로 화면) 설명 카드가 장면을 다 덮어요. 그때는 좁은 화면처럼 이름만 보여요.
+  const short = useHeight(host) < SHORT;
+
+  /** 배선 카드가 되도록 덮지 않을 부품의 자리 (보드와 브레드보드, 보드 위의 부분은 빼요) */
+  const partRooms = useMemo(
+    // 몸통과 지켜봐야 할 표시(각도판)만 피해요. 자와 책 위에는 올라가도 돼요 (센서 앞이 넓게 막히지 않게).
+    () =>
+      shapes
+        .filter(({ info }) => !BACKDROPS.has(info.id) && !info.onBoard)
+        .flatMap(({ box, vital }) => (vital ? [box, vital] : [box])),
+    [shapes],
+  );
 
   // ── 부품 카드
   const partItems = useMemo<Callout[]>(
     () =>
-      shapes.map(({ info, box, anchor, keepOff }) => ({
+      shapes.map(({ info, box, room, vital, anchor, keepOff }) => ({
         id: info.id,
         anchor,
-        box,
+        box: room ?? box,
+        vital,
         backdrop: BACKDROPS.has(info.id),
         keepOff,
         title: info.name,
@@ -173,9 +224,23 @@ export function StageOverlay({
       }),
     [wiring, scene, stage],
   );
+  /** 배선 카드가 덮지 않을 자리: 부품, 그리고 선이 꽂히는 보드 핀 하나하나 (배선 보기는 어디에 꽂는지 보여 줘야 해요) */
+  const wireShun = useMemo(
+    () => [
+      ...partRooms,
+      ...(wiring?.wires ?? []).flatMap((wire) => {
+        if (wire.source) return [];
+        const pin = stage.board.pin(wire.pin);
+        return pin ? [new THREE.Box3().setFromCenterAndSize(pin, new THREE.Vector3(PLUG, PLUG, PLUG))] : [];
+      }),
+    ],
+    [partRooms, wiring, stage],
+  );
   const [pickedWire, setPickedWire] = useState<string | null>(null);
   const [hoveredWire, setHoveredWire] = useState<string | null>(null);
   const [pointed, setPointed] = useState<WireInfo | null>(null);
+  /** 긴 배선 안내를 펼쳤는지. 접어 두면 세 줄만 보여서 3D 화면을 덜 가려요. */
+  const [introOpen, setIntroOpen] = useState(false);
   const wireMode = labels === 'wires' && wireItems.length > 0 && !shown;
   const wireOf = (id: string | null) => (id ? wiring?.wires[Number(id.slice(5))] : undefined);
   // 가리킬 핀: 조작 카드의 전선 줄이 먼저, 그다음 배선 카드(올린 것, 없으면 고른 것)
@@ -214,6 +279,8 @@ export function StageOverlay({
   // 그래서 고른 부품도, 나머지도 가려지지 않고 계속 보여요.
   const shownId = shown?.info.id;
   const settled = useRef(false);
+  /** 배선 안내. 배선 카드를 볼 때 왼쪽 위를 덮어서, 장면이 그 아래로 비켜나요. */
+  const intro = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = host.parentElement;
     const toolbar = root?.querySelector<HTMLElement>('.stage-toolbar');
@@ -227,6 +294,7 @@ export function StageOverlay({
       };
       if (el && compact) inset.top = el.offsetTop + el.offsetHeight + 6;
       else if (el) inset.left = el.offsetLeft + el.offsetWidth + 6;
+      else if (intro.current) inset.top = intro.current.offsetTop + intro.current.offsetHeight + 6;
       // 처음 한 번은 바로 맞추고, 그 뒤에 카드가 뜨고 닫힐 때는 부드럽게 옮겨요.
       stage.setInset(inset, !settled.current);
       settled.current = true;
@@ -236,17 +304,19 @@ export function StageOverlay({
     observer.observe(host);
     if (toolbar) observer.observe(toolbar);
     if (shownId && card.current) observer.observe(card.current);
+    if (intro.current) observer.observe(intro.current);
     return () => observer.disconnect();
-  }, [stage, host, shownId, compact]);
+  }, [stage, host, shownId, compact, wireMode]);
   useEffect(() => () => stage.setInset({}, true), [stage]);
 
-  // 좁은 화면에서는 조작 카드가 위쪽 절반을 덮어요. 남은 자리에 고른 부품을 크게 보여 주고, 닫으면 보던 시점으로 돌아가요.
+  // 조작 카드가 3D 화면의 한쪽을 덮어요. 남은 자리에 고른 부품을 크게 보여 주고, 닫으면 보던 시점으로 돌아가요.
+  // 넓은 화면에서는 둘레의 부품도 함께 보이게 조금만 다가가요. 더 크게는 "여기로 확대"로 봐요.
   const shownBox = shown?.box;
   useEffect(() => {
-    if (!compact || !shownBox) return;
+    if (!shownBox) return;
     const back = stage.remember();
     // 카드의 높이가 정해진 뒤(가려진 자리를 알린 뒤)에 다가가요.
-    const id = requestAnimationFrame(() => stage.focus(shownBox));
+    const id = requestAnimationFrame(() => stage.focus(shownBox, compact ? 4 : 1.8));
     return () => {
       cancelAnimationFrame(id);
       back();
@@ -313,7 +383,7 @@ export function StageOverlay({
     <>
       {wireMode ? (
         <>
-          <div className="wire-intro" id="wire-intro" aria-live="polite">
+          <div className="wire-intro" id="wire-intro" aria-live="polite" ref={intro}>
             {told ? (
               <>
                 <p className="wire-told" style={{ '--wire': told.color } as CSSProperties}>
@@ -326,7 +396,20 @@ export function StageOverlay({
             ) : (
               <>
                 <b className="wire-intro-title">배선</b>
-                <p>{wiring!.intro}</p>
+                <p id="wire-intro-text" className={wiring!.intro.length > LONG_INTRO && !introOpen ? 'is-folded' : undefined}>
+                  {wiring!.intro}
+                </p>
+                {wiring!.intro.length > LONG_INTRO ? (
+                  <button
+                    type="button"
+                    className="wire-intro-more"
+                    aria-expanded={introOpen}
+                    aria-controls="wire-intro-text"
+                    onClick={() => setIntroOpen((open) => !open)}
+                  >
+                    {introOpen ? '접기' : '더 읽기'}
+                  </button>
+                ) : null}
                 <p className="wire-intro-hint">선 카드를 누르면 그 선의 설명이 여기에 나와요.</p>
               </>
             )}
@@ -337,12 +420,13 @@ export function StageOverlay({
             host={host}
             items={wireItems}
             labels
-            small={compact}
+            small={compact || short}
             selected={pickedWire}
             action="선 설명 보기"
             onSelect={toggleWire}
             onHover={setHoveredWire}
             blocked={blocked}
+            shun={wireShun}
           />
         </>
       ) : (
@@ -353,7 +437,7 @@ export function StageOverlay({
           items={partItems}
           // 조작 카드가 떠 있는 동안에는 카드를 숨기고 점만 남겨요.
           labels={labels === 'parts' && !shown}
-          small={compact}
+          small={compact || short}
           selected={shown?.info.id ?? null}
           action="자세히 보기"
           onSelect={selectPart}
@@ -384,4 +468,24 @@ export function StageOverlay({
       ) : null}
     </>
   );
+}
+
+/**
+ * 후보 가운데 다른 부품이 올라앉지 않은 첫 자리. 모두 막혔으면 첫 자리예요.
+ * 브레드보드 앞에 센서를 세워 둔 수업에서, 브레드보드의 점이 센서의 점 옆에 찍히지 않게 해요.
+ */
+function freeCorner(spots: THREE.Vector3[], others: THREE.Object3D[], ground: THREE.Box3): THREE.Vector3 {
+  // 브레드보드에 꽂혀 그 안에 다 들어가는 부품은 세지 않아요. 바깥까지 나온 부품만 셉니다.
+  const inside = (b: THREE.Box3) => b.min.x >= ground.min.x && b.max.x <= ground.max.x && b.min.z >= ground.min.z && b.max.z <= ground.max.z;
+  const boxes = others
+    .map((other) => new THREE.Box3().setFromObject(other))
+    .filter((b) => !b.isEmpty() && !inside(b))
+    .map((b) => {
+      b.expandByScalar(8);
+      // 앞쪽 위에서 내려다보니, 높이 선 부품은 바로 뒤의 자리까지 가려요.
+      b.min.z -= b.max.y * 0.8;
+      return b;
+    });
+  const free = spots.find((spot) => !boxes.some((b) => spot.x >= b.min.x && spot.x <= b.max.x && spot.z >= b.min.z && spot.z <= b.max.z));
+  return free ?? spots[0];
 }

@@ -270,12 +270,15 @@ export class Stage {
     this.fly({ target: this.content.centre, direction: HOME_DIRECTION, zoom: 1 }, glide);
   }
 
-  /** 상자가 (카드에 가려지지 않은 자리의) 가운데에 크게 보이도록 다가가요. 보는 방향은 그대로예요. */
-  focus(box: THREE.Box3): void {
+  /**
+   * 상자가 (카드에 가려지지 않은 자리의) 가운데에 크게 보이도록 다가가요. 보는 방향은 그대로예요.
+   * most: 이보다 크게는 다가가지 않아요 (둘레가 함께 보이게).
+   */
+  focus(box: THREE.Box3, most = 4): void {
     const sphere = box.getBoundingSphere(new THREE.Sphere());
     // 카드가 막 뜨는 중이어도, 다 뜬 뒤에 남을 자리에 맞춰요.
     const { freeW, freeH, perPx } = this.area(this.insetGoal);
-    const zoom = fitZoom(sphere.radius, freeW * perPx, freeH * perPx, 0.7, 1, Math.min(4, this.controls.maxZoom));
+    const zoom = fitZoom(sphere.radius, freeW * perPx, freeH * perPx, 0.7, 1, Math.min(most, this.controls.maxZoom));
     this.fly({ target: sphere.center, direction: this.pose().direction, zoom }, true);
   }
 

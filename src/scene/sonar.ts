@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { overlayMaterial } from './callout';
+import { createTextSprite, keepReadable, overlayMaterial } from './callout';
 import { PITCH } from './grid';
 import { canvasTexture, mat } from './materials';
 import { finish } from './util';
@@ -177,7 +177,10 @@ function createStand(lift: number): THREE.Group {
 
 /** 자를 줄여 그린 비율: 실제 1cm를 화면의 몇 mm로 그리는지. 1/5 축척이에요. */
 export const RULER_SCALE = 2;
-const RULER_W = 12;
+/** 책(폭 30)이 한가운데 올라서고, 오른쪽 띠에 숫자가 보이는 폭 */
+const RULER_W = 46;
+/** 숫자를 적는 오른쪽 띠의 가운데 (자 가운데에서) */
+const LABEL_X = 19;
 const RULER_T = 0.8;
 
 /** 센서 앞에 놓는 자. 원점은 0cm 눈금(센서 앞면 아래)이고 +z로 lengthCm까지 뻗어요. */
@@ -195,11 +198,23 @@ export function createRuler(lengthCm: number): THREE.Group {
     for (let cm = 0; cm <= lengthCm; cm++) {
       const y = (cm * RULER_SCALE + 1) * s; // 캔버스 위쪽이 0cm (센서 쪽)
       const tick = cm % 10 === 0 ? 4.2 : cm % 5 === 0 ? 3 : 1.8;
+      // 양쪽 가장자리의 눈금
       g.beginPath();
       g.moveTo(0, y);
       g.lineTo(tick * s, y);
+      g.moveTo(RULER_W * s, y);
+      g.lineTo((RULER_W - tick) * s, y);
       g.stroke();
-      if (cm % 10 === 0 && cm > 0) g.fillText(String(cm), 5 * s, y);
+      // 10cm마다는 가로질러 흐린 선을 그어, 책 앞면이 어느 눈금에 닿았는지 보여요.
+      if (cm % 10 === 0) {
+        g.save();
+        g.globalAlpha = 0.35;
+        g.beginPath();
+        g.moveTo(0, y);
+        g.lineTo(RULER_W * s, y);
+        g.stroke();
+        g.restore();
+      }
     }
     g.font = `500 ${1.7 * s}px ui-sans-serif, system-ui, sans-serif`;
     g.fillText('cm · 1/5', 5 * s, (lengthCm * RULER_SCALE + 4) * s);
@@ -208,10 +223,26 @@ export function createRuler(lengthCm: number): THREE.Group {
     new THREE.BoxGeometry(RULER_W, RULER_T, length),
     [mat.flat('#e4cf98'), mat.flat('#e4cf98'), new THREE.MeshStandardMaterial({ map: face, roughness: 0.8 }), mat.flat('#e4cf98'), mat.flat('#e4cf98'), mat.flat('#e4cf98')],
   );
-  // 눈금이 센서와 책의 오른쪽 옆에 보이게 자를 오른쪽으로 비켜 놓아요.
-  ruler.position.set(RULER_W / 2 + 6, RULER_T / 2, length / 2 - 1);
+  // 자의 가운데 줄이 센서가 보는 방향이에요. 책은 그 위에 서요.
+  ruler.position.set(0, RULER_T / 2, length / 2 - 1);
   group.add(ruler);
   finish(group);
+  return group;
+}
+
+/**
+ * 자의 10cm마다 숫자. 자와 같은 자리에 놓고 Stage.overlay에 넣어요.
+ * 멀리서 볼 때도 읽을 수 있는 크기를 지켜요.
+ */
+export function createRulerLabels(lengthCm: number): THREE.Group {
+  const group = new THREE.Group();
+  for (let cm = 10; cm <= lengthCm; cm += 10) {
+    const label = createTextSprite(String(cm), 3.4, '#3a2f22');
+    label.position.set(LABEL_X, RULER_T + 0.4, cm * RULER_SCALE + 1);
+    label.renderOrder = 2;
+    keepReadable(label, 15);
+    group.add(label);
+  }
   return group;
 }
 

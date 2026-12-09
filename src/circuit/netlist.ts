@@ -35,11 +35,14 @@ export function checkBreadboard(circuit: Circuit): NetIssue[] {
   const inserts: Insert[] = [];
 
   for (const [name, spec] of Object.entries(circuit)) {
-    const { leads, legs } = spec.footprint('breadboard');
+    const { leads, legs, standalone } = spec.footprint('breadboard');
     for (const lead of leads) {
       const what = `${name}.${lead.id} 선`;
-      if (!lead.hole) issues.push({ kind: 'no-hole', at: what, detail: `${what}을 꽂을 구멍이 정해지지 않았어요.` });
-      else inserts.push({ hole: lead.hole, what, net: lead.net });
+      // 레일에서 시작하는 선은 그 구멍에도 꽂혀 있어요.
+      if (lead.from) inserts.push({ hole: lead.from, what, net: lead.net });
+      if (lead.hole) inserts.push({ hole: lead.hole, what, net: lead.net });
+      // 브레드보드에 꽂지 않는 부품(서보 등)의 선은 부품의 단자에 꽂혀요.
+      else if (!standalone) issues.push({ kind: 'no-hole', at: what, detail: `${what}을 꽂을 구멍이 정해지지 않았어요.` });
     }
     for (const leg of legs) {
       const what = `${name}의 ${leg.part}`;

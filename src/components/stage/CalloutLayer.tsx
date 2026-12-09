@@ -18,6 +18,8 @@ export interface Callout {
   backdrop?: boolean;
   /** 되도록 비워 둘 상자 (보드 위의 한 부분이라면 보드 전체) */
   keepOff?: THREE.Box3;
+  /** 어느 카드도 덮지 말아야 할 상자 (서보의 각도판처럼 지켜봐야 할 표시) */
+  vital?: THREE.Box3;
   title: string;
   text: string;
   /** 부품의 그림. 있으면 설명을 늘 보여 주는 부품 카드예요. */
@@ -47,6 +49,8 @@ interface CalloutLayerProps {
   blocked(): Rect[];
   /** 카드가 되도록 덮지 않을 점 (세계 좌표). 점퍼선이 지나는 곳이에요. */
   avoid?: readonly THREE.Vector3[];
+  /** 카드가 덮지 않을 부품의 자리 (세계 좌표). 배선 카드가 부품을 가리지 않게 해요. */
+  shun?: readonly THREE.Box3[];
 }
 
 interface Nodes {
@@ -85,6 +89,7 @@ export function CalloutLayer({
   tether,
   blocked,
   avoid,
+  shun,
 }: CalloutLayerProps) {
   const nodes = useRef(new Map<string, Nodes>());
   const tetherLine = useRef<SVGLineElement>(null);
@@ -134,13 +139,15 @@ export function CalloutLayer({
           body: item.box ? shapeOf(item.box) : undefined,
           backdrop: item.backdrop,
           keepOff: item.keepOff ? shapeOf(item.keepOff) : undefined,
+          vital: item.vital ? shapeOf(item.vital) : undefined,
         });
       }
       const keepClear = (avoid ?? []).map((point) => {
         const p = stage.toScreen(point);
         return { x: p.x - 16, y: p.y - 16, width: 32, height: 32 };
       });
-      for (const spot of layoutCallouts(boxes, { width, height, margin: 10, blocked: live.current.blocked(), avoid: keepClear })) {
+      const parts = (shun ?? []).map(shapeOf);
+      for (const spot of layoutCallouts(boxes, { width, height, margin: 10, blocked: live.current.blocked(), avoid: keepClear, shun: parts })) {
         const at = seen.get(spot.id)!;
         const toX = spot.x - at.x;
         const toY = spot.y - at.y;
@@ -211,7 +218,7 @@ export function CalloutLayer({
       }
     });
     return stop;
-  }, [stage, items, tether, avoid]);
+  }, [stage, items, tether, avoid, shun]);
 
   // 카드를 켜거나 끄거나, 3D 화면이나 핀 표시의 크기가 바뀌면 자리를 다시 잡아요.
   useEffect(() => {

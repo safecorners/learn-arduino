@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { planWiring } from '@/circuit/plan';
 import { createRuntime } from '@/circuit/runtime';
-import { recordIO } from '@/circuit/testing';
+import { fakeDevice, recordIO } from '@/circuit/testing';
 import type { CircuitView } from '@/circuit/types';
 import { hasSound, partsOf, stageViewOf, viewsOf } from '@/circuit/views';
 import { routeParams } from '@/lib/controls';
@@ -9,7 +9,13 @@ import { progressOf } from '@/lib/progress';
 import { serialBaud, sketchSource } from '@/lib/sketch';
 import { lessons } from '../index';
 import { defaults, type CircuitLesson, type Values } from '../types';
+import { checkBreadboard } from '@/circuit/netlist';
+import { describePin } from '@/lib/pin-state';
 import { activeBuzzer } from './active-buzzer';
+import { angleFor, lightServoMap } from './light-servo-map';
+import { arduinoMap } from './servo-circuit';
+import { servoGate, shouldOpen } from './servo-gate';
+import { servoTest } from './servo-test';
 import { DISTANCE_LOG, readDistance } from './circuit';
 import { day7 } from './index';
 import { parkingAlarm, tooClose } from './parking-alarm';
@@ -32,8 +38,11 @@ function run(lesson: CircuitLesson, values: Values, ms: number, { view = 'module
   const sent: [number, string][] = [];
   /** [시각, 소리가 나는지] */
   const sound: [number, boolean][] = [];
+  /** [시각, 핀 상태] */
+  const pinAt: [number, { name: string; level: number; mode: string }][] = [];
   let seenSerial = 0;
   let seenTone = 0;
+  let seenPin = 0;
   const pending = [...changes];
   const frame = 16;
   for (let t = 0; t <= ms; t += frame) {
@@ -44,6 +53,7 @@ function run(lesson: CircuitLesson, values: Values, ms: number, { view = 'module
     runtime.update(t, t === 0 ? 0 : frame);
     for (; seenSerial < rec.serial.length; seenSerial++) sent.push([t, rec.serial[seenSerial]]);
     for (; seenTone < rec.tones.length; seenTone++) sound.push([t, rec.tones[seenTone].on]);
+    for (; seenPin < rec.pins.length; seenPin++) pinAt.push([t, rec.pins[seenPin]]);
   }
   /** 소리가 난 시간(ms)을 차례로: 켠 때부터 끈 때까지 */
   const beeps: number[] = [];
@@ -54,17 +64,28 @@ function run(lesson: CircuitLesson, values: Values, ms: number, { view = 'module
     (sound[i - 1][1] ? beeps : rests).push(span);
   }
   const lines = sent.map(([, line]) => line);
-  return { runtime, rec, sent, lines, sound, beeps, rests };
+  /** 서보에 보낸 각도: [시각, 각도]. 같은 시각에 여러 번 보냈으면 마지막 것만 남겨요. */
+  const angles: [number, number][] = [];
+  for (const [t, pin] of pinAt) {
+    if (pin.mode !== 'servo') continue;
+    const deg = Math.round(pin.level * 180);
+    if (angles.at(-1)?.[0] === t) angles.pop();
+    if (angles.at(-1)?.[1] !== deg) angles.push([t, deg]);
+  }
+  return { runtime, rec, sent, lines, sound, beeps, rests, angles };
 }
 
 describe('7일차 묶음', () => {
-  it('원본의 필수 단계 순서대로 수업 3개예요', () => {
+  it('원본의 단계 순서대로 필수 수업 3개 뒤에 선택 수업(서보) 3개예요', () => {
     expect(day7.day).toBe(7);
     expect(day7.title).toBe('초음파 센서와 부저');
-    expect(day7.lessons.map((lesson) => [lesson.id, lesson.source?.step, lesson.source?.file])).toEqual([
-      ['sonar', 'distance', 'sonar.ino'],
-      ['active-buzzer', 'sound', 'active_buzzer.ino'],
-      ['parking-alarm', 'alarm', 'parking_alarm.ino'],
+    expect(day7.lessons.map((lesson) => [lesson.id, lesson.source?.step, lesson.source?.file, Boolean(lesson.optional)])).toEqual([
+      ['sonar', 'distance', 'sonar.ino', false],
+      ['active-buzzer', 'sound', 'active_buzzer.ino', false],
+      ['parking-alarm', 'alarm', 'parking_alarm.ino', false],
+      ['servo', 'servo', 'servo_test.ino', true],
+      ['light-servo-map', 'servo', 'light_servo_map.ino', true],
+      ['servo-gate', 'servo', 'servo_gate.ino', true],
     ]);
   });
 
@@ -84,7 +105,7 @@ describe('7일차 묶음', () => {
   });
 
   it('부저가 있는 수업에만 소리 단추가 보여요', () => {
-    expect(day7.lessons.map(hasSound)).toEqual([false, true, true]);
+    expect(day7.lessons.map(hasSound)).toEqual([false, true, true, false, false, false]);
     expect(lessons.filter(hasSound).map((lesson) => lesson.id)).toEqual(['active-buzzer', 'parking-alarm']);
   });
 });
@@ -250,5 +271,130 @@ describe('parking-alarm: 나만의 후방감지기', () => {
     expect(partsOf(parkingAlarm, 'module').map((part) => part.id)).toEqual(['board', 'breadboard', 'sonar', 'buzzer']);
     const breadboard = planWiring(parkingAlarm.circuit, 'breadboard');
     expect(breadboard.wires.map((wire) => wire.pin)).toEqual(['5V', 'D2', 'D3', 'GND.1', 'D6', 'GND.2']);
+  });
+});
+
+describe('servo: 서보모터로 움직임 만들기 (선택)', () => {
+  it('90°에서 시작해 30° → 90° → 150°를 1초씩 되풀이해요', () => {
+    const { angles, rec } = run(servoTest, {}, 4500);
+    expect(angles.map(([, deg]) => deg)).toEqual([90, 30, 90, 150, 30]);
+    const times = angles.map(([t]) => t);
+    for (let i = 1; i < times.length; i++) expect(Math.abs(times[i] - times[i - 1] - 1000)).toBeLessThanOrEqual(16);
+    expect(rec.logs).toContain('myServo.write(30) · 펄스 0.85 ms');
+  });
+
+  it('각도와 기다리는 시간을 바꿀 수 있어요', () => {
+    const { angles } = run(servoTest, { minAngle: 0, maxAngle: 180, holdMs: 500 }, 2200);
+    expect(angles.map(([, deg]) => deg)).toEqual([90, 0, 90, 180, 0]);
+  });
+
+  it('핀 표시는 각도와 펄스 길이예요', () => {
+    expect(describePin({ level: 30 / 180, mode: 'servo' })).toBe('30° · 0.85 ms');
+  });
+
+  it('서보와 건전지 팩만 있어서 보기가 하나이고, 브레드보드의 뒤쪽 레일을 써요', () => {
+    expect(viewsOf(servoTest)).toEqual(['module']);
+    expect(stageViewOf(servoTest, 'module')).toBe('bench');
+    expect(partsOf(servoTest, 'module').map((part) => part.id)).toEqual(['board', 'breadboard', 'battery', 'servo']);
+    const { wires } = planWiring(servoTest.circuit, 'module');
+    expect(wires.map((wire) => [wire.lead, wire.source ?? wire.pin, wire.to])).toEqual([
+      ['battery.plus', '+ 레일', '건전지 팩 +'],
+      ['battery.minus', '− 레일', '건전지 팩 −'],
+      ['battery.common', 'GND.1', '− 레일 (공통 GND)'],
+      ['servo.sig', 'D9', '서보 신호'],
+      ['servo.vcc', '+ 레일', '서보 전원'],
+      ['servo.gnd', '− 레일', '서보 GND'],
+    ]);
+    // 건전지 팩의 +는 보드의 5V와 잇지 않아요.
+    expect(wires.some((wire) => wire.pin === '5V')).toBe(false);
+    expect(wires.filter((wire) => wire.from).every((wire) => wire.from!.row.startsWith('top'))).toBe(true);
+  });
+
+  it('브레드보드 회로 검사: + 레일에 보드의 5V를 함께 꽂으면 잘못이에요', () => {
+    expect(checkBreadboard(servoTest.circuit)).toEqual([]);
+    const shorted = { ...servoTest.circuit, extra: fakeDevice([{ id: 'v', net: '5V', hole: { col: 20, row: 'top+' }, to: '', note: '' }]) };
+    expect(checkBreadboard(shorted).map((issue) => issue.kind)).toContain('mixed-nets');
+  });
+
+  it('멈추면 신호가 끊겨요', () => {
+    const { runtime, rec } = run(servoTest, {}, 300);
+    runtime.stop();
+    const count = rec.pins.length;
+    runtime.update(400, 16);
+    expect(rec.pins.length).toBe(count);
+  });
+});
+
+describe('light-servo-map: 조도센서로 서보 각도 바꾸기 (선택)', () => {
+  it('map()은 아두이노처럼 정수로 계산하고 0 쪽으로 버려요', () => {
+    expect(arduinoMap(512, 0, 1023, 30, 150)).toBe(90);
+    expect(arduinoMap(1023, 0, 1023, 30, 150)).toBe(150);
+    expect(arduinoMap(0, 300, 700, 30, 150)).toBe(-60);
+    expect(arduinoMap(100, 0, 1023, 30, 150)).toBe(41);
+  });
+
+  it('constrain()이 각도 범위를 지켜요', () => {
+    const values = { ...defaults(lightServoMap), lightMin: 300, lightMax: 700 };
+    expect(angleFor(values, 800)).toEqual({ mapped: 180, angle: 150 });
+    expect(angleFor(values, 100)).toEqual({ mapped: -30, angle: 30 });
+  });
+
+  it('map()의 마지막 두 인수를 바꾸면 반대로 움직여요', () => {
+    const values = { ...defaults(lightServoMap), mapTo: 'down' };
+    expect(angleFor(values, 0).angle).toBe(150);
+    expect(angleFor(values, 1023).angle).toBe(30);
+    expect(sketchSource(lightServoMap, values)).toContain('int angle = map(lightValue, lightMin, lightMax, maxAngle, minAngle);');
+  });
+
+  it('0.1초마다 light와 angle을 보내고, 가리면 각도가 작아져요', () => {
+    const { lines, rec } = run(lightServoMap, {}, 1000, { changes: [[500, { cover: 100 }]] });
+    expect(lines.length).toBeGreaterThanOrEqual(9);
+    for (const line of lines) expect(line).toMatch(/^light:\d+,angle:\d+$/);
+    const angleOf = (line: string) => Number(line.split('angle:')[1]);
+    expect(angleOf(lines.at(-1)!)).toBeLessThan(angleOf(lines[0]) - 20);
+    // attach()의 90° 다음에 setup()이 minAngle로 보내요.
+    const sentAngles = rec.pins.filter((pin) => pin.mode === 'servo').map((pin) => Math.round(pin.level * 180));
+    expect(sentAngles.slice(0, 2)).toEqual([90, 30]);
+  });
+
+  it('lightMin < lightMax, minAngle < maxAngle을 지켜요', () => {
+    const values = { ...defaults(lightServoMap), lightMin: 900, lightMax: 905 };
+    lightServoMap.constrain!(values, 'lightMax');
+    expect(values.lightMin).toBe(895);
+    const angles = { ...defaults(lightServoMap), minAngle: 160, maxAngle: 150 };
+    lightServoMap.constrain!(angles, 'minAngle');
+    expect(angles.maxAngle).toBe(165);
+  });
+});
+
+describe('servo-gate: 거리로 서보 차단기 움직이기 (선택)', () => {
+  it('가까우면 열고 멀어지면 닫아요', () => {
+    const { angles } = run(servoGate, { distance: 20 }, 1500, { changes: [[800, { distance: 40 }]] });
+    // 처음 화면에서 attach()의 90°와 setup()의 닫힘 각도가 함께 가서 30°부터 보여요.
+    expect(angles.map(([, deg]) => deg)).toEqual([30, 90, 30]);
+    expect(angles[2][0]).toBeGreaterThanOrEqual(800);
+  });
+
+  it('응답이 없으면 NO_ECHO를 보내고 열린 채로 있어요', () => {
+    const { angles, lines } = run(servoGate, { distance: 20 }, 1500, { changes: [[600, { target: 'none' }]] });
+    expect(lines.at(-1)).toBe('NO_ECHO');
+    expect(angles.at(-1)![1]).toBe(90);
+  });
+
+  it('조건식: <는 경계를 넣지 않고, <=는 넣어요', () => {
+    expect(shouldOpen({ thresholdDistance: 30, compare: 'lt' }, 30)).toBe(false);
+    expect(shouldOpen({ thresholdDistance: 30, compare: 'le' }, 30)).toBe(true);
+  });
+
+  it('두 보기의 동작이 같고, 센서는 보드의 5V를 써요', () => {
+    const changes: Change[] = [[500, { distance: 45 }], [1100, { distance: 12 }]];
+    const module = run(servoGate, { distance: 25 }, 1800, { changes });
+    const breadboard = run(servoGate, { distance: 25 }, 1800, { view: 'breadboard', changes });
+    expect(breadboard.lines).toEqual(module.lines);
+    expect(breadboard.angles).toEqual(module.angles);
+    for (const view of ['module', 'breadboard'] as const) {
+      const pins = planWiring(servoGate.circuit, view).wires.map((wire) => wire.source ?? wire.pin);
+      expect(pins.filter((pin) => pin === '5V')).toHaveLength(1);
+    }
   });
 });

@@ -197,6 +197,26 @@ export function createBadge(height: number, background = ACCENT, color = '#fffff
   };
 }
 
+/**
+ * 화면에서 글자가 minPx(픽셀)보다 작아지지 않게 해요. 멀리서 볼 때(작은 화면, 줄인 화면)만 커지고,
+ * 가까이 볼 때는 원래 크기 그대로예요.
+ */
+export function keepReadable(sprite: THREE.Sprite, minPx: number): void {
+  const base = sprite.scale.clone();
+  const size = new THREE.Vector2();
+  sprite.onBeforeRender = (renderer, _scene, camera) => {
+    if (!(camera instanceof THREE.OrthographicCamera)) return;
+    renderer.getSize(size);
+    if (!size.y) return;
+    const perPx = (camera.top - camera.bottom) / camera.zoom / size.y;
+    const k = Math.max(1, (minPx * perPx) / base.y);
+    if (Math.abs(sprite.scale.y - base.y * k) < 1e-6) return;
+    sprite.scale.set(base.x * k, base.y * k, 1);
+    // 이번 그림에 바로 쓰이도록 행렬을 다시 계산해요.
+    sprite.updateMatrixWorld();
+  };
+}
+
 /** 배경 없는 작은 글자 (눈금 숫자). 종이색 테두리로 어디서나 읽히게 해요. */
 export function createTextSprite(text: string, height: number, color = '#5a5145'): THREE.Sprite {
   const scale = 4;

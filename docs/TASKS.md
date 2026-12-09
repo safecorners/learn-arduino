@@ -19,8 +19,8 @@
 | 6 | `add-day-06-button-debounce` | `feat/day-06-buttons` | [#9](https://github.com/safecorners/learn-arduino/pull/9) | 완료 |
 | U1 | `redesign-paper-layout` | `feat/ui-paper-layout` | [#7](https://github.com/safecorners/learn-arduino/pull/7) | 완료 |
 | U2 | `add-scene-cards` | `feat/ui-scene-cards` | [#8](https://github.com/safecorners/learn-arduino/pull/8) | 완료 |
-| 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | [#10](https://github.com/safecorners/learn-arduino/pull/10) | 검토 중 |
-| 7b | `add-day-07-servo` | `feat/day-07-servo` | | 대기 |
+| 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | [#10](https://github.com/safecorners/learn-arduino/pull/10) | 완료 |
+| 7b | `add-day-07-servo` | `feat/day-07-servo` | [#11](https://github.com/safecorners/learn-arduino/pull/11) | 검토 중 |
 | 8 | `add-day-08-millis-traffic` | `feat/day-08-millis-traffic` | | 대기 |
 | 9 | `add-day-09-door-state-machine` | `feat/day-09-door` | | 대기 |
 | 10 | `add-parts-catalog` | `feat/parts-catalog` | | 대기 |
@@ -103,9 +103,9 @@ U2 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 조작
 - [x] `sonar` 초음파 센서로 거리 재기 (sonar)
 - [x] `active-buzzer` 능동부저로 신호 보내기 (active_buzzer)
 - [x] `parking-alarm` 나만의 후방감지기 (parking_alarm)
-- [ ] `servo` 서보모터로 움직임 만들기 (servo_test) · 선택 · 기존 수업
-- [ ] `light-servo-map` (light_servo_map) · 선택 · 제목은 7일차에 정함
-- [ ] `servo-gate` (servo_gate) · 선택 · 제목은 7일차에 정함
+- [x] `servo` 서보모터로 움직임 만들기 (servo_test) · 선택 · 기존 수업을 옮김
+- [x] `light-servo-map` 조도센서로 서보 각도 바꾸기 (light_servo_map) · 선택
+- [x] `servo-gate` 거리로 서보 차단기 움직이기 (servo_gate) · 선택
 
 ### 8일차 · millis()와 신호등
 - [ ] `millis-concept` millis()와 경과 시간 이해하기 (스케치 없음)
@@ -120,7 +120,6 @@ U2 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 조작
 
 ### 더 해 보기
 - [x] `knob` 노브로 밝기 조절 · 기존 수업 (일차 구조로 옮기기만 함) · 선택
-- [x] `servo` 서보모터 움직이기 · 기존 수업 · 선택 (7일차 변경에서 7일차로 옮김)
 
 ### 부품 도감
 - [ ] 부품 20종 목록과 설명
@@ -185,14 +184,19 @@ U2 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 조작
 | 6 | `millis-elapsed-time`의 값 | 간격(`interval`)과 출력 간격(`delay`). 알림 글의 "1초"는 간격을 따라 바뀜. 보드만, L LED 카드 없음 | 기본안 (PR #9 머지) |
 | 6 | 브레드보드의 GND | 버튼의 풀다운 저항도 GND 레일에. LED와 함께 쓰는 수업은 레일을 LED 쪽 점퍼선 하나로 GND에 이음(모듈 5개, 브레드보드 4개) | 기본안 (PR #9 머지) |
 | 6 | 선택 활동 `millis-interval-blink` | 6일차 묶음 안에 "선택"으로 두고 진도(18)에 넣지 않음 | 기본안 (PR #9 머지) |
-| 7 | 5V가 둘 이상 필요한 회로의 모듈 보기 | 브레드보드 전원 레일로 나눔(후방감지기의 모듈 보기만). 배선 카드에 "+ 레일", "− 레일" | 기본안 (검토 전) |
-| 7 | 거리를 바꾸는 방법 | 센서 앞의 책을 끌거나 조작 카드의 슬라이더(2~50cm, 1cm씩). 자는 1/5 축척 | 기본안 (검토 전) |
-| 7 | 응답이 없는 경우 | 책을 "비스듬히" 두거나 "치움" | 기본안 (검토 전) |
-| 7 | 측정값의 오차 | 공기 온도(0~40°C, 기본 20°C)를 따르는 소리의 속력 + 읽을 때마다 ±0.1cm. 20°C의 30cm는 29.7cm쯤 | 기본안 (검토 전) |
-| 7 | `sonar`의 측정 기록 | 실제 거리 10·20·30cm에서 읽은 값을 모음 | 기본안 (검토 전) |
-| 7 | 부저의 켜짐 신호 | 모듈의 조작 카드에서 고름(기본 HIGH일 때 울림). `BUZZER_ON`은 스케치 값, `BUZZER_OFF`는 그 반대 | 기본안 (검토 전) |
-| 7 | 소리 | 처음에는 켜짐. 도구 막대의 단추로 끄고 그 선택을 저장. 작은 음량 | 기본안 (검토 전) |
-| 7 | 후방감지기의 부등호 | 스케치 값 `<`, `<=`(기본 `<`) | 기본안 (검토 전) |
-| 7 | 서보 전원 | 원본대로 외부 전원(건전지 팩)과 공통 GND | |
+| 7 | 5V가 둘 이상 필요한 회로의 모듈 보기 | 브레드보드 전원 레일로 나눔(후방감지기의 모듈 보기만). 배선 카드에 "+ 레일", "− 레일" | 기본안 (PR #10 머지) |
+| 7 | 거리를 바꾸는 방법 | 센서 앞의 책을 끌거나 조작 카드의 슬라이더(2~50cm, 1cm씩). 자는 1/5 축척 | 기본안 (PR #10 머지) |
+| 7 | 응답이 없는 경우 | 책을 "비스듬히" 두거나 "치움" | 기본안 (PR #10 머지) |
+| 7 | 측정값의 오차 | 공기 온도(0~40°C, 기본 20°C)를 따르는 소리의 속력 + 읽을 때마다 ±0.1cm. 20°C의 30cm는 29.7cm쯤 | 기본안 (PR #10 머지) |
+| 7 | `sonar`의 측정 기록 | 실제 거리 10·20·30cm에서 읽은 값을 모음 | 기본안 (PR #10 머지) |
+| 7 | 부저의 켜짐 신호 | 모듈의 조작 카드에서 고름(기본 HIGH일 때 울림). `BUZZER_ON`은 스케치 값, `BUZZER_OFF`는 그 반대 | 기본안 (PR #10 머지) |
+| 7 | 소리 | 처음에는 켜짐. 도구 막대의 단추로 끄고 그 선택을 저장. 작은 음량 | 기본안 (PR #10 머지) |
+| 7 | 후방감지기의 부등호 | 스케치 값 `<`, `<=`(기본 `<`) | 기본안 (PR #10 머지) |
+| 7 | 서보 전원 | 원본대로 건전지 팩(AA 4개, 6V)을 브레드보드 뒤쪽 레일에 꽂고 보드 GND를 − 레일에 이음(공통 GND) | 기본안 (PR #11 검토 중) |
+| 7 | 예전 Sweep 수업(`servo`) | 원본의 단독 테스트로 바꾸고 7일차로 옮김. 주소는 그대로 | 기본안 (PR #11 검토 중) |
+| 7 | `attach()` 직후의 각도 | 라이브러리의 기본 펄스(1.5ms)대로 90°쯤 | 기본안 (PR #11 검토 중) |
+| 7 | 서보 선택 수업의 제목 | "조도센서로 서보 각도 바꾸기", "거리로 서보 차단기 움직이기" | 기본안 (PR #11 검토 중) |
+| 7 | `servo-gate`의 부등호 | 스케치 값 `<`, `<=`(기본 `<`) | 기본안 (PR #11 검토 중) |
+| 7 | 멈췄을 때 서보 | 팔은 그 자리에 남음 | 기본안 (PR #11 검토 중) |
 | 8, 9 | 스케치 없는 `millis-concept`, `door-states` | 설명과 그림 중심 | |
 | 도감 | 3D로 보여 줄 부품 | 수업에서 만든 6종만 3D, 나머지는 설명과 아이콘 | |

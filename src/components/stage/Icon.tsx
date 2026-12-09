@@ -99,6 +99,12 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.500 8.500 0 0 1 0 12" />
     </>
   ),
+  battery: (
+    <>
+      <rect x="3" y="7" width="16" height="10" rx="1.5" />
+      <path d="M19 10.500h2v3h-2M7 12h3M8.500 10.500v3M13 12h3" />
+    </>
+  ),
   breadboard: (
     <>
       <rect x="2.500" y="5" width="19" height="14" rx="1.500" />

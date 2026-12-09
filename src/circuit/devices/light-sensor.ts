@@ -47,12 +47,16 @@ export interface LightSensorOptions {
   cover?: string;
   /** 주변 밝기(room, window, torch)를 담은 실험 값의 이름 (기본 ambient). 값이 없으면 교실이에요. */
   ambient?: string;
+  /** 모듈 보기에서 모듈을 놓는 자리 (머리핀 가운데, 월드 좌표 x, z). 없으면 보드 옆의 앞쪽 자리예요. */
+  spot?: [number, number];
 }
 
 /** 가림판이 센서 옆에서 센서 위까지 움직이는 거리(mm) */
 const TRAVEL = 14;
 /** 가림판이 센서 윗면에서 떠 있는 높이(mm) */
 const HOVER = 3;
+/** 설명 카드의 점을 센서 머리에서 가림판의 반대쪽으로 옮기는 거리 */
+const ANCHOR_SHIFT = 9;
 /** 손전등이 센서 윗면에서 떠 있는 높이(mm) */
 const TORCH_AT = 24;
 /** 실험 값의 간격(%). 끌어서 바꾼 값도 여기에 맞춰요. */
@@ -66,7 +70,7 @@ const COVER_STEP = 5;
  */
 export function lightSensor(
   pins: { ao: Net },
-  { at = 12, cover: coverKey = 'cover', ambient: ambientKey = 'ambient' }: LightSensorOptions = {},
+  { at = 12, cover: coverKey = 'cover', ambient: ambientKey = 'ambient', spot }: LightSensorOptions = {},
 ): DeviceSpec<LightSensor> {
   const net = pins.ao;
   const hole = (offset: number, row: string): Hole => ({ col: at + offset, row });
@@ -203,6 +207,8 @@ export function lightSensor(
             },
           });
 
+          // 설명 카드의 점은 가림판이 덮는 센서 머리가 아니라 그 반대쪽에 찍어요. 가린 모습이 점에 묻히지 않아요.
+          placed.object.userData.anchor = top.clone().addScaledVector(away, -ANCHOR_SHIFT);
           return { object, body: placed.object, socket: placed.socket };
         },
       };
@@ -212,7 +218,7 @@ export function lightSensor(
   /** 모듈 보기: 전원 핀 줄 옆에 모듈을 놓아요. 가림판은 모듈 끝 바깥쪽으로 빠져요. */
   function buildModule(buildEnv: BuildEnv) {
     const module = createLightSensorModule();
-    module.place(buildEnv.slot('front'));
+    module.place(spot ? new THREE.Vector3(spot[0], 0, spot[1]) : buildEnv.slot('front'));
     return {
       object: module.group,
       top: module.cellTop(),

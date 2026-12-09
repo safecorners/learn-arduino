@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { ACCENT, createBadge, createTextSprite, overlayMaterial } from './callout';
+import { ACCENT, createBadge, createTextSprite, keepReadable, overlayMaterial } from './callout';
 import { canvasTexture, mat } from './materials';
 import { wireTube } from './parts';
 import { finish } from './util';
@@ -40,12 +40,18 @@ const WIRE_Y = PITCH / 2;
 
 export interface Servo {
   group: THREE.Group;
+  /** 몸통과 혼 (리본선과 커넥터는 빼요). 설명 카드의 점과 고른 테두리가 여기에 붙어요. */
+  shell: THREE.Group;
   /** 혼(팔)을 0~180°로 돌려요. 0°는 +x, 90°는 -z, 180°는 -x 방향이에요. */
   setAngle(deg: number): void;
+  /** 스티커가 붙은 앞면의 가운데 (월드 좌표). 팔이 지나가지 않는 곳이에요. */
+  face(): THREE.Vector3;
   /** 혼 윗면에서 축이 지나는 점 (월드 좌표) */
   hubTop(): THREE.Vector3;
   /** 커넥터에 눕혀 꽂은 점퍼선에서 전선이 나오는 점 (월드 좌표) */
   tail(wire: ServoWire): THREE.Vector3;
+  /** 커넥터의 구멍 (월드 좌표). 점퍼선 끝을 따로 그릴 때 여기에 -x 방향으로 꽂아요. */
+  socket(wire: ServoWire): THREE.Vector3;
   /** 신호가 점퍼선 끝에서 커넥터와 리본선을 지나 몸통까지 가는 길 (월드 좌표) */
   signalRoute(): THREE.Vector3[];
 }
@@ -128,9 +134,13 @@ function sticker(): THREE.Mesh {
 /**
  * 9g 마이크로 서보(SG90 계열). 전선 세 가닥이 3핀 커넥터로 이어지고,
  * 커넥터 반대쪽에는 보드로 갈 점퍼선 세 개가 눕혀 꽂혀 있어요.
+ * plugs가 false이면 점퍼선 끝은 그리지 않아요 (회로 계층이 점퍼선을 통째로 그릴 때).
  */
-export function createServo(): Servo {
+export function createServo({ plugs = true }: { plugs?: boolean } = {}): Servo {
   const group = new THREE.Group();
+  // 몸통과 혼만 담아요. 리본선과 커넥터는 group에 따로 있어요.
+  const shell = new THREE.Group();
+  group.add(shell);
   const blue = mat.servoBlue();
   const { length, width, height } = BODY;
 
@@ -143,7 +153,7 @@ export function createServo(): Servo {
   for (const [y0, y1] of sections) {
     const part = new THREE.Mesh(new RoundedBoxGeometry(length, y1 - y0, width, 2, 0.6), blue);
     part.position.set(MID, (y0 + y1) / 2, 0);
-    group.add(part);
+    shell.add(part);
   }
   const flange = new THREE.Mesh(flangeGeometry(), blue);
   flange.position.y = FLANGE_Y;
@@ -155,7 +165,7 @@ export function createServo(): Servo {
   shaft.position.y = height + TURRET_H + 1.2;
   const relief = new THREE.Mesh(new RoundedBoxGeometry(1.4, 2.2, 4.6, 2, 0.3), mat.blackPlastic());
   relief.position.set(NEAR - 0.4, 3.2, 0);
-  group.add(flange, turret, idler, shaft, relief, sticker());
+  shell.add(flange, turret, idler, shaft, relief, sticker());
 
   // 혼: 축에 끼우는 흰 팔. 끝의 주황 표시로 각도를 읽기 쉬워요.
   const horn = new THREE.Group();
@@ -175,7 +185,7 @@ export function createServo(): Servo {
     slot.rotation.y = turn;
     horn.add(slot);
   }
-  group.add(horn);
+  shell.add(horn);
 
   // 리본선: 몸통에서 나와 바닥을 따라 커넥터로 들어가요. 커넥터 앞에서 핀 간격만큼 벌어져요.
   const ribbon = {} as Record<ServoWire, THREE.Vector3[]>;
@@ -202,23 +212,28 @@ export function createServo(): Servo {
     const z = SLOT[key] * PITCH;
     const contact = new THREE.Mesh(new THREE.BoxGeometry(2, 0.1, 1.2), mat.metal());
     contact.position.set(CONNECTOR_X - CONNECTOR_L + 3, PITCH + 0.02, z);
+    group.add(contact);
+    if (!plugs) continue;
     const plug = new THREE.Mesh(new RoundedBoxGeometry(PLUG_L, 2.5, 2.5, 2, 0.35), mat.blackPlastic());
     plug.position.set(PLUG_X - PLUG_L / 2, WIRE_Y, z);
     const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, 2.4, 16), mat.wire(SERVO_WIRES[key].color));
     boot.rotation.z = Math.PI / 2; // 좁은 쪽이 전선 쪽(-x)을 봐요.
     boot.position.set(PLUG_X - PLUG_L - 1.2, WIRE_Y, z);
-    group.add(contact, plug, boot);
+    group.add(plug, boot);
   }
   finish(group);
 
   const world = (p: THREE.Vector3) => group.localToWorld(p.clone());
   return {
     group,
+    shell,
     setAngle(deg) {
       horn.rotation.y = THREE.MathUtils.degToRad(deg);
     },
     hubTop: () => world(new THREE.Vector3(0, HORN_Y + HORN_H, 0)),
+    face: () => world(new THREE.Vector3(MID, BODY.height * 0.55, BODY.width / 2)),
     tail: (wire) => world(new THREE.Vector3(TAIL_X, WIRE_Y, SLOT[wire] * PITCH)),
+    socket: (wire) => world(new THREE.Vector3(PLUG_X + 0.3, WIRE_Y, SLOT[wire] * PITCH)),
     signalRoute: () => [new THREE.Vector3(TAIL_X, WIRE_Y, SLOT.sig * PITCH), ...[...ribbon.sig].reverse()].map(world),
   };
 }
@@ -227,8 +242,8 @@ export function createServo(): Servo {
 
 const R_IN = 21.6;
 const R_OUT = 23.6;
-const R_LABEL = 29;
-const R_BADGE = 32.5;
+const R_LABEL = 30;
+const R_BADGE = 39;
 
 export interface ServoDial {
   group: THREE.Group;
@@ -260,12 +275,14 @@ export function createServoDial(): ServoDial {
     tick.renderOrder = 1;
     group.add(tick);
   }
-  for (const deg of [0, 90, 180]) {
-    const label = createTextSprite(`${deg}°`, 3.6);
+  const labels = [0, 90, 180].map((deg) => {
+    const label = createTextSprite(`${deg}°`, 5);
     label.position.copy(at(deg, R_LABEL));
     label.renderOrder = 3;
+    keepReadable(label, 11);
     group.add(label);
-  }
+    return { deg, label };
+  });
 
   const range = new THREE.Mesh(new THREE.BufferGeometry(), overlayMaterial(ACCENT, 0.9));
   range.renderOrder = 2;
@@ -273,6 +290,7 @@ export function createServoDial(): ServoDial {
   needle.renderOrder = 4;
   const badge = createBadge(5.2);
   badge.sprite.renderOrder = 6;
+  keepReadable(badge.sprite, 16);
   group.add(range, needle, badge.sprite);
 
   return {
@@ -285,6 +303,8 @@ export function createServoDial(): ServoDial {
       needle.rotation.y = rad(deg);
       badge.sprite.position.copy(at(deg, R_BADGE));
       badge.set(`${Math.round(deg)}°`);
+      // 꼬리표가 눈금 글자 바로 위에 오면 같은 숫자가 두 번 보여요. 그때는 눈금 글자를 숨겨요.
+      for (const { deg: at, label } of labels) label.visible = Math.abs(at - deg) > 14;
     },
   };
 }

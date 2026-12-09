@@ -29,6 +29,8 @@ export interface CalloutItem {
   backdrop?: boolean;
   /** 되도록 비워 둘 자리. 보드 위의 한 부분이라면 보드 전체예요. */
   keepOff?: Shape;
+  /** 어느 이름표도 덮지 말아야 할 자리 (지켜봐야 할 표시) */
+  vital?: Shape;
 }
 
 export interface CalloutArea {
@@ -40,6 +42,8 @@ export interface CalloutArea {
   blocked: readonly Rect[];
   /** 되도록 덮지 않을 자리 (점퍼선이 지나는 곳) */
   avoid?: readonly Rect[];
+  /** 덮지 않을 부품의 자리 (이름표마다 가리키는 부품이 따로 없을 때, 배선 카드) */
+  shun?: readonly Shape[];
 }
 
 export interface Placed {
@@ -53,6 +57,8 @@ const DOT = 10; // 점이 차지하는 자리의 반지름
 const SPACE = 8; // 이름표와 이름표 사이
 /** 점에서 이름표까지의 거리. 가까운 자리부터 살펴봐요. */
 const REACH = [18, 44, 76, 114, 160, 214, 276, 346, 424];
+/** 이보다 긴 점선은 더 꺼려요 (px) */
+const FAR_LINE = 200;
 /** 살펴보는 방향의 수 (한 바퀴를 고르게 나눠요) */
 const TURNS = 24;
 
@@ -140,6 +146,28 @@ function rest(rect: Rect, ground: Shape, size: number, weight: number): number {
   return hidden > 1 ? 24 + (weight * hidden) / size : 0;
 }
 
+/** 점이 도형 안에 있는지 */
+function inside(p: Point, shape: Shape): boolean {
+  if (isRect(shape)) return p.x > shape.x && p.x < shape.x + shape.width && p.y > shape.y && p.y < shape.y + shape.height;
+  let hit = false;
+  for (let i = 0, j = shape.length - 1; i < shape.length; j = i++) {
+    const a = shape[i];
+    const b = shape[j];
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) hit = !hit;
+  }
+  return hit;
+}
+
+/** 선분 ab 가운데 도형 안을 지나는 몫 (0~1, 열 곳을 살펴 어림해요) */
+function through(a: Point, b: Point, shape: Shape): number {
+  let count = 0;
+  for (let k = 0; k < 10; k++) {
+    const t = (k + 0.5) / 10;
+    if (inside({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, shape)) count++;
+  }
+  return count / 10;
+}
+
 /** 점 p에서 선분 ab까지의 거리 */
 function away(p: Point, a: Point, b: Point): number {
   const dx = b.x - a.x;
@@ -183,9 +211,10 @@ function passes(a: Point, b: Point, rect: Rect): boolean {
 export function layoutCallouts(items: readonly CalloutItem[], space: CalloutArea): Placed[] {
   const { width, height, margin } = space;
   const order = [...items].sort((a, b) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id));
-  const placed: { id: string; rect: Rect; from: Point; to: Point }[] = [];
+  type Spot = { id: string; rect: Rect; from: Point; to: Point };
 
-  for (const item of order) {
+  /** 이미 놓인 이름표(placed)를 두고, item의 가장 덜 나쁜 자리를 찾아요. */
+  const place = (item: CalloutItem, placed: readonly Spot[]): Spot => {
     const size = item.width * item.height || 1;
     const fit = (x: number, y: number): Rect => ({
       x: clamp(x, margin, width - margin - item.width),
@@ -212,6 +241,8 @@ export function layoutCallouts(items: readonly CalloutItem[], space: CalloutArea
         if (length < DOT) continue;
 
         let cost = length;
+        // 아주 먼 이름표는 어느 점의 것인지 따라가기 어려워요. 멀수록 더 꺼려요.
+        if (length > FAR_LINE) cost += (length - FAR_LINE) * 1.5;
         // 위쪽을 조금 더 좋아하고, 아래쪽을 조금 덜 좋아해요.
         cost += (dy + 1) * 9;
         const spaced = grow(rect, SPACE / 2);
@@ -223,19 +254,30 @@ export function layoutCallouts(items: readonly CalloutItem[], space: CalloutArea
         }
         for (const block of space.blocked) if (overlap(spaced, block)) cost += 10_000;
         for (const spot of space.avoid ?? []) if (overlap(rect, spot)) cost += 90;
+        for (const part of space.shun ?? []) {
+          cost += cover(rect, part, size);
+          // 점선이 다른 부품을 가로지르면 그 부품을 가리키는 것처럼 보여요. 점 가까이(시작한 부품)는 봐줘요.
+          const crossing = through(from, item, part);
+          if (crossing > 0 && !inside(item, part)) cost += crossing * 600;
+        }
         const near = grow(rect, DOT + 8);
         for (const other of items) {
           if (other.id === item.id) continue;
           const dot = { x: other.x - DOT, y: other.y - DOT, width: DOT * 2, height: DOT * 2 };
-          if (overlap(rect, dot)) cost += 700;
+          // 다른 점을 덮으면 그 부품을 찾을 수 없어요.
+          if (overlap(rect, dot)) cost += 2_400;
           // 다른 점 바로 옆에 놓이면 그 점의 이름표처럼 보여요.
           else if (overlap(near, dot)) cost += 240;
           // 점선이 다른 점을 지나가면 어느 점을 가리키는지 알 수 없어요.
           if (away(other, from, item) < DOT + 6) cost += 900;
           if (other.body) cost += other.backdrop ? rest(rect, other.body, size, 560) : cover(rect, other.body, size);
+          if (other.vital && covered(rect, other.vital) > 1) cost += 2_500;
+          // 점선이 다른 부품을 가로지르면 그 부품을 가리키는 것처럼 보여요.
+          if (other.body && !other.backdrop && !inside(item, other.body)) cost += through(from, item, other.body) * 600;
         }
         if (item.body) cost += item.backdrop ? rest(rect, item.body, size, 460) : cover(rect, item.body, size);
         if (item.keepOff) cost += rest(rect, item.keepOff, size, 360);
+        if (item.vital && covered(rect, item.vital) > 1) cost += 2_500;
         if (!best || cost < best.cost) best = { rect, cost, from };
       }
     }
@@ -244,7 +286,21 @@ export function layoutCallouts(items: readonly CalloutItem[], space: CalloutArea
       rect: fit(item.x - item.width / 2, item.y - DOT - item.height),
       from: { x: item.x, y: item.y },
     };
-    placed.push({ id: item.id, rect, from, to: { x: item.x, y: item.y } });
+    return { id: item.id, rect, from, to: { x: item.x, y: item.y } };
+  };
+
+  // 먼저 위에서부터 하나씩 놓아요.
+  const placed: Spot[] = [];
+  for (const item of order) placed.push(place(item, placed));
+  // 먼저 놓인 이름표는 뒤에 올 이름표를 모르고 자리를 골랐어요. 다른 이름표를 모두 놓은 채로 하나씩 다시 골라요.
+  // 한 이름표만 옮기므로 비용은 늘 줄어들고, 두 번이면 대개 더 바뀌지 않아요.
+  for (let round = 0; round < 2; round++) {
+    order.forEach((item, i) => {
+      placed[i] = place(
+        item,
+        placed.filter((_, j) => j !== i),
+      );
+    });
   }
   return items.map((item) => {
     const { rect } = placed.find((p) => p.id === item.id)!;

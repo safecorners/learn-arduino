@@ -4,6 +4,7 @@ import { sonar } from '../../circuit/devices/sonar';
 import { createProgram } from '../../sim/program';
 import { circuitLesson, type Param, type Values } from '../types';
 import {
+  COMPARE,
   BUZZER_ACTIVE,
   BUZZER_ON,
   BUZZER_PIN,
@@ -30,18 +31,6 @@ const ALARM_DISTANCE: Param = {
   step: 1,
   value: 30,
   unit: 'cm',
-};
-
-/** 조건식의 부등호. 원본은 `<`를 `<=`로 바꿔 보라고 해요. */
-const COMPARE: Param = {
-  key: 'compare',
-  label: '조건식의 부등호',
-  type: 'choice',
-  value: 'lt',
-  options: [
-    { value: 'lt', label: '<', note: '측정값이 기준 거리보다 작을 때 울려요.', code: '<' },
-    { value: 'le', label: '<=', note: '측정값이 기준 거리와 같을 때도 울려요.', code: '<=' },
-  ],
 };
 
 /** 스케치의 조건식 `distance < alarmDistance` (또는 `<=`) */

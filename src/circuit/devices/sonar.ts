@@ -3,6 +3,7 @@ import type { Hole } from '../../scene/grid';
 import {
   createBook,
   createRuler,
+  createRulerLabels,
   createSonarModule,
   createSonarWaves,
   RULER_SCALE,
@@ -29,6 +30,8 @@ export const TIMEOUT_US = 30_000;
 export const DISTANCE = { min: 2, max: 50 } as const;
 /** 한 번 잴 때마다 왕복 시간이 흔들리는 폭(µs, ±). 약 ±0.1cm예요. */
 export const JITTER_US = 6;
+/** 초음파 물결을 그리는 높이: 자 윗면 바로 위 */
+const WAVE_LIFT = 1.4;
 
 /** 책을 놓는 방법. 비스듬하거나 치우면 초음파가 센서로 돌아오지 않아요. */
 export type SonarTarget = 'face' | 'tilted' | 'none';
@@ -209,12 +212,19 @@ export function sonar(
           const emitter = sensor.emitter();
           const front = emitter.z;
           const ruler = createRuler(DISTANCE.max);
-          // 자는 책의 오른쪽 옆에 놓여요.
-          ruler.position.set(sensor.group.position.x + 11, 0, front);
+          // 자는 센서가 보는 방향을 따라 놓이고, 책은 그 한가운데에 서요. 책 앞면이 닿은 눈금이 곧 거리예요.
+          ruler.position.set(sensor.group.position.x, 0, front);
+          const rulerLabels = createRulerLabels(DISTANCE.max);
+          rulerLabels.position.copy(ruler.position);
+          buildEnv.overlay(rulerLabels);
           const book = createBook();
+          // 카드가 책을 덮으면 거리를 읽을 수 없어요.
+          book.userData.vital = true;
           object.add(ruler, book);
 
-          const waves = createSonarWaves(emitter, sensor.receiver());
+          // 물결은 자 바로 위로 퍼져요. 공중에 그리면 자에서 비껴 보여요.
+          const onRuler = (p: THREE.Vector3) => new THREE.Vector3(p.x, WAVE_LIFT, p.z);
+          const waves = createSonarWaves(onRuler(emitter), onRuler(sensor.receiver()));
           buildEnv.overlay(waves.group);
           ping3d = (hit) => waves.ping(hit, (DISTANCE.max + 4) * RULER_SCALE);
           clear3d = () => waves.clear();

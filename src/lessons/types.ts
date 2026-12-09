@@ -98,6 +98,7 @@ export type IconName =
   | 'button'
   | 'sonar'
   | 'buzzer'
+  | 'battery'
   | 'breadboard';
 
 /** 부품 커넥터의 핀 순서 (왼쪽 → 오른쪽) */
@@ -128,6 +129,11 @@ export interface Rig {
    * 보드와 브레드보드, 보드 위의 부분(onBoard)은 적지 않아도 돼요.
    */
   parts?: Record<string, THREE.Object3D>;
+  /**
+   * 부품 id → 딸린 것(자와 책, 가림판, 각도판 자리)까지 모두 담은 3D 물체.
+   * 카드가 이 자리를 가리지 않게 비켜요. 없으면 parts의 물체예요.
+   */
+  spans?: Record<string, THREE.Object3D>;
   /** 배선 카드의 점을 찍을 자리: 전선마다 하나, 배선의 순서대로 */
   wireAnchors?: THREE.Vector3[];
   /** changed: 방금 사용자가 바꾼 파라미터 (기본값으로 되돌릴 때는 없어요) */

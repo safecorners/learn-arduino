@@ -217,24 +217,40 @@ export function keepReadable(sprite: THREE.Sprite, minPx: number): void {
   };
 }
 
-/** 배경 없는 작은 글자 (눈금 숫자). 종이색 테두리로 어디서나 읽히게 해요. */
-export function createTextSprite(text: string, height: number, color = '#5a5145'): THREE.Sprite {
+/**
+ * 배경 없는 작은 글자 (눈금 숫자). 종이색 테두리로 어디서나 읽히게 해요.
+ * tail: 글자 끝에 다른 색으로 이어 적는 글자
+ */
+export function createTextSprite(
+  text: string,
+  height: number,
+  color = '#5a5145',
+  tail?: { text: string; color: string },
+): THREE.Sprite {
   const scale = 4;
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d')!;
   const font = `700 ${16 * scale}px ${FONT}`;
   ctx.font = font;
-  canvas.width = Math.ceil(ctx.measureText(text).width + 12 * scale);
+  const head = ctx.measureText(text).width;
+  const whole = head + (tail ? ctx.measureText(tail.text).width : 0);
+  canvas.width = Math.ceil(whole + 12 * scale);
   canvas.height = 24 * scale;
   ctx.font = font;
-  ctx.textAlign = 'center';
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
   ctx.lineWidth = 5 * scale;
   ctx.strokeStyle = 'rgba(251, 246, 234, 0.94)';
-  ctx.strokeText(text, canvas.width / 2, canvas.height / 2 + scale);
+  const left = 6 * scale;
+  const y = canvas.height / 2 + scale;
+  ctx.strokeText(text + (tail?.text ?? ''), left, y);
   ctx.fillStyle = color;
-  ctx.fillText(text, canvas.width / 2, canvas.height / 2 + scale);
+  ctx.fillText(text, left, y);
+  if (tail) {
+    ctx.fillStyle = tail.color;
+    ctx.fillText(tail.text, left + head, y);
+  }
   const sprite = new THREE.Sprite(spriteMaterial(new THREE.CanvasTexture(canvas)));
   sprite.scale.set((height * canvas.width) / canvas.height, height, 1);
   return sprite;

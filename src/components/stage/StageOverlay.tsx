@@ -34,7 +34,9 @@ interface Shape {
   room?: THREE.Box3;
   /** 어느 카드도 덮지 말아야 할 자리 (서보의 각도판) */
   vital?: THREE.Box3;
-  /** 조작 카드를 열 때 함께 보여 줄 자리 (그 부품을 움직이면 바뀌는 다른 부품까지). 없으면 box예요. */
+  /** 조작 카드를 열 때 담을 부품의 자리 (보이지 않게 딸린 글자 자리까지). 없으면 box예요. */
+  near?: THREE.Box3;
+  /** 넓은 화면에서 조작 카드를 열 때 함께 보여 줄 자리 (그 부품을 움직이면 바뀌는 다른 부품까지). 없으면 near예요. */
   focus?: THREE.Box3;
   /** 점을 찍을 자리 */
   anchor: THREE.Vector3;
@@ -109,12 +111,19 @@ function shapesOf(stage: Stage, scene: SimScene, parts: readonly PartInfo[]): Sh
             )
           : ((object.userData.anchor as THREE.Vector3 | undefined)?.clone() ?? new THREE.Vector3(centre.x, box.max.y, centre.z));
     // 움직이면 다른 부품이 바뀌는 부품(시간 띠 → 신호등)은 카드를 열 때 그 부품도 화면에 남겨요.
+    let near: THREE.Box3 | undefined;
+    const reach = object.userData.reach as THREE.Mesh | undefined;
+    if (reach) {
+      reach.updateWorldMatrix(true, false);
+      reach.geometry.computeBoundingBox();
+      near = box.clone().union(reach.geometry.boundingBox!.clone().applyMatrix4(reach.matrixWorld));
+    }
     let focus: THREE.Box3 | undefined;
     for (const id of (object.userData.focusWith as string[] | undefined) ?? []) {
       const other = scene.parts[id];
-      if (other?.visible) (focus ??= box.clone()).union(new THREE.Box3().setFromObject(other));
+      if (other?.visible) (focus ??= (near ?? box).clone()).union(new THREE.Box3().setFromObject(other));
     }
-    return [{ info, object, box, room, vital, focus, anchor }];
+    return [{ info, object, box, room, vital, near, focus, anchor }];
   });
 }
 
@@ -322,7 +331,7 @@ export function StageOverlay({
   // 조작 카드가 3D 화면의 한쪽을 덮어요. 남은 자리에 고른 부품을 크게 보여 주고, 닫으면 보던 시점으로 돌아가요.
   // 넓은 화면에서는 둘레의 부품도 함께 보이게 조금만 다가가요. 더 크게는 "여기로 확대"로 봐요.
   // 좁은 화면에서는 카드 아래 자리가 작아서, 함께 보여 줄 부품까지 담으면 고른 부품의 글자를 읽을 수 없어요.
-  const shownBox = compact ? shown?.box : (shown?.focus ?? shown?.box);
+  const shownBox = compact ? (shown?.near ?? shown?.box) : (shown?.focus ?? shown?.near ?? shown?.box);
   useEffect(() => {
     if (!shownBox) return;
     const back = stage.remember();
@@ -471,7 +480,7 @@ export function StageOverlay({
           running={running}
           onChange={onChange}
           onReset={() => onReset(params.map((param) => param.key))}
-          onZoom={() => stage.focus(compact ? shown.box : (shown.focus ?? shown.box))}
+          onZoom={() => stage.focus(compact ? (shown.near ?? shown.box) : (shown.focus ?? shown.near ?? shown.box))}
           onToggleRun={onToggleRun}
           onClose={close}
           onPointWire={setPointed}

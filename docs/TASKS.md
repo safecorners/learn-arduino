@@ -16,7 +16,9 @@
 | 3 | `add-day-03-pwm` | `feat/day-03-pwm` | [#4](https://github.com/safecorners/learn-arduino/pull/4) | 완료 |
 | 4 | `add-day-04-light-sensor` | `feat/day-04-light-sensor` | [#5](https://github.com/safecorners/learn-arduino/pull/5) | 완료 |
 | 5 | `add-day-05-smart-streetlight` | `feat/day-05-smart-streetlight` | [#6](https://github.com/safecorners/learn-arduino/pull/6) | 완료 |
-| 6 | `add-day-06-button-debounce` | `feat/day-06-button-debounce` | | 진행 중 |
+| 6 | `add-day-06-button-debounce` | `feat/day-06-button-debounce` | | 보류 (기반과 버튼 장치까지 구현, U2 뒤에 이어감) |
+| U1 | `redesign-paper-layout` | `feat/ui-paper-layout` | | 진행 중 |
+| U2 | `add-scene-cards` | `feat/ui-scene-cards` | | 대기 |
 | 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | | 대기 |
 | 7b | `add-day-07-servo` | `feat/day-07-servo` | | 대기 |
 | 8 | `add-day-08-millis-traffic` | `feat/day-08-millis-traffic` | | 대기 |
@@ -24,6 +26,8 @@
 | 10 | `add-parts-catalog` | `feat/parts-catalog` | | 대기 |
 
 상태: 대기 → 진행 중 → 검토 중(PR 열림) → 완료(머지됨)
+
+U1, U2는 수업 이관 사이에 끼워 넣은 화면 구성 리팩토링입니다(2026-12-09 결정). U1은 종이 톤과 접는 목록 · 패널, U2는 3D 장면 안의 설명 카드와 부품 조작 카드입니다. 6일차는 새 화면 위에서 마무리합니다.
 
 ## 기반
 

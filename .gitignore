@@ -7,3 +7,5 @@ next-env.d.ts
 .vercel
 .env*
 .DS_Store
+# 화면 구성을 참고하려고 모아 둔 다른 제작자의 스크린샷. 저장소에는 올리지 않아요.
+docs/references/

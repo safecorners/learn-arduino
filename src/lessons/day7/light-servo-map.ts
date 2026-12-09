@@ -40,7 +40,7 @@ export function angleFor(values: Values, lightValue: number): { mapped: number; 
 export const lightServoMap = circuitLesson({
   id: 'light-servo-map',
   title: '조도센서로 서보 각도 바꾸기',
-  tag: '선택 활동',
+  tag: 'map()',
   optional: true,
   summary:
     '조도센서의 값을 analogRead()로 읽고, map()으로 서보 각도로 바꿔요. 센서값이 작으면 작은 각도, 크면 큰 각도가 되도록 비례해서 바꿔요. 내가 잰 센서값의 범위로 바꾸면 팔이 더 크게 움직여요.',

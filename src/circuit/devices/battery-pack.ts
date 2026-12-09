@@ -9,6 +9,8 @@ export interface BatteryPackOptions {
   groundAt?: number;
   /** 건전지 팩을 놓는 자리 (바닥 가운데, 월드 좌표 x, z) */
   spot?: [number, number];
+  /** 세로축으로 돌린 각도(라디안). 기본은 단자가 앞(브레드보드 쪽)을 보도록 90°예요. */
+  turn?: number;
 }
 
 /**
@@ -16,7 +18,7 @@ export interface BatteryPackOptions {
  * + 선과 − 선을 브레드보드 뒤쪽 전원 레일에 꽂고, 보드의 GND를 − 레일에 이어 기준(0V)을 맞춰요(공통 GND).
  * + 레일은 보드의 5V와 잇지 않아요. 브레드보드에 꽂는 부품이 아니라서 두 보기에서 같아요.
  */
-export function batteryPack({ railAt = 28, groundAt = 4, spot = [120, -2] }: BatteryPackOptions = {}): DeviceSpec<null> {
+export function batteryPack({ railAt = 28, groundAt = 4, spot = [104, -52], turn = Math.PI / 2 }: BatteryPackOptions = {}): DeviceSpec<null> {
   const footprint: Footprint = {
     leads: [
       {
@@ -43,7 +45,7 @@ export function batteryPack({ railAt = 28, groundAt = 4, spot = [120, -2] }: Bat
     ],
     legs: [],
     intro:
-      '건전지 팩(AA 4개, 6V)의 +와 −를 브레드보드 뒤쪽 전원 레일에 꽂고, 보드의 GND를 − 레일에 이어요(공통 GND). 건전지 팩의 +는 보드의 5V에 잇지 않아요.',
+      '건전지 팩(6V)의 +와 −는 뒤쪽 전원 레일에 꽂고, 보드의 GND를 − 레일에 이어요(공통 GND). +는 보드의 5V에 잇지 않아요.',
     card: { name: '건전지 팩', icon: 'battery', about: 'AA 건전지 4개(6V)로 서보에 전원을 따로 줘요.' },
     ground: 'digital',
     standalone: true,
@@ -57,6 +59,7 @@ export function batteryPack({ railAt = 28, groundAt = 4, spot = [120, -2] }: Bat
       build() {
         const pack = createBatteryPack();
         pack.group.position.set(spot[0], 0, spot[1]);
+        pack.group.rotation.y = turn;
         return {
           object: pack.group,
           socket: (lead) => (lead === 'plus' || lead === 'minus' ? pack.socket(lead as BatteryPin) : new THREE.Vector3()),

@@ -25,17 +25,18 @@ function lidLabel(): THREE.CanvasTexture {
   return canvasTexture(w, d, 16, (g, s) => {
     g.clearRect(0, 0, w * s, d * s);
     g.save();
-    // 글자는 상자의 긴 쪽을 따라 써요. 화면에서 앞(+z)에서 읽히도록 돌려요.
+    // 글자는 상자의 긴 쪽을 따라 써요. 단자가 앞을 보게 90° 돌려 놓았을 때 앞에서 바로 읽혀요.
     g.translate((w / 2) * s, (d / 2) * s);
-    g.rotate(-Math.PI / 2);
+    g.rotate(Math.PI / 2);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
+    // 스위치(한쪽 끝)와 설명 카드의 점(가운데)을 피해 반대쪽 끝에 두 줄로 써요.
     g.fillStyle = '#e8eaee';
-    g.font = `800 ${6.2 * s}px system-ui, sans-serif`;
-    g.fillText('AA × 4', 4 * s, -4.6 * s);
+    g.font = `800 ${5.4 * s}px system-ui, sans-serif`;
+    g.fillText('AA × 4', 14 * s, -5.5 * s);
     g.fillStyle = '#f2b23a';
-    g.font = `800 ${7.4 * s}px system-ui, sans-serif`;
-    g.fillText('6V', 4 * s, 4.6 * s);
+    g.font = `800 ${6.6 * s}px system-ui, sans-serif`;
+    g.fillText('6V', 14 * s, 5.5 * s);
     g.restore();
   });
 }

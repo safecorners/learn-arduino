@@ -41,7 +41,7 @@ export function shouldOpen(values: Values, distance: number): boolean {
 export const servoGate = circuitLesson({
   id: 'servo-gate',
   title: '거리로 서보 차단기 움직이기',
-  tag: '선택 활동',
+  tag: '서보 차단기',
   optional: true,
   summary:
     '초음파 센서로 거리를 재서, 물체가 기준 거리보다 가까우면 차단기를 열고 멀어지면 닫아요. 부저 없이 거리 측정 → 조건 판단 → 서보 동작을 확인하는 예제예요.',
@@ -122,7 +122,7 @@ void loop() {
 
   circuit: {
     ...servoParts(['closedAngle', 'openAngle']),
-    sonar: sonar({ trig: TRIG_PIN, echo: ECHO_PIN }, { spot: [58, 44] }),
+    sonar: sonar({ trig: TRIG_PIN, echo: ECHO_PIN }, { spot: [116, 6] }),
   },
 
   program(ctx) {

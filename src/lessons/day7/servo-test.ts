@@ -10,7 +10,7 @@ import { angleParam, servoParts, writeServo } from './servo-circuit';
 export const servoTest = circuitLesson({
   id: 'servo',
   title: '서보모터로 움직임 만들기',
-  tag: '선택 활동',
+  tag: '서보모터',
   optional: true,
   summary:
     '서보모터는 각도를 알려 주면 그 자리로 돌아가서 버티는 모터예요. 센서 없이 30° → 90° → 150° 순서로 1초씩 움직여 보고, 각도의 숫자를 바꾸며 팔이 어느 방향으로 움직이는지 확인해요.',

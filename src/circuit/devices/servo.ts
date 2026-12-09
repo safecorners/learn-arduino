@@ -33,7 +33,7 @@ export interface ServoOptions {
  * 건전지 팩이 꽂힌 브레드보드 뒤쪽 전원 레일에 이어요. 브레드보드에 꽂는 부품이 아니라서 두 보기에서 같아요.
  * 팔은 낼 수 있는 빠르기 안에서 명령한 각도를 따라가고, 둘레의 각도판에 쓸 범위와 지금 각도가 보여요.
  */
-export function servo(pins: { sig: Net }, { railAt = 9, spot = [66, -64], range }: ServoOptions = {}): DeviceSpec<ServoMotor> {
+export function servo(pins: { sig: Net }, { railAt = 9, spot = [30, -70], range }: ServoOptions = {}): DeviceSpec<ServoMotor> {
   const footprint: Footprint = {
     leads: [
       {
@@ -60,7 +60,7 @@ export function servo(pins: { sig: Net }, { railAt = 9, spot = [66, -64], range 
     ],
     legs: [],
     intro:
-      '서보의 커넥터에 점퍼선 3개를 꽂아요. 주황(신호)은 9번 핀에, 빨강(전원)과 갈색(GND)은 건전지 팩이 꽂힌 뒤쪽 전원 레일에 이어요. 선 색은 제품마다 다를 수 있으니 서보에 적힌 표시를 먼저 확인해요.',
+      '서보의 주황(신호) 선은 9번 핀에, 빨강(전원)과 갈색(GND) 선은 뒤쪽 전원 레일에 이어요. 선 색은 제품마다 달라서 표시를 먼저 확인해요.',
     card: { name: '서보모터', icon: 'servo', about: '신호선으로 각도를 알려 주면 팔을 그 자리까지 돌리고 버텨요.' },
     standalone: true,
   };
@@ -103,6 +103,13 @@ export function servo(pins: { sig: Net }, { railAt = 9, spot = [66, -64], range 
         build(_view, buildEnv) {
           const motor = createServo({ plugs: false });
           motor.group.position.set(spot[0], 0, spot[1]);
+          // 설명 카드가 각도판과 각도 꼬리표를 가리지 않도록, 몸통의 자리에 각도판까지 넣어요 (보이지 않는 상자).
+          const dialRoom = new THREE.Mesh(new THREE.BoxGeometry(80, 14, 48));
+          dialRoom.position.set(0, 36, -22);
+          dialRoom.visible = false;
+          dialRoom.userData.noOutline = true;
+          dialRoom.userData.room = true;
+          motor.group.add(dialRoom);
           motor.group.updateMatrixWorld(true);
           const dial = createServoDial();
           dial.group.position.copy(motor.hubTop()).y += 0.25;

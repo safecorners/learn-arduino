@@ -66,7 +66,12 @@ function shapesOf(stage: Stage, scene: SimScene, parts: readonly PartInfo[]): Sh
     object.updateWorldMatrix(true, true);
     const box = new THREE.Box3().setFromObject(object);
     if (box.isEmpty()) return [];
-    const centre = box.getCenter(new THREE.Vector3());
+    // 점은 부품 몸통에 찍어요. 카드가 비켜야 할 자리로만 넣은 상자(userData.room, 서보의 각도판)는 빼요.
+    const solid = new THREE.Box3();
+    object.traverse((child) => {
+      if (child instanceof THREE.Mesh && !child.userData.room && !isInRoom(child)) solid.expandByObject(child, false);
+    });
+    const centre = (solid.isEmpty() ? box : solid).getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
     // 큰 바탕은 한가운데에 부품이 올라가 있어서, 앞쪽 귀퉁이 가까이에 점을 찍어요.
     // 보드는 왼쪽, 브레드보드는 오른쪽 귀퉁이라서 두 점이 서로 멀리 떨어져요.
@@ -75,7 +80,7 @@ function shapesOf(stage: Stage, scene: SimScene, parts: readonly PartInfo[]): Sh
         ? new THREE.Vector3(box.min.x + size.x * 0.1, box.max.y, box.max.z - size.z * 0.1)
         : info.id === 'breadboard'
           ? new THREE.Vector3(box.max.x - size.x * 0.08, box.max.y, box.max.z - size.z * 0.12)
-          : new THREE.Vector3(centre.x, box.max.y, centre.z);
+          : new THREE.Vector3(centre.x, (solid.isEmpty() ? box : solid).max.y, centre.z);
     return [{ info, object, box, anchor }];
   });
 }
@@ -143,6 +148,23 @@ export function StageOverlay({
   /** 조작 카드를 열기 전에 초점이 있던 곳. 닫으면 돌아가요. */
   const opener = useRef<Element | null>(null);
   const compact = useWidth(host) < COMPACT;
+
+  /** 배선 카드가 되도록 덮지 않을 부품의 자리: 보드와 브레드보드 말고 부품마다 윗면의 아홉 점과 한가운데 */
+  const partPoints = useMemo(
+    () =>
+      shapes
+        .filter(({ info }) => !BACKDROPS.has(info.id))
+        .flatMap(({ box }) => {
+          const points = [box.getCenter(new THREE.Vector3())];
+          for (const u of [0, 0.5, 1]) {
+            for (const v of [0, 0.5, 1]) {
+              points.push(new THREE.Vector3(THREE.MathUtils.lerp(box.min.x, box.max.x, u), box.max.y, THREE.MathUtils.lerp(box.min.z, box.max.z, v)));
+            }
+          }
+          return points;
+        }),
+    [shapes],
+  );
 
   // ── 부품 카드
   const partItems = useMemo<Callout[]>(
@@ -343,6 +365,7 @@ export function StageOverlay({
             onSelect={toggleWire}
             onHover={setHoveredWire}
             blocked={blocked}
+            avoid={partPoints}
           />
         </>
       ) : (
@@ -384,4 +407,10 @@ export function StageOverlay({
       ) : null}
     </>
   );
+}
+
+/** 카드가 비켜야 할 자리로만 넣은 상자의 안에 있는지 */
+function isInRoom(object: THREE.Object3D): boolean {
+  for (let o = object.parent; o; o = o.parent) if (o.userData.room) return true;
+  return false;
 }

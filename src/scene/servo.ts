@@ -233,8 +233,8 @@ export function createServo({ plugs = true }: { plugs?: boolean } = {}): Servo {
 
 const R_IN = 21.6;
 const R_OUT = 23.6;
-const R_LABEL = 29;
-const R_BADGE = 32.5;
+const R_LABEL = 30;
+const R_BADGE = 33.5;
 
 export interface ServoDial {
   group: THREE.Group;
@@ -267,7 +267,7 @@ export function createServoDial(): ServoDial {
     group.add(tick);
   }
   for (const deg of [0, 90, 180]) {
-    const label = createTextSprite(`${deg}°`, 3.6);
+    const label = createTextSprite(`${deg}°`, 5);
     label.position.copy(at(deg, R_LABEL));
     label.renderOrder = 3;
     group.add(label);

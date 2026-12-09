@@ -46,7 +46,8 @@ export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, 
     if (!end) throw new Error(`${lesson.id}: ${wire.lead} 선을 꽂을 곳이 없어요.`);
     // 레일에서 나눠 받는 선은 보드 핀이 아니라 그 구멍에서 시작해요.
     const from = wire.from ? env.hole(wire.from) : board.pin(wire.pin);
-    const lift = LIFTS[i % LIFTS.length];
+    // 짧은 선은 낮게 휘어요. 높이 솟으면 어디에 꽂히는지 따라가기 어려워요.
+    const lift = Math.min(LIFTS[i % LIFTS.length], 8 + from.distanceTo(end) * 0.3);
     const dir = wire.hole ? undefined : built?.socketDir?.(lead);
     const mesh = createWire(from, end, wire.color, lift, dir);
     wires.set(wire.lead, mesh);

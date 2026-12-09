@@ -42,7 +42,7 @@ export function stageViewOf(lesson: Lesson, view: CircuitView | undefined): Stag
 /**
  * 3D 화면에 놓이는 부품: 설명 카드와 조작 카드가 이 목록에서 나와요.
  * 회로를 선언한 수업은 보드, (브레드보드), 그리고 이 보기에 부품이 있는 장치예요. 장치의 id는 회로에 적은 이름이에요.
- * 보드만 쓰는 보기에서는 스케치가 깜빡이는 L LED를 함께 가리켜요.
+ * 보드만 쓰는 보기에서는 스케치가 L LED(LED_BUILTIN)를 쓸 때 그 LED를 함께 가리켜요.
  */
 export function partsOf(lesson: Lesson, view: CircuitView | undefined): PartInfo[] {
   if (!isCircuitLesson(lesson)) return lesson.parts ?? [BOARD];
@@ -52,6 +52,6 @@ export function partsOf(lesson: Lesson, view: CircuitView | undefined): PartInfo
     return card ? [{ id, ...card, detail: intro || undefined }] : [];
   });
   const stage = stageViewOf(lesson, view);
-  if (stage === 'board') return [BOARD, BOARD_PARTS.led, ...devices];
+  if (stage === 'board') return lesson.code?.includes('LED_BUILTIN') ? [BOARD, BOARD_PARTS.led, ...devices] : [BOARD, ...devices];
   return stage === 'bench' ? [BOARD, BREADBOARD, ...devices] : [BOARD, ...devices];
 }

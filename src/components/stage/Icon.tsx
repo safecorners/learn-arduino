@@ -78,6 +78,12 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M11.600 7.400 20 4.500" />
     </>
   ),
+  button: (
+    <>
+      <rect x="4" y="9" width="16" height="11" rx="2" />
+      <path d="M8 9V7.500a1.500 1.500 0 0 1 1.500-1.500h5A1.500 1.500 0 0 1 16 7.500V9M12 3v1" />
+    </>
+  ),
   breadboard: (
     <>
       <rect x="2.500" y="5" width="19" height="14" rx="1.500" />

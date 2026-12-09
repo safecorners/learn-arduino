@@ -48,7 +48,8 @@ export interface ButtonOptions {
  * 택트 스위치는 가운데 홈에 걸쳐 꽂고 대각선의 두 다리를 써요.
  * 대각선의 두 다리는 스위치를 어느 방향으로 꽂아도 눌렀을 때만 이어져요.
  *
- * 3D 화면의 버튼을 누르고 있거나 실험 값의 단추를 누르고 있는 동안 눌려요.
+ * 3D 화면의 버튼을 누르고 있거나 버튼의 조작 카드에 있는 단추를 누르고 있는 동안 눌려요.
+ * 누르는 값(HoldParam)에 on: 부품 id를 적으면 그 단추가 조작 카드에 놓여요.
  */
 export function button(
   pins: { s: Net },
@@ -82,6 +83,11 @@ export function button(
       '버튼 모듈을 점퍼선 3개로 보드에 바로 이어요. 누르지 않는 동안 신호를 LOW로 잡아 주는 저항(풀다운 저항)은 모듈 안에 들어 있어요.',
     // 모듈이 전원 핀 줄 옆에 놓여서 GND도 그쪽에서 받아요.
     ground: 'power',
+    card: {
+      name: '버튼 모듈',
+      icon: 'button',
+      about: '누르고 있는 동안 S 핀에 HIGH가 나와요. 3D의 버튼을 누르고 있거나 조작 카드의 단추를 눌러 보세요.',
+    },
   });
 
   const breadboardFootprint = (): Footprint => {
@@ -121,6 +127,11 @@ export function button(
         { part: '택트 스위치', holes: [holes.feed, holes.out], spare: holes.spare },
         { part: '10kΩ 저항', holes: holes.resistor },
       ],
+      card: {
+        name: '택트 스위치와 저항',
+        icon: 'button',
+        about: '누르면 다리가 이어져 5V가 신호선으로 가요. 떼면 10kΩ 저항이 신호선을 LOW로 잡아 줘요.',
+      },
       intro: `택트 스위치를 브레드보드 가운데 홈에 걸쳐 꽂고 대각선의 두 다리를 써요. 왼쪽 아래 다리의 칸에 5V 선을, 오른쪽 위 다리의 칸에 ${pinLabel(net)}으로 가는 선과 10kΩ 저항을 꽂아요. ${rail} 스위치의 나머지 두 다리는 쓰지 않아요.`,
     };
   };

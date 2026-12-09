@@ -93,6 +93,7 @@ export type IconName =
   | 'sensor'
   | 'knob'
   | 'servo'
+  | 'button'
   | 'breadboard';
 
 /** 부품 커넥터의 핀 순서 (왼쪽 → 오른쪽) */

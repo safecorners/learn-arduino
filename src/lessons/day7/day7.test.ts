@@ -89,8 +89,7 @@ describe('7일차 묶음', () => {
     ]);
   });
 
-  it('진도의 전체 수가 21이에요', () => {
-    expect(progressOf(lessons, [], {}).total).toBe(21);
+  it('7일차의 진도는 필수 수업 셋이에요 (서보 수업은 선택)', () => {
     expect(progressOf(day7.lessons, [], {}).total).toBe(3);
   });
 

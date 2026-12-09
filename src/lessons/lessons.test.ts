@@ -83,7 +83,7 @@ describe('수업 목록', () => {
   });
 
   it('묶음의 짧은 이름: 일차가 있으면 "n일차", 없으면 제목', () => {
-    expect(units.map(unitLabel)).toEqual(['1일차', '2일차', '3일차', '4일차', '5일차', '6일차', '7일차', '더 해 보기']);
+    expect(units.map(unitLabel)).toEqual(['1일차', '2일차', '3일차', '4일차', '5일차', '6일차', '7일차', '8일차', '더 해 보기']);
   });
 
   it('일차 묶음이 일차 순서대로 놓이고, 이름 붙은 묶음은 그 뒤에 와요', () => {
@@ -112,7 +112,7 @@ describe('수업 목록', () => {
       .flatMap((unit) => unit.lessons)
       .filter((lesson) => !lesson.optional);
     expect(progressOf(lessons, [], {}).total).toBe(required.length);
-    expect(required).toHaveLength(21);
+    expect(required).toHaveLength(24);
   });
 
   it('확인 항목 id가 모든 수업에 걸쳐 겹치지 않아요', () => {
@@ -293,7 +293,8 @@ describe('부품 카드와 값의 자리', () => {
       for (const [name, spec] of Object.entries(lesson.circuit)) {
         const footprint = spec.footprint(view);
         // 다른 부품의 한 부분(전원 레일 → 브레드보드)은 카드가 따로 없어요.
-        const present = (footprint.leads.length > 0 || footprint.legs.length > 0) && !footprint.partOf;
+        // 선 없이 놓이는 부품(시간 띠)도 카드가 있어요.
+        const present = (footprint.leads.length > 0 || footprint.legs.length > 0 || Boolean(footprint.standalone)) && !footprint.partOf;
         expect(Boolean(footprint.card), `${name} (${view})`).toBe(present);
       }
     }

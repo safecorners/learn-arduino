@@ -278,7 +278,12 @@ export class Stage {
     const sphere = box.getBoundingSphere(new THREE.Sphere());
     // 카드가 막 뜨는 중이어도, 다 뜬 뒤에 남을 자리에 맞춰요.
     const { freeW, freeH, perPx } = this.area(this.insetGoal);
-    const zoom = fitZoom(sphere.radius, freeW * perPx, freeH * perPx, 0.7, 1, Math.min(most, this.controls.maxZoom));
+    const cap = Math.min(most, this.controls.maxZoom);
+    // 다가가기만 해요. 카드가 덮은 만큼 장면 전체가 작게 맞춰지므로, 카드를 열기 전의 크기보다 작아지지 않게 해요
+    // (긴 부품(시간 띠)은 남은 자리에 맞추면 오히려 멀어져요).
+    const before = this.area({ top: 0, right: 0, bottom: 0, left: 0 }).perPx;
+    const keep = Math.min(cap, (this.camera.zoom * perPx) / before);
+    const zoom = fitZoom(sphere.radius, freeW * perPx, freeH * perPx, 0.7, keep, cap);
     this.fly({ target: sphere.center, direction: this.pose().direction, zoom }, true);
   }
 

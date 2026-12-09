@@ -53,7 +53,8 @@ export function servo(pins: { sig: Net }, { railAt = 9, spot = [30, -70], range 
       {
         id: 'gnd',
         net: 'GND',
-        from: { col: railAt, row: 'top-' },
+        // 전원선과 한 칸 떨어뜨려 꽂아요. 두 선의 끝이 겹치지 않아요.
+        from: { col: railAt + 4, row: 'top-' },
         to: '서보 GND',
         note: '서보의 갈색 선에 꽂아요. − 레일로 이어요. 레일이 건전지 팩의 −와 보드의 GND에 함께 이어져 있어요.',
       },
@@ -103,14 +104,19 @@ export function servo(pins: { sig: Net }, { railAt = 9, spot = [30, -70], range 
         build(_view, buildEnv) {
           const motor = createServo({ plugs: false });
           motor.group.position.set(spot[0], 0, spot[1]);
-          // 설명 카드가 각도판과 각도 꼬리표를 가리지 않도록, 몸통의 자리에 각도판까지 넣어요 (보이지 않는 상자).
-          const dialRoom = new THREE.Mesh(new THREE.BoxGeometry(80, 14, 48));
-          dialRoom.position.set(0, 36, -22);
+          // 설명 카드와 배선 카드가 각도판과 각도 꼬리표를 가리지 않도록, 부품의 자리에 각도판까지 넣어요 (보이지 않는 상자).
+          // 점과 고른 테두리는 몸통(body)에 붙어요.
+          const dialRoom = new THREE.Mesh(new THREE.BoxGeometry(100, 24, 70));
+          dialRoom.position.set(spot[0], 40, spot[1] - 26);
           dialRoom.visible = false;
           dialRoom.userData.noOutline = true;
-          dialRoom.userData.room = true;
-          motor.group.add(dialRoom);
-          motor.group.updateMatrixWorld(true);
+          // 각도 꼬리표는 이 수업에서 지켜봐야 할 표시라서, 어느 카드도 덮지 않게 해요.
+          dialRoom.userData.vital = true;
+          const object = new THREE.Group();
+          object.add(motor.group, dialRoom);
+          object.updateMatrixWorld(true);
+          // 설명 카드의 점은 팔을 가리지 않게 앞면에 찍어요.
+          motor.shell.userData.anchor = motor.face();
           const dial = createServoDial();
           dial.group.position.copy(motor.hubTop()).y += 0.25;
 
@@ -130,7 +136,8 @@ export function servo(pins: { sig: Net }, { railAt = 9, spot = [30, -70], range 
           // 각도판은 안내 표시라서 맨 위에 덮어 그려요.
           buildEnv.overlay(dial.group);
           return {
-            object: motor.group,
+            object,
+            body: motor.shell,
             socket: (lead) => motor.socket(lead as ServoWire),
             socketDir: () => new THREE.Vector3(-1, 0, 0),
             tick(dt) {

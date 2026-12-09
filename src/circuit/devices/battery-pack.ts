@@ -31,7 +31,8 @@ export function batteryPack({ railAt = 28, groundAt = 4, spot = [104, -52], turn
       {
         id: 'minus',
         net: 'GND',
-        from: { col: railAt, row: 'top-' },
+        // + 선과 떨어뜨려 꽂아요. 두 선의 끝이 겹치지 않아요.
+        from: { col: railAt - 3, row: 'top-' },
         to: '건전지 팩 −',
         note: '서보를 지난 전류가 건전지 팩으로 돌아가는 길이에요.',
       },

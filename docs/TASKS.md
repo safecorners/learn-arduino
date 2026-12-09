@@ -103,9 +103,9 @@ U2 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 조작
 - [x] `sonar` 초음파 센서로 거리 재기 (sonar)
 - [x] `active-buzzer` 능동부저로 신호 보내기 (active_buzzer)
 - [x] `parking-alarm` 나만의 후방감지기 (parking_alarm)
-- [ ] `servo` 서보모터로 움직임 만들기 (servo_test) · 선택 · 기존 수업
-- [ ] `light-servo-map` (light_servo_map) · 선택 · 제목은 7일차에 정함
-- [ ] `servo-gate` (servo_gate) · 선택 · 제목은 7일차에 정함
+- [x] `servo` 서보모터로 움직임 만들기 (servo_test) · 선택 · 기존 수업을 옮김
+- [x] `light-servo-map` 조도센서로 서보 각도 바꾸기 (light_servo_map) · 선택
+- [x] `servo-gate` 거리로 서보 차단기 움직이기 (servo_gate) · 선택
 
 ### 8일차 · millis()와 신호등
 - [ ] `millis-concept` millis()와 경과 시간 이해하기 (스케치 없음)
@@ -120,7 +120,6 @@ U2 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 조작
 
 ### 더 해 보기
 - [x] `knob` 노브로 밝기 조절 · 기존 수업 (일차 구조로 옮기기만 함) · 선택
-- [x] `servo` 서보모터 움직이기 · 기존 수업 · 선택 (7일차 변경에서 7일차로 옮김)
 
 ### 부품 도감
 - [ ] 부품 20종 목록과 설명

@@ -7,6 +7,8 @@ import type { BuildEnv, Built, CircuitView, Lane } from './types';
 /** 모듈 보기에서 모듈의 머리핀이 놓이는 자리 (보드 오른쪽 옆) */
 const SLOTS: Record<Lane, THREE.Vector3Tuple> = { back: [12, 0, -14], front: [12, 0, 14] };
 /** 점퍼선이 겹쳐 보이지 않게 높이를 조금씩 달리해요. */
+/** 레일에 꽂힌 점퍼선 끝에서 점을 찍는 높이 (점퍼선 머리쯤) */
+const RAIL_DOT = 7;
 const LIFTS = [18, 24, 30, 36];
 
 /**
@@ -30,11 +32,13 @@ export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, 
   };
   const builds = new Map<string, Built>();
   const parts: Record<string, THREE.Object3D> = {};
+  const spans: Record<string, THREE.Object3D> = {};
   for (const [name, device] of Object.entries(runtime.devices)) {
     const built = device.build(view, env);
     if (!built) continue;
     root.add(built.object);
     parts[name] = built.body ?? built.object;
+    spans[name] = built.object;
     builds.set(name, built);
   }
 
@@ -52,7 +56,9 @@ export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, 
     const mesh = createWire(from, end, wire.color, lift, dir);
     wires.set(wire.lead, mesh);
     root.add(mesh);
-    return wireApex(from, end, lift);
+    // 레일에서 시작하는 선은 레일에 꽂힌 끝에 점을 찍어요. 어느 레일의 어디에 꽂는지가 보이고,
+    // 나란히 가는 짧은 선(건전지 팩의 +와 −)의 점이 한자리에 겹치지 않아요.
+    return wire.from ? from.clone().add(new THREE.Vector3(0, RAIL_DOT, 0)) : wireApex(from, end, lift);
   });
 
   hooks.wire = (lead, plugged) => {
@@ -64,6 +70,7 @@ export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, 
 
   return {
     parts,
+    spans,
     wireAnchors,
     setValues: runtime.setValues,
     start: runtime.start,

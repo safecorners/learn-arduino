@@ -212,7 +212,7 @@ export function Workbench({ lesson, kicker, view, stage, stageFailed, overlay, l
     runner.setRig(rig);
     stage.setTick((now, dt) => runner.tick(now, dt));
     sim.current = { rig, runner, applied };
-    scene.set({ parts: rig.parts ?? {}, wireAnchors: rig.wireAnchors ?? [] });
+    scene.set({ parts: rig.parts ?? {}, spans: rig.spans ?? {}, wireAnchors: rig.wireAnchors ?? [] });
 
     return () => {
       sim.current = null;

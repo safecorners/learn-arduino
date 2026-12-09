@@ -122,7 +122,7 @@ void loop() {
 
   circuit: {
     ...servoParts(['closedAngle', 'openAngle']),
-    sonar: sonar({ trig: TRIG_PIN, echo: ECHO_PIN }, { spot: [116, 6] }),
+    sonar: sonar({ trig: TRIG_PIN, echo: ECHO_PIN }, { spot: [62, 50] }),
   },
 
   program(ctx) {

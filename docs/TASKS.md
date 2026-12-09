@@ -17,7 +17,7 @@
 | 4 | `add-day-04-light-sensor` | `feat/day-04-light-sensor` | [#5](https://github.com/safecorners/learn-arduino/pull/5) | 완료 |
 | 5 | `add-day-05-smart-streetlight` | `feat/day-05-smart-streetlight` | [#6](https://github.com/safecorners/learn-arduino/pull/6) | 완료 |
 | 6 | `add-day-06-button-debounce` | `feat/day-06-button-debounce` | | 보류 (기반과 버튼 장치까지 구현, U2 뒤에 이어감) |
-| U1 | `redesign-paper-layout` | `feat/ui-paper-layout` | | 진행 중 |
+| U1 | `redesign-paper-layout` | `feat/ui-paper-layout` | [#7](https://github.com/safecorners/learn-arduino/pull/7) | 검토 중 |
 | U2 | `add-scene-cards` | `feat/ui-scene-cards` | | 대기 |
 | 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | | 대기 |
 | 7b | `add-day-07-servo` | `feat/day-07-servo` | | 대기 |

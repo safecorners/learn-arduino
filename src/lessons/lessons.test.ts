@@ -105,7 +105,6 @@ describe('수업 목록', () => {
     const extra = units.find((unit) => unit.id === 'extra')!;
     expect(extra.lessons.map((lesson) => [lesson.id, lesson.optional])).toEqual([
       ['knob', true],
-      ['servo', true],
     ]);
     // 진도의 전체 수는 일차 묶음에 든 필수 수업의 수예요. 일차 묶음 안의 선택 활동(6일차)은 넣지 않아요.
     const required = units
@@ -216,7 +215,9 @@ describe('회로와 배선', () => {
   it.each(cases)('%s (%s): 브레드보드 보기는 꽂는 구멍이, 모듈 보기는 단자(또는 전원 레일)가 있어요', (_id, view, lesson) => {
     for (const wire of planWiring(lesson.circuit, view).wires) {
       const rail = wire.hole !== undefined && isRail(wire.hole.row);
-      expect(wire.hole !== undefined, wire.lead).toBe(view === 'breadboard' || rail);
+      // 브레드보드에 꽂지 않는 부품(서보, 건전지 팩)은 두 보기에서 단자에 꽂아요.
+      const standalone = lesson.circuit[wire.lead.split('.')[0]].footprint(view).standalone;
+      expect(wire.hole !== undefined, wire.lead).toBe(rail || (view === 'breadboard' && !standalone));
       if (wire.from) expect(isRail(wire.from.row), wire.lead).toBe(true);
     }
   });

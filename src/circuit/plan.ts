@@ -28,7 +28,7 @@ const GND_NEAR_POWER = ['GND.2', 'GND.3', 'GND.1'];
  * 회로 선언에서 점퍼선을 정해요: 어느 보드 핀에서 어디로, 무슨 색으로.
  * - GND는 장치가 디지털 핀을 쓰면 그 옆의 GND.1부터, 아니면 전원 쪽 GND.2부터 골라요.
  *   장치가 어느 쪽부터 쓸지 정해 두었으면(Footprint.ground) 그대로 따라요.
- * - 5V 선은 빨강, GND 선은 검정이고, 신호선은 장치가 정한 색(없으면 주황)이에요.
+ * - 5V(와 건전지 +) 선은 빨강, GND 선은 검정이고, 신호선은 장치가 정한 색(없으면 주황)이에요.
  * - 보드 핀 하나에는 선 하나만 꽂을 수 있어요.
  */
 export function planWiring(circuit: Circuit, view: CircuitView): WirePlan {
@@ -45,13 +45,14 @@ export function planWiring(circuit: Circuit, view: CircuitView): WirePlan {
     for (const lead of leads) {
       const id = `${name}.${lead.id}`;
       const { color, name: colorName } =
-        WIRE_COLORS[lead.net === '5V' ? 'red' : lead.net === 'GND' ? 'black' : (lead.color ?? 'orange')];
+        WIRE_COLORS[lead.net === '5V' || lead.net === 'BAT' ? 'red' : lead.net === 'GND' ? 'black' : (lead.color ?? 'orange')];
       const base = { lead: id, to: lead.to, color, colorName, note: lead.note, hole: lead.hole, part: partOf ?? name };
       if (lead.from) {
         // 레일에서 나눠 받는 선은 보드 핀을 차지하지 않아요.
         wires.push({ ...base, pin: lead.net, from: lead.from, source: startName(lead.from) });
         continue;
       }
+      if (lead.net === 'BAT') throw new Error(`${id}: 건전지 + 선은 보드 핀이 아니라 레일에서 시작해요(from).`);
       let pin: string = lead.net;
       if (lead.net === 'GND') {
         const free = gndPins.find((p) => !taken.has(p));

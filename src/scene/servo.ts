@@ -46,6 +46,8 @@ export interface Servo {
   hubTop(): THREE.Vector3;
   /** 커넥터에 눕혀 꽂은 점퍼선에서 전선이 나오는 점 (월드 좌표) */
   tail(wire: ServoWire): THREE.Vector3;
+  /** 커넥터의 구멍 (월드 좌표). 점퍼선 끝을 따로 그릴 때 여기에 -x 방향으로 꽂아요. */
+  socket(wire: ServoWire): THREE.Vector3;
   /** 신호가 점퍼선 끝에서 커넥터와 리본선을 지나 몸통까지 가는 길 (월드 좌표) */
   signalRoute(): THREE.Vector3[];
 }
@@ -128,8 +130,9 @@ function sticker(): THREE.Mesh {
 /**
  * 9g 마이크로 서보(SG90 계열). 전선 세 가닥이 3핀 커넥터로 이어지고,
  * 커넥터 반대쪽에는 보드로 갈 점퍼선 세 개가 눕혀 꽂혀 있어요.
+ * plugs가 false이면 점퍼선 끝은 그리지 않아요 (회로 계층이 점퍼선을 통째로 그릴 때).
  */
-export function createServo(): Servo {
+export function createServo({ plugs = true }: { plugs?: boolean } = {}): Servo {
   const group = new THREE.Group();
   const blue = mat.servoBlue();
   const { length, width, height } = BODY;
@@ -202,12 +205,14 @@ export function createServo(): Servo {
     const z = SLOT[key] * PITCH;
     const contact = new THREE.Mesh(new THREE.BoxGeometry(2, 0.1, 1.2), mat.metal());
     contact.position.set(CONNECTOR_X - CONNECTOR_L + 3, PITCH + 0.02, z);
+    group.add(contact);
+    if (!plugs) continue;
     const plug = new THREE.Mesh(new RoundedBoxGeometry(PLUG_L, 2.5, 2.5, 2, 0.35), mat.blackPlastic());
     plug.position.set(PLUG_X - PLUG_L / 2, WIRE_Y, z);
     const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, 2.4, 16), mat.wire(SERVO_WIRES[key].color));
     boot.rotation.z = Math.PI / 2; // 좁은 쪽이 전선 쪽(-x)을 봐요.
     boot.position.set(PLUG_X - PLUG_L - 1.2, WIRE_Y, z);
-    group.add(contact, plug, boot);
+    group.add(plug, boot);
   }
   finish(group);
 
@@ -219,6 +224,7 @@ export function createServo(): Servo {
     },
     hubTop: () => world(new THREE.Vector3(0, HORN_Y + HORN_H, 0)),
     tail: (wire) => world(new THREE.Vector3(TAIL_X, WIRE_Y, SLOT[wire] * PITCH)),
+    socket: (wire) => world(new THREE.Vector3(PLUG_X + 0.3, WIRE_Y, SLOT[wire] * PITCH)),
     signalRoute: () => [new THREE.Vector3(TAIL_X, WIRE_Y, SLOT.sig * PITCH), ...[...ribbon.sig].reverse()].map(world),
   };
 }

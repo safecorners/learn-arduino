@@ -143,3 +143,15 @@ export const DISTANCE_LOG: MeasureSpec = {
   read: readDistance,
   hint: '책을 마주 보게 세우고 10, 20, 30cm에 두면 읽은 값이 기록돼요.',
 };
+
+/** 조건식의 부등호. 원본은 `<`를 `<=`로 바꿔 보라고 해요. */
+export const COMPARE: Param = {
+  key: 'compare',
+  label: '조건식의 부등호',
+  type: 'choice',
+  value: 'lt',
+  options: [
+    { value: 'lt', label: '<', note: '측정값이 기준 거리보다 작을 때 울려요.', code: '<' },
+    { value: 'le', label: '<=', note: '측정값이 기준 거리와 같을 때도 울려요.', code: '<=' },
+  ],
+};

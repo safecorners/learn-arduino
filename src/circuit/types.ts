@@ -14,8 +14,11 @@ export type CircuitView = 'module' | 'breadboard';
 /** 화면에 보여 주는 순서 */
 export const CIRCUIT_VIEWS: readonly CircuitView[] = ['module', 'breadboard'];
 
-/** 보드 쪽 연결점: 전원(5V, GND) 또는 신호 핀(D13, A0 …). GND는 실제로 어느 GND 핀을 쓸지 배선 계획이 골라요. */
-export type Net = 'GND' | '5V' | `D${number}` | `A${number}`;
+/**
+ * 보드 쪽 연결점: 전원(5V, GND) 또는 신호 핀(D13, A0 …). GND는 실제로 어느 GND 핀을 쓸지 배선 계획이 골라요.
+ * BAT는 보드 핀이 아니라 건전지 팩의 +예요. 레일에서 시작하는 선(Lead.from)에만 써요.
+ */
+export type Net = 'GND' | '5V' | 'BAT' | `D${number}` | `A${number}`;
 
 /** 보드로 가는 점퍼선 한 가닥 */
 export interface Lead {
@@ -66,6 +69,11 @@ export interface Footprint {
    * 적으면 이 장치는 카드가 없고, 선은 그 부품의 조작 카드에 나와요.
    */
   partOf?: string;
+  /**
+   * 브레드보드에 꽂지 않는 부품이에요 (서보, 건전지 팩). 두 보기에서 같은 자리에 놓이고,
+   * 선은 브레드보드 보기에서도 구멍이 아니라 부품의 단자에 꽂혀요.
+   */
+  standalone?: boolean;
 }
 
 /** 장치가 바깥에 알리는 통로 */

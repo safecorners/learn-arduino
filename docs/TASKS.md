@@ -16,9 +16,9 @@
 | 3 | `add-day-03-pwm` | `feat/day-03-pwm` | [#4](https://github.com/safecorners/learn-arduino/pull/4) | 완료 |
 | 4 | `add-day-04-light-sensor` | `feat/day-04-light-sensor` | [#5](https://github.com/safecorners/learn-arduino/pull/5) | 완료 |
 | 5 | `add-day-05-smart-streetlight` | `feat/day-05-smart-streetlight` | [#6](https://github.com/safecorners/learn-arduino/pull/6) | 완료 |
-| 6 | `add-day-06-button-debounce` | `feat/day-06-button-debounce` | | 보류 (기반과 버튼 장치까지 구현, U2 뒤에 이어감) |
+| 6 | `add-day-06-button-debounce` | `feat/day-06-button-debounce` | | 진행 중 (U2 위로 옮겨 이어감) |
 | U1 | `redesign-paper-layout` | `feat/ui-paper-layout` | [#7](https://github.com/safecorners/learn-arduino/pull/7) | 완료 |
-| U2 | `add-scene-cards` | `feat/ui-scene-cards` | [#8](https://github.com/safecorners/learn-arduino/pull/8) | 검토 중 |
+| U2 | `add-scene-cards` | `feat/ui-scene-cards` | [#8](https://github.com/safecorners/learn-arduino/pull/8) | 완료 |
 | 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | | 대기 |
 | 7b | `add-day-07-servo` | `feat/day-07-servo` | | 대기 |
 | 8 | `add-day-08-millis-traffic` | `feat/day-08-millis-traffic` | | 대기 |
@@ -168,13 +168,13 @@ U2 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 조작
 | U1 | 목록을 접는 단추의 자리 | 위쪽 바 왼쪽(☰) | 기본안 (PR #7 머지) |
 | U1 | 패널을 접는 단추의 자리 | 3D 화면의 오른쪽 가장자리 가운데 (좁은 화면은 아래 가장자리) | 기본안 (PR #7 머지) |
 | U1 | 코드 창 | 어두운 바탕을 유지하되 따뜻한 먹색 | 기본안 (PR #7 머지) |
-| U2 | 부품이 없는 값(시간, 기준값)의 자리 | 수업 패널의 "스케치 값"(스케치 바로 위). 측정 기준값은 측정 기록 안 | 기본안 (검토 전) |
-| U2 | 카드의 자리 | 부품의 점 가까이에서 보드와 부품을 덮지 않는 빈 자리 | 기본안 (검토 전) |
-| U2 | 조작 카드가 떴을 때의 장면 | 카드가 없는 쪽으로 비켜 서고 그 안에 맞춰 작아짐. 회로 전체가 계속 보임 | 기본안 (검토 전) |
-| U2 | 처음 시점의 크기 | 장면이 가려지지 않은 자리에 다 들어오게 자동으로 맞춤 | 기본안 (검토 전) |
-| U2 | 휴대폰 폭에서 조작 카드를 열 때 | 고른 부품으로 다가가고, 닫으면 보던 시점으로 돌아감 | 기본안 (검토 전) |
-| U2 | 실행할 때의 카드 표시 | 바뀌지 않음. 가리고 싶으면 "숨김" | 기본안 (검토 전) |
-| U2 | `circuit`의 "풀어 볼 연결" | 보드의 조작 카드(USB 전원 아래) | 기본안 (검토 전) |
+| U2 | 부품이 없는 값(시간, 기준값)의 자리 | 수업 패널의 "스케치 값"(스케치 바로 위). 측정 기준값은 측정 기록 안 | 기본안 (PR #8 머지) |
+| U2 | 카드의 자리 | 부품의 점 가까이에서 보드와 부품을 덮지 않는 빈 자리 | 기본안 (PR #8 머지) |
+| U2 | 조작 카드가 떴을 때의 장면 | 카드가 없는 쪽으로 비켜 서고 그 안에 맞춰 작아짐. 회로 전체가 계속 보임 | 기본안 (PR #8 머지) |
+| U2 | 처음 시점의 크기 | 장면이 가려지지 않은 자리에 다 들어오게 자동으로 맞춤 | 기본안 (PR #8 머지) |
+| U2 | 휴대폰 폭에서 조작 카드를 열 때 | 고른 부품으로 다가가고, 닫으면 보던 시점으로 돌아감 | 기본안 (PR #8 머지) |
+| U2 | 실행할 때의 카드 표시 | 바뀌지 않음. 가리고 싶으면 "숨김" | 기본안 (PR #8 머지) |
+| U2 | `circuit`의 "풀어 볼 연결" | 보드의 조작 카드(USB 전원 아래) | 기본안 (PR #8 머지) |
 | 7 | 5V가 둘 이상 필요한 회로의 모듈 보기 | 브레드보드 전원 레일 사용 | |
 | 7 | 서보 전원 | 원본대로 외부 전원(건전지 팩)과 공통 GND | |
 | 8, 9 | 스케치 없는 `millis-concept`, `door-states` | 설명과 그림 중심 | |

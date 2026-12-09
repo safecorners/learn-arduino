@@ -25,8 +25,8 @@
 - **THEN** 스케치가 `traffic_red_blink.ino`와 같다
 
 #### Scenario: 배선
-- **WHEN** 모듈 보기에서 배선 탭을 본다
-- **THEN** 전선은 "D11 → 신호등 R"과 "GND → 신호등 GND"의 2개다
+- **WHEN** 모듈 보기에서 카드 표시를 "배선"으로 고른다
+- **THEN** 배선 카드는 "D11 ━ 신호등 R"과 "GND ━ 신호등 GND"의 2개다
 
 #### Scenario: 실행
 - **WHEN** 기본값으로 실행한다
@@ -44,8 +44,8 @@
 - **THEN** 스케치가 `traffic_sequence.ino`와 같다
 
 #### Scenario: 배선
-- **WHEN** 모듈 보기에서 배선 탭을 본다
-- **THEN** 전선은 D11 → 신호등 R, D12 → 신호등 Y, D13 → 신호등 G, GND → 신호등 GND의 4개다
+- **WHEN** 모듈 보기에서 카드 표시를 "배선"으로 고른다
+- **THEN** 배선 카드는 D11 ━ 신호등 R, D12 ━ 신호등 Y, D13 ━ 신호등 G, GND ━ 신호등 GND의 4개다
 
 #### Scenario: 실행 순서
 - **WHEN** 기본값으로 실행한다

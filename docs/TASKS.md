@@ -19,8 +19,8 @@
 | 6 | `add-day-06-button-debounce` | `feat/day-06-buttons` | [#9](https://github.com/safecorners/learn-arduino/pull/9) | 완료 |
 | U1 | `redesign-paper-layout` | `feat/ui-paper-layout` | [#7](https://github.com/safecorners/learn-arduino/pull/7) | 완료 |
 | U2 | `add-scene-cards` | `feat/ui-scene-cards` | [#8](https://github.com/safecorners/learn-arduino/pull/8) | 완료 |
-| 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | [#10](https://github.com/safecorners/learn-arduino/pull/10) | 검토 중 |
-| 7b | `add-day-07-servo` | `feat/day-07-servo` | | 대기 |
+| 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | [#10](https://github.com/safecorners/learn-arduino/pull/10) | 완료 |
+| 7b | `add-day-07-servo` | `feat/day-07-servo` | | 진행 중 |
 | 8 | `add-day-08-millis-traffic` | `feat/day-08-millis-traffic` | | 대기 |
 | 9 | `add-day-09-door-state-machine` | `feat/day-09-door` | | 대기 |
 | 10 | `add-parts-catalog` | `feat/parts-catalog` | | 대기 |
@@ -185,14 +185,14 @@ U2 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 조작
 | 6 | `millis-elapsed-time`의 값 | 간격(`interval`)과 출력 간격(`delay`). 알림 글의 "1초"는 간격을 따라 바뀜. 보드만, L LED 카드 없음 | 기본안 (PR #9 머지) |
 | 6 | 브레드보드의 GND | 버튼의 풀다운 저항도 GND 레일에. LED와 함께 쓰는 수업은 레일을 LED 쪽 점퍼선 하나로 GND에 이음(모듈 5개, 브레드보드 4개) | 기본안 (PR #9 머지) |
 | 6 | 선택 활동 `millis-interval-blink` | 6일차 묶음 안에 "선택"으로 두고 진도(18)에 넣지 않음 | 기본안 (PR #9 머지) |
-| 7 | 5V가 둘 이상 필요한 회로의 모듈 보기 | 브레드보드 전원 레일로 나눔(후방감지기의 모듈 보기만). 배선 카드에 "+ 레일", "− 레일" | 기본안 (검토 전) |
-| 7 | 거리를 바꾸는 방법 | 센서 앞의 책을 끌거나 조작 카드의 슬라이더(2~50cm, 1cm씩). 자는 1/5 축척 | 기본안 (검토 전) |
-| 7 | 응답이 없는 경우 | 책을 "비스듬히" 두거나 "치움" | 기본안 (검토 전) |
-| 7 | 측정값의 오차 | 공기 온도(0~40°C, 기본 20°C)를 따르는 소리의 속력 + 읽을 때마다 ±0.1cm. 20°C의 30cm는 29.7cm쯤 | 기본안 (검토 전) |
-| 7 | `sonar`의 측정 기록 | 실제 거리 10·20·30cm에서 읽은 값을 모음 | 기본안 (검토 전) |
-| 7 | 부저의 켜짐 신호 | 모듈의 조작 카드에서 고름(기본 HIGH일 때 울림). `BUZZER_ON`은 스케치 값, `BUZZER_OFF`는 그 반대 | 기본안 (검토 전) |
-| 7 | 소리 | 처음에는 켜짐. 도구 막대의 단추로 끄고 그 선택을 저장. 작은 음량 | 기본안 (검토 전) |
-| 7 | 후방감지기의 부등호 | 스케치 값 `<`, `<=`(기본 `<`) | 기본안 (검토 전) |
+| 7 | 5V가 둘 이상 필요한 회로의 모듈 보기 | 브레드보드 전원 레일로 나눔(후방감지기의 모듈 보기만). 배선 카드에 "+ 레일", "− 레일" | 기본안 (PR #10 머지) |
+| 7 | 거리를 바꾸는 방법 | 센서 앞의 책을 끌거나 조작 카드의 슬라이더(2~50cm, 1cm씩). 자는 1/5 축척 | 기본안 (PR #10 머지) |
+| 7 | 응답이 없는 경우 | 책을 "비스듬히" 두거나 "치움" | 기본안 (PR #10 머지) |
+| 7 | 측정값의 오차 | 공기 온도(0~40°C, 기본 20°C)를 따르는 소리의 속력 + 읽을 때마다 ±0.1cm. 20°C의 30cm는 29.7cm쯤 | 기본안 (PR #10 머지) |
+| 7 | `sonar`의 측정 기록 | 실제 거리 10·20·30cm에서 읽은 값을 모음 | 기본안 (PR #10 머지) |
+| 7 | 부저의 켜짐 신호 | 모듈의 조작 카드에서 고름(기본 HIGH일 때 울림). `BUZZER_ON`은 스케치 값, `BUZZER_OFF`는 그 반대 | 기본안 (PR #10 머지) |
+| 7 | 소리 | 처음에는 켜짐. 도구 막대의 단추로 끄고 그 선택을 저장. 작은 음량 | 기본안 (PR #10 머지) |
+| 7 | 후방감지기의 부등호 | 스케치 값 `<`, `<=`(기본 `<`) | 기본안 (PR #10 머지) |
 | 7 | 서보 전원 | 원본대로 외부 전원(건전지 팩)과 공통 GND | |
 | 8, 9 | 스케치 없는 `millis-concept`, `door-states` | 설명과 그림 중심 | |
 | 도감 | 3D로 보여 줄 부품 | 수업에서 만든 6종만 3D, 나머지는 설명과 아이콘 | |

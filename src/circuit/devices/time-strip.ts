@@ -25,7 +25,7 @@ const DRAG_STEP = 100;
  * millis()의 시간을 눈으로 보는 시간 띠예요. 보드에 잇는 부품이 아니라 선이 없고, 두 보기에서 같은 자리에 놓여요.
  * 켠 시각과 지금 시각의 깃발, 그 사이의 경과 시간 막대, 기다릴 시간이 끝나는 점선을 그려요.
  */
-export function timeStrip({ spot = [0, 58], nowKey = 'now', watch = [] }: TimeStripOptions = {}): DeviceSpec<TimeStripHandle> {
+export function timeStrip({ spot = [0, 54], nowKey = 'now', watch = [] }: TimeStripOptions = {}): DeviceSpec<TimeStripHandle> {
   const footprint: Footprint = {
     leads: [],
     legs: [],

@@ -222,7 +222,8 @@ export class Stage {
       max.set(Math.max(max.x, seen.x + halfX), Math.max(max.y, seen.y + halfY), Math.max(max.z, seen.z));
     };
     const visit = (obj: THREE.Object3D) => {
-      if (!obj.visible) return;
+      // userData.fit: 그리지 않지만 화면에 담아야 할 자리 (화면을 보는 글자가 매달리는 자리)
+      if (!obj.visible && !obj.userData.fit) return;
       if (obj instanceof THREE.Sprite) {
         // 이름표는 늘 화면을 보고 있어요.
         obj.getWorldPosition(point);

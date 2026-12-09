@@ -112,9 +112,11 @@ export function createTimeStrip(): TimeStrip {
 
   // 띠 앞에 매다는 비교식의 자리. 보이지 않고 선택 표시에도 들지 않지만, 띠의 조작 카드를 열어 확대할 때
   // 이 자리까지 화면에 담아요 (userData.reach).
-  const reach = new THREE.Mesh(new THREE.BoxGeometry(full + 24, 0.1, 12));
-  reach.position.set(12, 0, WIDTH / 2 + 6);
+  // 작은 화면에서는 글자가 커져서 더 아래로 매달려요. 그만큼 깊게 잡아요.
+  const reach = new THREE.Mesh(new THREE.BoxGeometry(full + 24, 0.1, 20));
+  reach.position.set(12, 0, WIDTH / 2 + 10);
   reach.visible = false;
+  reach.userData.fit = true;
   // 띠 묶음 밖에 두어요. 띠를 고른 표시(테두리)는 띠 묶음의 크기로 그려요.
   group.userData.reach = reach;
 
@@ -223,10 +225,10 @@ export function createTimeStrip(): TimeStrip {
       // 적어요. 화면이 작아 글자가 크게 그려져도 서로 덮지 않아요.
       const close = to - from < 45;
       if (close) {
-        say(`changedAt ${changedAt}`, CHANGED_COLOR, new THREE.Vector3(from + 7, THICK + 18.5, LANE - 2), 3.4, 20, 1);
+        say(`changedAt ${changedAt}`, CHANGED_COLOR, new THREE.Vector3(from + 7, THICK + 18.5, LANE - 2), 3.4, 22, 1);
         // 같은 높이에서 켠 시각의 이름은 왼쪽으로, 지금 시각의 이름은 오른쪽으로 뻗어서 겹치지 않아요.
         // 낮게 두면 띠 뒤쪽의 점선 이름과 부딪혀요.
-        say(`now ${now}`, NOW_COLOR, new THREE.Vector3(Math.max(to, from + 12), THICK + 18.5, LANE + 2), 3.4, 20, 0);
+        say(`now ${now}`, NOW_COLOR, new THREE.Vector3(Math.max(to, from + 12), THICK + 18.5, LANE + 2), 3.4, 22, 0);
       } else {
         say(`changedAt ${changedAt}`, CHANGED_COLOR, new THREE.Vector3(from + 3.5, THICK + 18.5, LANE - 2));
         say(`now ${now}`, NOW_COLOR, new THREE.Vector3(to + 3.5, THICK + 18.5, LANE + 2));
@@ -243,7 +245,7 @@ export function createTimeStrip(): TimeStrip {
       equation.center.set(1, 1);
       // 오른쪽 끝을 띠 끝보다 조금 더 오른쪽에 두어, 왼쪽 아래의 설명 카드와 떨어뜨려요.
       equation.position.set(LENGTH / 2 + MARGIN + 22, 0, WIDTH / 2 + 0.5);
-      keepReadable(equation, 16);
+      keepReadable(equation, 21);
       labels.add(equation);
       dynamic.push(equation);
       // 점선의 이름: 띠 뒤쪽 가장자리에서 점선의 오른쪽으로 적어요(왼쪽은 막대가 지나가요). 주황 깃발이 점선 바로 위에

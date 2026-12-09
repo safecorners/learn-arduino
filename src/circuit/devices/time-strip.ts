@@ -7,6 +7,8 @@ export interface TimeStripOptions {
   spot?: [number, number];
   /** 지금 시각을 담는 실험 값. 3D에서 주황 깃발을 끌면 이 값이 바뀌어요. */
   nowKey?: string;
+  /** 시각을 바꾸면 따라 바뀌는 부품(장치 이름). 조작 카드를 열 때 이 부품도 화면에 남겨요. */
+  watch?: string[];
 }
 
 /** 시간 띠의 조작: 수업 동작이 실험 값에서 정한 시각을 보여 줘요. */
@@ -23,7 +25,7 @@ const DRAG_STEP = 100;
  * millis()의 시간을 눈으로 보는 시간 띠예요. 보드에 잇는 부품이 아니라 선이 없고, 두 보기에서 같은 자리에 놓여요.
  * 켠 시각과 지금 시각의 깃발, 그 사이의 경과 시간 막대, 기다릴 시간이 끝나는 점선을 그려요.
  */
-export function timeStrip({ spot = [0, 66], nowKey = 'now' }: TimeStripOptions = {}): DeviceSpec<TimeStripHandle> {
+export function timeStrip({ spot = [0, 58], nowKey = 'now', watch = [] }: TimeStripOptions = {}): DeviceSpec<TimeStripHandle> {
   const footprint: Footprint = {
     leads: [],
     legs: [],
@@ -63,6 +65,7 @@ export function timeStrip({ spot = [0, 66], nowKey = 'now' }: TimeStripOptions =
           object.add(strip.group, strip.room);
           // 설명 카드의 점은 띠의 왼쪽 뒤 모서리에 찍어요. 깃발 글자와 띠 앞의 경과 시간 식을 덮지 않아요.
           strip.group.userData.anchor = new THREE.Vector3(spot[0] + strip.x(0) - 2, 1, spot[1] - 9);
+          strip.group.userData.focusWith = watch;
           view = strip;
           strip.show(state);
 

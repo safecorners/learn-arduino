@@ -41,7 +41,7 @@ export const millisConcept = circuitLesson({
     if (Number(values.now) < Number(values.changedAt)) values.now = values.changedAt;
   },
 
-  circuit: { lamp: trafficLight({ r: PINS.r.net }), clock: timeStrip() },
+  circuit: { lamp: trafficLight({ r: PINS.r.net }), clock: timeStrip({ watch: ['lamp'] }) },
 
   program({ devices }) {
     return {

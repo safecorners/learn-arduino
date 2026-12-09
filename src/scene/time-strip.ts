@@ -16,18 +16,18 @@ const WIDTH = 22;
 const THICK = 1;
 const MARGIN = 11;
 /** 띠 위에 적는 눈금 숫자의 높이와 자리(띠 뒤쪽 가장자리에서의 거리). 숫자는 띠의 앞쪽에 적어서 깃발과 막대에 가려지지 않아요. */
-const NUMBER_H = 5.6;
+const NUMBER_H = 6.1;
 const NUMBER_AT = WIDTH - 3.6;
 /** 막대와 깃발이 서는 줄(z). 띠의 뒤쪽 절반이에요. */
 const LANE = -4.5;
-/** 점선의 이름을 적는 줄(z): 막대 줄과 눈금 숫자 사이 */
-const DASH_NAME_AT = 1.6;
 /** 띠 앞 바닥에 적는 경과 시간 식의 글자 높이 */
 const EQUATION_H = 5.2;
 /** 경과 시간 막대의 높이 */
 const BAR_H = 2.2;
 const BAR_W = 6;
 
+/** 기다릴 시간이 끝나는 자리(점선과 그 이름). 깃발, 막대와 다른 색이라 따로 보여요. */
+const DEADLINE_COLOR = '#7a4bb0';
 const CHANGED_COLOR = '#1f7f77';
 const NOW_COLOR = '#d9822b';
 const WAITING = '#3aa99f';
@@ -116,7 +116,7 @@ export function createTimeStrip(): TimeStrip {
   const dash = new THREE.Group();
   // 앞쪽의 눈금 숫자는 덮지 않게, 띠의 뒤쪽에서 막대 앞까지만 그어요.
   for (let i = 0; i * 2.65 <= WIDTH / 2 + LANE + BAR_W / 2 - 1; i++) {
-    const piece = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 1.6), mat.flat('#3a2f22'));
+    const piece = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 1.7), mat.flat(DEADLINE_COLOR));
     piece.position.set(0, THICK + 0.15, -WIDTH / 2 + 1.4 + i * 2.65);
     dash.add(piece);
   }
@@ -161,22 +161,34 @@ export function createTimeStrip(): TimeStrip {
   // 떠 있는 글자는 비스듬한 띠의 가장자리나 설명 카드와 겹쳐요.
   let floor: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
   /** lines를 바닥에 적어요. 왼쪽 끝이 left, 앞뒤 가운데가 z예요. 돌려받은 너비로 자리를 다시 맞출 수 있어요. */
-  const writeFloor = (lines: { text: string; color: string; size: number }[], left: number, z: number, align: 'left' | 'center' = 'left', y = 0.08) => {
+  /** tail: 줄 끝에 다른 색으로 이어 적는 글자 */
+  const writeFloor = (
+    lines: { text: string; color: string; size: number; tail?: { text: string; color: string } }[],
+    left: number,
+    z: number,
+    align: 'left' | 'center' = 'left',
+    y = 0.08,
+  ) => {
     const s = 24;
     const measure = document.createElement('canvas').getContext('2d')!;
-    const widths = lines.map(({ text, size }) => {
+    const widths = lines.map(({ text, size, tail }) => {
       measure.font = `800 ${size * s}px ${FONT}`;
-      return measure.measureText(text).width / s;
+      return measure.measureText(text + (tail?.text ?? '')).width / s;
     });
     const w = Math.max(...widths) + 2;
     const h = lines.reduce((sum, line) => sum + line.size * 1.3, 0) + 1;
     const map = canvasTexture(w, h, s, (g) => {
       g.textBaseline = 'middle';
       let y = 0.5;
-      lines.forEach(({ text, color, size }, i) => {
+      lines.forEach(({ text, color, size, tail }, i) => {
         g.font = `800 ${size * s}px ${FONT}`;
         g.fillStyle = color;
-        g.fillText(text, align === 'center' ? (w - widths[i]) / 2 * s : s, (y + size * 0.65) * s);
+        const from = align === 'center' ? ((w - widths[i]) / 2) * s : s;
+        g.fillText(text, from, (y + size * 0.65) * s);
+        if (tail) {
+          g.fillStyle = tail.color;
+          g.fillText(tail.text, from + g.measureText(text).width, (y + size * 0.65) * s);
+        }
         y += size * 1.3;
       });
     });
@@ -232,7 +244,9 @@ export function createTimeStrip(): TimeStrip {
       const close = to - from < 45;
       if (close) {
         say(`changedAt ${changedAt}`, CHANGED_COLOR, new THREE.Vector3(from + 7, THICK + 18.5, LANE - 2), 3.4, 20, 1);
-        say(`now ${now}`, NOW_COLOR, new THREE.Vector3(to + 8.5, THICK + 10.5, LANE + 2), 3.4, 20, 0);
+        // 같은 높이에서 켠 시각의 이름은 왼쪽으로, 지금 시각의 이름은 오른쪽으로 뻗어서 겹치지 않아요.
+        // 낮게 두면 띠 뒤쪽의 점선 이름과 부딪혀요.
+        say(`now ${now}`, NOW_COLOR, new THREE.Vector3(Math.max(to, from + 12), THICK + 18.5, LANE + 2), 3.4, 20, 0);
       } else {
         say(`changedAt ${changedAt}`, CHANGED_COLOR, new THREE.Vector3(from + 3.5, THICK + 18.5, LANE - 2));
         say(`now ${now}`, NOW_COLOR, new THREE.Vector3(to + 3.5, THICK + 18.5, LANE + 2));
@@ -240,15 +254,28 @@ export function createTimeStrip(): TimeStrip {
       // 띠 앞 바닥의 식: 지난 시간과 기다릴 시간의 비교 (코드의 if와 같아요)
       // 띠 앞 바닥: 지난 시간과 기다릴 시간의 비교 (코드의 if와 같아요)
       const { mesh, w, h } = writeFloor(
-        [{ text: `now − changedAt = ${elapsed}ms ${passed ? '≥' : '<'} ${wait}ms`, color: passed ? '#5b5147' : '#1f6f68', size: EQUATION_H }],
+        // 기다릴 시간은 점선과 같은 색이에요.
+        [
+          {
+            text: `now − changedAt = ${elapsed}ms ${passed ? '≥' : '<'} `,
+            color: passed ? '#5b5147' : '#1f6f68',
+            size: EQUATION_H,
+            tail: { text: `${wait}ms`, color: DEADLINE_COLOR },
+          },
+        ],
         0,
         0,
       );
       // 왼쪽 끝을 켠 시각에 맞추되, 띠의 길이 안에 들어오게 해요. 띠 밖으로 나가면 띠를 확대할 때 장면이 그만큼 작아져요.
       const left = Math.max(-LENGTH / 2 - MARGIN, Math.min(from - 2, LENGTH / 2 + MARGIN - w));
       mesh.position.set(left + w / 2, 0.08, WIDTH / 2 + h / 2 + 1.5);
-      // 점선의 이름: 띠 위, 막대 줄과 눈금 숫자 사이의 빈 줄에 (깃발과 막대는 그 뒤에 있어서 가리지 않아요)
-      if (dash.visible) writeFloor([{ text: `changedAt + ${wait}`, color: '#3a2f22', size: 4.2 }], x(end), DASH_NAME_AT, 'center', THICK + 0.06);
+      // 점선의 이름: 띠 뒤쪽 가장자리에서 점선의 오른쪽으로 적어요(왼쪽은 막대가 지나가요). 주황 깃발이 점선 바로 위에
+      // 서 있으면 깃발 머리 너머에서 시작해요. 띠의 끝 가까이에서만 왼쪽으로 적어요.
+      if (dash.visible) {
+        const left = end > STRIP_MS - 1800;
+        const gap = now >= end - 200 && now <= end + 800 ? 8 : 1;
+        say(`changedAt + ${wait}`, DEADLINE_COLOR, new THREE.Vector3(x(end) + (left ? -1 : gap), THICK, -WIDTH / 2 - 2), 3.2, 18, left ? 1 : 0);
+      }
     },
     dispose() {
       clear();

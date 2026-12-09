@@ -25,6 +25,7 @@ const GND_NEAR_POWER = ['GND.2', 'GND.3', 'GND.1'];
 /**
  * 회로 선언에서 점퍼선을 정해요: 어느 보드 핀에서 어디로, 무슨 색으로.
  * - GND는 장치가 디지털 핀을 쓰면 그 옆의 GND.1부터, 아니면 전원 쪽 GND.2부터 골라요.
+ *   장치가 어느 쪽부터 쓸지 정해 두었으면(Footprint.ground) 그대로 따라요.
  * - 5V 선은 빨강, GND 선은 검정이고, 신호선은 장치가 정한 색(없으면 주황)이에요.
  * - 보드 핀 하나에는 선 하나만 꽂을 수 있어요.
  */
@@ -34,9 +35,10 @@ export function planWiring(circuit: Circuit, view: CircuitView): WirePlan {
   const intros: string[] = [];
 
   for (const [name, spec] of Object.entries(circuit)) {
-    const { leads, intro } = spec.footprint(view);
+    const { leads, intro, ground } = spec.footprint(view);
     if (intro) intros.push(intro);
-    const gndPins = leads.some((lead) => isDigital(lead.net)) ? GND_NEAR_DIGITAL : GND_NEAR_POWER;
+    const side = ground ?? (leads.some((lead) => isDigital(lead.net)) ? 'digital' : 'power');
+    const gndPins = side === 'digital' ? GND_NEAR_DIGITAL : GND_NEAR_POWER;
 
     for (const lead of leads) {
       const id = `${name}.${lead.id}`;

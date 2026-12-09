@@ -51,6 +51,26 @@ describe('checkBreadboard', () => {
     expect(kinds([wire('led', 'D13', 10, 'f'), leads[1]], legs)).toContain('floating');
   });
 
+  it('쓰지 않는 다리는 혼자 꽂혀 있어도 잘못이 아니에요', () => {
+    // 택트 스위치: 5V는 아래쪽 왼쪽 다리에, 7번 핀과 풀다운 저항은 위쪽 오른쪽 다리에
+    const button: Leg[] = [
+      { part: '택트 스위치', holes: [h(5, 'f'), h(7, 'e')], spare: [h(5, 'e'), h(7, 'f')] },
+      { part: '10kΩ 저항', holes: [h(7, 'b'), h(7, 'top-')] },
+    ];
+    const wires = [wire('vcc', '5V', 5, 'h'), wire('s', 'D7', 7, 'd'), wire('gnd', 'GND', 8, 'top-')];
+    expect(checkBreadboard({ button: fakeDevice(wires, button) })).toEqual([]);
+    // spare로 알리지 않으면 뜬 다리예요.
+    const all: Leg[] = [{ part: '택트 스위치', holes: [h(5, 'f'), h(7, 'e'), h(5, 'e'), h(7, 'f')] }, button[1]];
+    expect(kinds(wires, all)).toEqual(['floating', 'floating']);
+  });
+
+  it('쓰지 않는 다리의 구멍에 다른 것을 꽂으면 겹친 구멍이에요', () => {
+    const button: Leg[] = [{ part: '택트 스위치', holes: [h(5, 'f'), h(7, 'e')], spare: [h(5, 'e'), h(7, 'f')] }];
+    const wires = [wire('vcc', '5V', 5, 'h'), wire('s', 'D7', 7, 'd')];
+    expect(kinds(wires, button)).toEqual([]);
+    expect(kinds([wires[0], wire('s', 'D7', 7, 'd'), wire('x', 'D7', 5, 'e')], button)).toContain('taken');
+  });
+
   it('여러 장치를 함께 검사해요', () => {
     const issues = checkBreadboard({
       a: fakeDevice(leads, legs),

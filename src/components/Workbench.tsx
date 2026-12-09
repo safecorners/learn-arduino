@@ -7,6 +7,7 @@ import type { CircuitView } from '@/circuit/types';
 import { partsOf, stageViewOf, wiringOf } from '@/circuit/views';
 import {
   defaults,
+  holdKeys,
   isCircuitLesson,
   type Lesson,
   type Rig,
@@ -39,17 +40,32 @@ interface Sim {
   applied: Values;
 }
 
-/** 수업의 실험 값. 기본값 위에 사용자가 바꿔 둔 값(localStorage)을 덮어써요. */
+const NOT_HELD: Values = {};
+
+/**
+ * 수업의 실험 값. 기본값 위에 사용자가 바꿔 둔 값(localStorage)을 덮어써요.
+ * 누르고 있는 동안만 참인 값(버튼)은 저장하지 않고 이 화면에만 둬요.
+ */
 function useLessonValues(lesson: Lesson) {
   const stored = usePersistent(savedValues)[lesson.id];
-  const values = useMemo<Values>(() => ({ ...defaults(lesson), ...stored }), [lesson, stored]);
+  const [held, setHeld] = useState<Values>(NOT_HELD);
+  const holds = useMemo(() => new Set(holdKeys(lesson)), [lesson]);
+  const values = useMemo<Values>(() => ({ ...defaults(lesson), ...stored, ...held }), [lesson, stored, held]);
 
   /** 값을 바꾸고, 맞물린 값까지 고친 결과를 돌려줘요. */
   function setValue(key: string, value: Value): Values {
     const next = { ...values, [key]: value };
     lesson.constrain?.(next, key);
-    savedValues.set({ ...savedValues.get(), [lesson.id]: next });
+    savedValues.set({
+      ...savedValues.get(),
+      [lesson.id]: Object.fromEntries(Object.entries(next).filter(([name]) => !holds.has(name))),
+    });
     return next;
+  }
+
+  /** 누르거나 뗐어요. 같은 값을 다시 알리면 아무 일도 없어요. */
+  function hold(key: string, value: Value): void {
+    setHeld((now) => ((now[key] ?? false) === value ? now : { ...now, [key]: value }));
   }
 
   /** 적어 준 값만 기본값으로 되돌려요. 조작 카드와 스케치 값이 각자 자기 값을 되돌려요. */
@@ -60,10 +76,14 @@ function useLessonValues(lesson: Lesson) {
       next[key] = base[key];
       lesson.constrain?.(next, key);
     }
-    savedValues.set({ ...savedValues.get(), [lesson.id]: next });
+    savedValues.set({
+      ...savedValues.get(),
+      [lesson.id]: Object.fromEntries(Object.entries(next).filter(([name]) => !holds.has(name))),
+    });
+    if (keys.some((key) => holds.has(key))) setHeld(NOT_HELD);
   }
 
-  return { values, setValue, reset };
+  return { values, setValue, hold, isHold: (key: string) => holds.has(key), reset };
 }
 
 interface WorkbenchProps {
@@ -92,7 +112,7 @@ interface WorkbenchProps {
  * 수업마다 key를 달리해서 새로 만들기 때문에, 탭이나 실행 상태 같은 것은 수업을 옮기면 처음으로 돌아가요.
  */
 export function Workbench({ lesson, kicker, view, stage, stageFailed, overlay, labels, pins, open, onStarted }: WorkbenchProps) {
-  const { values, setValue, reset } = useLessonValues(lesson);
+  const { values, setValue, hold, isHold, reset } = useLessonValues(lesson);
   const [runState, setRunState] = useState<RunState>('idle');
   const [flash, setFlash] = useState<Flash | null>(null);
   const [serial] = useState(() => createStore<SerialLine[]>(NO_LINES));
@@ -217,10 +237,12 @@ export function Workbench({ lesson, kicker, view, stage, stageFailed, overlay, l
   }, [values]);
 
   function handleChange(key: string, value: Value) {
+    changed.current = key;
+    // 누르는 값(버튼)은 스케치를 바꾸지 않아요.
+    if (isHold(key)) return hold(key, value);
     const before = new Set(sketchLines(lesson, values));
     const after = sketchLines(lesson, setValue(key, value));
     const newLines = after.flatMap((text, i) => (before.has(text) ? [] : [i]));
-    changed.current = key;
     setFlash((now) => ({ key, seq: (now?.seq ?? 0) + 1, newLines }));
   }
 

@@ -2,8 +2,8 @@ import type { SimIO } from '../lessons/types';
 import type { DeviceSpec, Footprint, Lead, Leg } from './types';
 
 /** 테스트용 장치: 정해 준 선과 다리만 가진, 아무 일도 하지 않는 장치예요. */
-export function fakeDevice(leads: Lead[], legs: Leg[] = []): DeviceSpec<null> {
-  const footprint: Footprint = { leads, legs, intro: '' };
+export function fakeDevice(leads: Lead[], legs: Leg[] = [], more: Partial<Footprint> = {}): DeviceSpec<null> {
+  const footprint: Footprint = { leads, legs, intro: '', ...more };
   return {
     footprint: () => footprint,
     create: () => ({ handle: null, reset() {}, build: () => null }),

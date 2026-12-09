@@ -162,15 +162,118 @@ describe('createProgram', () => {
     expect(sim.lines).toEqual(['one#0', 'wait#0']);
   });
 
-  it('기다리지 않는 loop()는 마지막으로 실행한 줄을 보여 줘요', () => {
-    const sim = run({
-      loop(a) {
-        a.line('first');
-        a.line('second');
-      },
+  describe('기다리지 않는 loop()의 실행 줄', () => {
+    /** 같은 줄을 잇달아 알린 것은 한 번으로 쳐요 (화면도 그렇게 해요). */
+    const distinct = (lines: string[]) => lines.filter((line, i) => line !== lines[i - 1]);
+
+    it('처음에는 setup()과 첫 바퀴의 줄을 차례로 보여 주고, 그 뒤로는 마지막 줄에 머물러요', () => {
+      const sim = run({
+        setup(a) {
+          a.line('begin');
+        },
+        loop(a) {
+          a.line('first');
+          a.line('second');
+        },
+      });
+      sim.advance(16);
+      expect(distinct(sim.lines)).toEqual(['begin#0']);
+      sim.advance(120);
+      expect(distinct(sim.lines)).toEqual(['begin#0', 'first#0']);
+      sim.advance(1000);
+      expect(distinct(sim.lines)).toEqual(['begin#0', 'first#0', 'second#0']);
+      expect(sim.lines.at(-1)).toBe('second#0');
     });
-    sim.advance(16);
-    expect(new Set(sim.lines)).toEqual(new Set(['second#0']));
+
+    it('평소와 다른 길로 간 바퀴는 평소에 지나지 않던 줄을 차례로 보여 주고 마지막 줄로 돌아가요', () => {
+      let pressed = false;
+      let passes = 0;
+      const sim = run({
+        loop(a) {
+          passes++;
+          a.line('read');
+          if (pressed) {
+            pressed = false;
+            a.line('toggle');
+            a.line('write');
+          }
+          a.line('remember');
+        },
+      });
+      sim.advance(600);
+      expect(sim.lines.at(-1)).toBe('remember#0');
+
+      sim.lines.length = 0;
+      passes = 0;
+      pressed = true;
+      sim.advance(16);
+      expect(distinct(sim.lines)).toEqual(['toggle#0']);
+      sim.advance(128);
+      expect(distinct(sim.lines)).toEqual(['toggle#0', 'write#0']);
+      sim.advance(256);
+      expect(distinct(sim.lines)).toEqual(['toggle#0', 'write#0', 'remember#0']);
+      // 줄을 보여 주는 동안에도 코드는 1ms마다 한 바퀴씩 돌았어요.
+      expect(passes).toBeGreaterThanOrEqual(399);
+    });
+
+    it('같은 길이 이어지면 그 길이 새 평소가 돼요', () => {
+      let mode = 'a';
+      const sim = run({
+        loop(a) {
+          a.line('top');
+          if (mode === 'a') a.line('a1');
+          else {
+            a.line('b1');
+            a.line('b2');
+          }
+        },
+      });
+      sim.advance(600);
+      expect(sim.lines.at(-1)).toBe('a1#0');
+
+      sim.lines.length = 0;
+      mode = 'b';
+      sim.advance(600);
+      // 새 길의 줄을 한 번 지난 뒤로는 그 길의 마지막 줄에 머물러요.
+      expect(distinct(sim.lines)).toEqual(['b1#0', 'b2#0']);
+
+      sim.lines.length = 0;
+      mode = 'a';
+      sim.advance(600);
+      expect(distinct(sim.lines)).toEqual(['a1#0']);
+    });
+
+    it('보여 줄 줄이 3초 넘게 밀리면 새로 생긴 줄은 보여 주지 않아요', () => {
+      let events = 0;
+      let pass = 0;
+      const sim = run({
+        loop(a) {
+          a.line('idle');
+          // 한 바퀴 걸러 한 번씩, 다섯 줄짜리 사건이 100번 일어나요 (모두 보여 주려면 60초가 걸려요).
+          if (pass++ % 2 === 1 && events < 100) {
+            events++;
+            for (let i = 1; i <= 5; i++) a.line(`event${i}`);
+          }
+        },
+      });
+      sim.advance(20_000);
+      expect(events).toBe(100);
+      const shown = sim.lines.filter((line, i) => line === 'event1#0' && sim.lines[i - 1] !== line).length;
+      expect(shown).toBeGreaterThanOrEqual(5);
+      expect(shown).toBeLessThanOrEqual(7);
+      expect(sim.lines.at(-1)).toBe('idle#0');
+    });
+
+    it('기다리는 loop()의 실행 줄은 그대로예요', () => {
+      const sim = run({
+        *loop(a) {
+          a.line('one');
+          yield* a.delay(1000, 'wait');
+        },
+      });
+      sim.advance(2500);
+      expect(sim.lines).toEqual(['one#0', 'wait#0', 'one#0', 'wait#0', 'one#0', 'wait#0']);
+    });
   });
 
   it('로그는 실행한 순서대로 남아요', () => {

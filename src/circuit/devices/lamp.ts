@@ -118,7 +118,8 @@ const RAIL_STEP = 4;
 /** 브레드보드 위쪽 가장자리의 GND 레일(−). 디지털 핀 줄과 가까운 쪽이에요. */
 const GND_RAIL = 'top-';
 
-function railHole(col: number): Hole {
+/** GND 레일의 구멍. 레일의 빈칸이면 오류예요. */
+export function railHole(col: number): Hole {
   const hole: Hole = { col, row: GND_RAIL };
   if (!holeExists(hole)) throw new Error(`GND 레일의 ${col}칸에는 구멍이 없어요. 시작하는 칸(at)을 옮겨 주세요.`);
   return hole;

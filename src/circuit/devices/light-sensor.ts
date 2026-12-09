@@ -4,6 +4,7 @@ import type { Hole } from '../../scene/grid';
 import { createLightSensorModule, type LightSensorPin } from '../../scene/modules';
 import { createResistor } from '../../scene/parts';
 import type { Values } from '../../lessons/types';
+import { seeded } from '../../sim/random';
 import { pinLabel } from '../pins';
 import type { BuildEnv, DeviceSpec, Footprint, Net } from '../types';
 
@@ -36,16 +37,7 @@ export function lightOn(ambient: number, cover: number): number {
  */
 export const levelOf = (light: number) => Math.round(1010 * Math.min(1, Math.max(0, light)) ** 0.55);
 
-/** 씨앗이 정해진 난수(mulberry32). 테스트에서도 같은 흔들림이 나와요. */
-function noiseSource(seed: number) {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+/** 흔들림의 씨앗. 정해져 있어서 테스트에서도 같은 흔들림이 나와요. */
 const SEED = 20261208;
 
 export interface LightSensorOptions {
@@ -145,7 +137,7 @@ export function lightSensor(
       let cover = 0;
       let ambient: number = AMBIENT.room;
       let torch = false;
-      let noise = noiseSource(SEED);
+      let noise = seeded(SEED);
       /** 3D 부품을 만든 뒤에 생겨요: 지금 값을 부품에 옮겨요. */
       let show: (() => void) | null = null;
 
@@ -164,7 +156,7 @@ export function lightSensor(
           },
         },
         reset() {
-          noise = noiseSource(SEED);
+          noise = seeded(SEED);
         },
         setValues(values: Values) {
           cover = Math.min(100, Math.max(0, Number(values[coverKey] ?? 0))) / 100;

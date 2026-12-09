@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { overlayMaterial } from './callout';
+import { createTextSprite, keepReadable, overlayMaterial } from './callout';
 import { PITCH } from './grid';
 import { canvasTexture, mat } from './materials';
 import { finish } from './util';
@@ -199,7 +199,6 @@ export function createRuler(lengthCm: number): THREE.Group {
       g.moveTo(0, y);
       g.lineTo(tick * s, y);
       g.stroke();
-      if (cm % 10 === 0 && cm > 0) g.fillText(String(cm), 5 * s, y);
     }
     g.font = `500 ${1.7 * s}px ui-sans-serif, system-ui, sans-serif`;
     g.fillText('cm · 1/5', 5 * s, (lengthCm * RULER_SCALE + 4) * s);
@@ -212,6 +211,22 @@ export function createRuler(lengthCm: number): THREE.Group {
   ruler.position.set(RULER_W / 2 + 6, RULER_T / 2, length / 2 - 1);
   group.add(ruler);
   finish(group);
+  return group;
+}
+
+/**
+ * 자의 10cm마다 숫자. 자와 같은 자리에 놓고 Stage.overlay에 넣어요.
+ * 멀리서 볼 때도 읽을 수 있는 크기를 지켜요.
+ */
+export function createRulerLabels(lengthCm: number): THREE.Group {
+  const group = new THREE.Group();
+  for (let cm = 10; cm <= lengthCm; cm += 10) {
+    const label = createTextSprite(String(cm), 3.4, '#3a2f22');
+    label.position.set(6 + 8.5, RULER_T + 0.4, cm * RULER_SCALE);
+    label.renderOrder = 2;
+    keepReadable(label, 15);
+    group.add(label);
+  }
   return group;
 }
 

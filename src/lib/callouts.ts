@@ -57,6 +57,8 @@ const DOT = 10; // 점이 차지하는 자리의 반지름
 const SPACE = 8; // 이름표와 이름표 사이
 /** 점에서 이름표까지의 거리. 가까운 자리부터 살펴봐요. */
 const REACH = [18, 44, 76, 114, 160, 214, 276, 346, 424];
+/** 이보다 긴 점선은 더 꺼려요 (px) */
+const FAR_LINE = 200;
 /** 살펴보는 방향의 수 (한 바퀴를 고르게 나눠요) */
 const TURNS = 24;
 
@@ -239,6 +241,8 @@ export function layoutCallouts(items: readonly CalloutItem[], space: CalloutArea
         if (length < DOT) continue;
 
         let cost = length;
+        // 아주 먼 이름표는 어느 점의 것인지 따라가기 어려워요. 멀수록 더 꺼려요.
+        if (length > FAR_LINE) cost += (length - FAR_LINE) * 1.5;
         // 위쪽을 조금 더 좋아하고, 아래쪽을 조금 덜 좋아해요.
         cost += (dy + 1) * 9;
         const spaced = grow(rect, SPACE / 2);

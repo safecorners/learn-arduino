@@ -95,7 +95,14 @@ function shapesOf(stage: Stage, scene: SimScene, parts: readonly PartInfo[]): Sh
       info.id === 'board'
         ? new THREE.Vector3(box.min.x + size.x * 0.1, box.max.y, box.max.z - size.z * 0.1)
         : info.id === 'breadboard'
-          ? new THREE.Vector3(box.max.x - size.x * 0.08, box.max.y, box.max.z - size.z * 0.12)
+          ? freeCorner(
+              [
+                new THREE.Vector3(box.max.x - size.x * 0.08, box.max.y, box.max.z - size.z * 0.12),
+                new THREE.Vector3(box.min.x + size.x * 0.08, box.max.y, box.max.z - size.z * 0.12),
+              ],
+              Object.entries(scene.spans ?? scene.parts).flatMap(([id, part]) => (id === info.id ? [] : [part])),
+              box,
+            )
           : ((object.userData.anchor as THREE.Vector3 | undefined)?.clone() ?? new THREE.Vector3(centre.x, box.max.y, centre.z));
     return [{ info, object, box, room, vital, anchor }];
   });
@@ -177,7 +184,11 @@ export function StageOverlay({
 
   /** 배선 카드가 되도록 덮지 않을 부품의 자리 (보드와 브레드보드, 보드 위의 부분은 빼요) */
   const partRooms = useMemo(
-    () => shapes.filter(({ info }) => !BACKDROPS.has(info.id) && !info.onBoard).map(({ box, room }) => room ?? box),
+    // 몸통과 지켜봐야 할 표시(각도판)만 피해요. 자와 책 위에는 올라가도 돼요 (센서 앞이 넓게 막히지 않게).
+    () =>
+      shapes
+        .filter(({ info }) => !BACKDROPS.has(info.id) && !info.onBoard)
+        .flatMap(({ box, vital }) => (vital ? [box, vital] : [box])),
     [shapes],
   );
 
@@ -443,4 +454,24 @@ export function StageOverlay({
       ) : null}
     </>
   );
+}
+
+/**
+ * 후보 가운데 다른 부품이 올라앉지 않은 첫 자리. 모두 막혔으면 첫 자리예요.
+ * 브레드보드 앞에 센서를 세워 둔 수업에서, 브레드보드의 점이 센서의 점 옆에 찍히지 않게 해요.
+ */
+function freeCorner(spots: THREE.Vector3[], others: THREE.Object3D[], ground: THREE.Box3): THREE.Vector3 {
+  // 브레드보드에 꽂혀 그 안에 다 들어가는 부품은 세지 않아요. 바깥까지 나온 부품만 셉니다.
+  const inside = (b: THREE.Box3) => b.min.x >= ground.min.x && b.max.x <= ground.max.x && b.min.z >= ground.min.z && b.max.z <= ground.max.z;
+  const boxes = others
+    .map((other) => new THREE.Box3().setFromObject(other))
+    .filter((b) => !b.isEmpty() && !inside(b))
+    .map((b) => {
+      b.expandByScalar(8);
+      // 앞쪽 위에서 내려다보니, 높이 선 부품은 바로 뒤의 자리까지 가려요.
+      b.min.z -= b.max.y * 0.8;
+      return b;
+    });
+  const free = spots.find((spot) => !boxes.some((b) => spot.x >= b.min.x && spot.x <= b.max.x && spot.z >= b.min.z && spot.z <= b.max.z));
+  return free ?? spots[0];
 }

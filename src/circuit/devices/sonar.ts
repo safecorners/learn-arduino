@@ -3,6 +3,7 @@ import type { Hole } from '../../scene/grid';
 import {
   createBook,
   createRuler,
+  createRulerLabels,
   createSonarModule,
   createSonarWaves,
   RULER_SCALE,
@@ -211,6 +212,9 @@ export function sonar(
           const ruler = createRuler(DISTANCE.max);
           // 자는 책의 오른쪽 옆에 놓여요.
           ruler.position.set(sensor.group.position.x + 11, 0, front);
+          const rulerLabels = createRulerLabels(DISTANCE.max);
+          rulerLabels.position.copy(ruler.position);
+          buildEnv.overlay(rulerLabels);
           const book = createBook();
           object.add(ruler, book);
 

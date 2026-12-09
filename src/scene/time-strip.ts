@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createTextSprite, FONT, keepReadable } from './callout';
+import { createTextSprite, keepReadable } from './callout';
 import { canvasTexture, mat } from './materials';
 import { finish } from './util';
 
@@ -96,12 +96,6 @@ export function createTimeStrip(): TimeStrip {
       g.lineTo(px, (NUMBER_AT - NUMBER_H / 2 - 0.6) * s);
       g.stroke();
     }
-    // 2초마다 숫자(ms): 띠 위에 적어서, 떠 있는 깃발 글자와 겹치지 않아요.
-    g.fillStyle = '#3a2f22';
-    g.font = `700 ${NUMBER_H * s}px ${FONT}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    for (let ms = 0; ms <= STRIP_MS; ms += 2000) g.fillText(String(ms), (MARGIN + (ms / 1000) * PER_SECOND) * s, NUMBER_AT * s);
   });
   const strip = new THREE.Mesh(
     new THREE.BoxGeometry(full, THICK, WIDTH),
@@ -119,6 +113,15 @@ export function createTimeStrip(): TimeStrip {
   reach.userData.fit = true;
   // 띠 묶음 밖에 두어요. 띠를 고른 표시(테두리)는 띠 묶음의 크기로 그려요.
   group.userData.reach = reach;
+
+  // 2초마다 숫자(ms): 띠 앞쪽 줄에 화면을 보는 글자로 세워요. 바닥에 눕힌 글자는 작은 화면에서 너무 작아져요.
+  for (let ms = 0; ms <= STRIP_MS; ms += 2000) {
+    const number = createTextSprite(String(ms), NUMBER_H, '#3a2f22');
+    number.center.set(0.5, 0.5);
+    number.position.set(x(ms), THICK, NUMBER_AT - WIDTH / 2 - 1.5);
+    keepReadable(number, 17);
+    labels.add(number);
+  }
 
   // 오른쪽 끝의 단위
   const unit = createTextSprite('millis() (ms)', 3, '#6b5f4f');
@@ -225,10 +228,10 @@ export function createTimeStrip(): TimeStrip {
       // 적어요. 화면이 작아 글자가 크게 그려져도 서로 덮지 않아요.
       const close = to - from < 45;
       if (close) {
-        say(`changedAt ${changedAt}`, CHANGED_COLOR, new THREE.Vector3(from + 7, THICK + 18.5, LANE - 2), 3.4, 22, 1);
+        say(`changedAt ${changedAt}`, CHANGED_COLOR, new THREE.Vector3(from + 7, THICK + 18.5, LANE - 2), 5.4, 18, 1);
         // 같은 높이에서 켠 시각의 이름은 왼쪽으로, 지금 시각의 이름은 오른쪽으로 뻗어서 겹치지 않아요.
         // 낮게 두면 띠 뒤쪽의 점선 이름과 부딪혀요.
-        say(`now ${now}`, NOW_COLOR, new THREE.Vector3(Math.max(to, from + 12), THICK + 18.5, LANE + 2), 3.4, 22, 0);
+        say(`now ${now}`, NOW_COLOR, new THREE.Vector3(Math.max(to, from + 12), THICK + 18.5, LANE + 2), 5.4, 18, 0);
       } else {
         say(`changedAt ${changedAt}`, CHANGED_COLOR, new THREE.Vector3(from + 3.5, THICK + 18.5, LANE - 2));
         say(`now ${now}`, NOW_COLOR, new THREE.Vector3(to + 3.5, THICK + 18.5, LANE + 2));

@@ -66,7 +66,7 @@ export function timeStrip({ spot = [0, 54], nowKey = 'now', watch = [] }: TimeSt
           object.add(strip.group, strip.room, strip.reach);
           // 설명 카드의 점은 띠의 왼쪽 끝, 숫자 줄에서 0의 왼쪽에 찍어요. 깃발 이름과 눈금 숫자, 띠 앞의 식을 덮지 않고,
           // 아래의 설명 카드로 가는 점선도 0을 지나지 않아요.
-          strip.group.userData.anchor = new THREE.Vector3(spot[0] + strip.x(0) - 8, 1, spot[1] + 7);
+          strip.group.userData.anchor = new THREE.Vector3(spot[0] + strip.x(0) - 9.5, 1, spot[1] + 7);
           strip.group.userData.focusWith = watch;
           strip.group.userData.wide = true;
           view = strip;

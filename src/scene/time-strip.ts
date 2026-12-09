@@ -112,8 +112,8 @@ export function createTimeStrip(): TimeStrip {
 
   // 띠 앞에 매다는 비교식의 자리. 보이지 않고 선택 표시에도 들지 않지만, 띠의 조작 카드를 열어 확대할 때
   // 이 자리까지 화면에 담아요 (userData.reach).
-  const reach = new THREE.Mesh(new THREE.BoxGeometry(full + 10, 0.1, 12));
-  reach.position.set(5, 0, WIDTH / 2 + 6);
+  const reach = new THREE.Mesh(new THREE.BoxGeometry(full + 24, 0.1, 12));
+  reach.position.set(12, 0, WIDTH / 2 + 6);
   reach.visible = false;
   // 띠 묶음 밖에 두어요. 띠를 고른 표시(테두리)는 띠 묶음의 크기로 그려요.
   group.userData.reach = reach;
@@ -236,13 +236,13 @@ export function createTimeStrip(): TimeStrip {
       // 화면을 보는 글자로 띠 앞 가장자리 아래에 매달아요. 바닥에 눕힌 글자는 작은 화면에서 기울고 작아져 읽기 어려워요.
       // 띠는 화면에서 오른쪽으로 갈수록 내려가므로, 오른쪽 끝 아래에서 왼쪽으로 적어야 띠와 겹치지 않아요.
       // 기다릴 시간은 점선과 같은 색이에요.
-      const equation = createTextSprite(`now − changedAt = ${elapsed}ms ${passed ? '≥' : '<'} `, EQUATION_H, passed ? '#5b5147' : '#1f6f68', {
+      const equation = createTextSprite(`now − changedAt = ${elapsed}ms ${passed ? '≥' : '<'} `, EQUATION_H, passed ? '#463d34' : '#1f6f68', {
         text: `${wait}ms`,
         color: DEADLINE_COLOR,
       });
       equation.center.set(1, 1);
       // 오른쪽 끝을 띠 끝보다 조금 더 오른쪽에 두어, 왼쪽 아래의 설명 카드와 떨어뜨려요.
-      equation.position.set(LENGTH / 2 + MARGIN + 10, 0, WIDTH / 2 + 0.5);
+      equation.position.set(LENGTH / 2 + MARGIN + 22, 0, WIDTH / 2 + 0.5);
       keepReadable(equation, 16);
       labels.add(equation);
       dynamic.push(equation);

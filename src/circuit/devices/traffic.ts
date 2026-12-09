@@ -33,6 +33,13 @@ const NAMES: Record<Light, { pin: string; light: string; led: string; wire: Wire
  */
 const SLOTS: Record<Light, number> = { g: 0, y: 1, r: 2 };
 
+/** 브레드보드에 꽂은 낱개 LED의 설명 카드 */
+const LAMP_CARD = {
+  name: 'LED와 저항',
+  icon: 'led',
+  about: 'LED의 긴 다리가 +예요. 220Ω 저항이 LED에 흐르는 전류를 줄여 줘요.',
+} as const;
+
 /** 신호등의 세 불빛. 보드에 잇지 않은 불빛을 켜려고 하면 오류가 나요. */
 export type TrafficLight = Record<Light, Led>;
 
@@ -124,6 +131,10 @@ export function trafficLight(
         count === 1
           ? `${NAMES[wired[0]].led} LED와 220Ω 저항을 브레드보드에 꽂아요. 저항의 한쪽 다리는 GND 레일(−)에 꽂고, 레일을 점퍼선으로 보드의 GND에 이어요.`
           : `LED ${count}개와 220Ω 저항 ${count}개를 브레드보드에 꽂아요. 저항의 한쪽 다리는 모두 GND 레일(−)에 꽂고, 레일을 점퍼선 하나로 보드의 GND에 이어요.`,
+      card:
+        count === 1
+          ? { ...LAMP_CARD, name: `${NAMES[wired[0]].led} LED와 저항` }
+          : { ...LAMP_CARD, name: `LED ${count}개와 저항`, about: 'LED마다 220Ω 저항을 달아 전류를 줄여요. LED의 긴 다리가 +예요.' },
     };
   };
 
@@ -134,6 +145,11 @@ export function trafficLight(
           leads: moduleLeads(),
           legs: [],
           intro: '신호등 모듈을 점퍼선으로 보드에 바로 이어요. 저항은 모듈 안에 들어 있어요.',
+          card: {
+            name: '신호등 모듈',
+            icon: 'traffic',
+            about: '빨강, 노랑, 초록 LED가 한 판에 달려 있어요. 핀에 5V가 들어오면 그 불빛이 켜져요.',
+          },
         };
       }
       if (!direct) return railFootprint();
@@ -142,6 +158,7 @@ export function trafficLight(
         leads: lampLeads(light, pins[light]!, direct, series, NAMES[light].wire),
         legs: lampLegs(direct),
         intro: 'LED와 220Ω 저항을 브레드보드에 꽂고, 점퍼선 2개로 보드와 이어요.',
+        card: LAMP_CARD,
       };
     },
     create(env) {

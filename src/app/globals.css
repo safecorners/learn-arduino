@@ -212,18 +212,27 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
   font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
+  z-index: 3;
 }
 .stage-toolbar button { border: 0; background: var(--bg); padding: 6px 12px; border-radius: 999px; font-size: 12px; color: var(--text); }
 .stage-toolbar button:hover { background: var(--accent-soft); }
-/* 회로 보기 전환: 모듈 | 브레드보드 */
-.view-toggle { display: flex; gap: 2px; margin-left: -9px; padding: 2px; border-radius: 999px; background: var(--bg); }
+/* 회로 보기 전환(모듈 | 브레드보드)과 카드 표시 선택(부품 | 배선 | 숨김) */
+.view-toggle { display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--bg); }
+.stage-toolbar > .view-toggle:first-child { margin-left: -9px; }
 .view-toggle button { background: none; color: var(--muted); }
 .view-toggle button[aria-checked='true'], .view-toggle button[aria-checked='true']:hover { background: var(--accent); color: #fff; font-weight: 600; }
-/* 3D 화면이 좁으면 조작 안내를 빼고 단추만 남겨요. */
-@container (max-width: 560px) {
+/* 표시 선택은 고른 것을 잉크색으로 칠해서, 회로 보기 전환과 한눈에 구별돼요. */
+.labels-toggle::before { content: '카드'; align-self: center; padding: 0 4px 0 8px; font-size: 11px; color: var(--muted); }
+.labels-toggle button[aria-checked='true'], .labels-toggle button[aria-checked='true']:hover { background: var(--edge); }
+/* 3D 화면이 좁으면 조작 안내를 빼고 단추만 남겨요. 더 좁으면 두 줄로 접어요. */
+@container (max-width: 720px) {
   .stage-toolbar .hint { display: none; }
-  .stage-toolbar { padding-left: 5px; }
-  .view-toggle { margin-left: 0; }
+  .stage-toolbar { padding-left: 5px; gap: 6px; }
+  .stage-toolbar > .view-toggle:first-child { margin-left: 0; }
+}
+@container (max-width: 470px) {
+  .stage-toolbar { flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100% - 16px); border-radius: 20px; }
+  .labels-toggle::before { display: none; }
 }
 /* 수업 패널을 접고 펴는 손잡이: 3D 화면의 오른쪽 가장자리에 붙어 있어요. */
 .panel-toggle {
@@ -242,12 +251,14 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
   background: var(--surface);
   font-size: 13px;
   color: var(--muted);
+  z-index: 3;
 }
 .panel-toggle:hover { background: var(--accent-soft); color: var(--text); }
 .pin-readout {
   position: absolute;
   top: 14px;
-  left: 14px;
+  right: 14px;
+  z-index: 1;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -276,6 +287,136 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
   background: repeating-linear-gradient(90deg, var(--accent-bright) 0 calc(var(--duty) * 25%), rgba(255, 255, 255, 0.16) 0 25%);
 }
 
+/*
+ * 3D 화면 위에 얹은 층: 부품 카드, 배선 카드, 조작 카드.
+ * 층 자체는 마우스를 받지 않아서 3D 화면을 그대로 돌릴 수 있고, 카드와 점만 누를 수 있어요.
+ */
+.stage-overlay { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.callouts { position: absolute; inset: 0; }
+/* 점선은 보드 위에서도 보이게 종이색 테를 둘러요. */
+.leaders { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0 1.2px var(--surface)) drop-shadow(0 0 1.2px var(--surface)) drop-shadow(0 0 1.2px var(--surface)); }
+.leaders line { stroke: var(--edge); stroke-width: 1.5; stroke-dasharray: 4 3.5; stroke-linecap: round; opacity: 0; }
+.leaders line.is-placed { opacity: 1; }
+.callouts[data-labels='off'] .leaders line.is-placed { opacity: 0; }
+.leaders line.tether { stroke: var(--accent); stroke-width: 1.8; opacity: 1; }
+/* 점: 부품(또는 전선)의 자리. 누르는 자리는 보이는 점보다 넉넉해요. */
+.hotspot {
+  position: absolute;
+  left: -14px;
+  top: -14px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  pointer-events: auto;
+}
+.hotspot::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: var(--dot, var(--accent));
+  box-shadow: 0 0 0 2.5px var(--surface), 0 0 0 4px var(--edge);
+  transition: scale 0.15s ease;
+}
+.hotspot:hover::before, .hotspot:focus-visible::before { scale: 1.3; }
+.hotspot.is-on::before { scale: 1.3; box-shadow: 0 0 0 2.5px var(--surface), 0 0 0 4px var(--edge), 0 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent); }
+/* 카드가 보일 때 점은 꾸밈이에요. 누르는 것은 카드가 받아요. */
+.callouts[data-labels='on'] .hotspot { pointer-events: none; }
+/* 부품 카드: 그림, 이름, 한 줄 설명 */
+.callout {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  gap: 3px;
+  width: max-content;
+  max-width: 214px;
+  padding: 7px 11px 8px 9px;
+  text-align: left;
+  background: var(--surface);
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  box-shadow: 0 2px 0 var(--edge);
+  pointer-events: none;
+  /* 자리를 잡기 전에는 보이지 않아요. 초점은 받을 수 있어야 해서 visibility로 숨기지 않아요. */
+  opacity: 0;
+}
+.callout.is-placed { opacity: 1; pointer-events: auto; }
+.callout:hover, .callout:focus-visible { background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface)); z-index: 1; }
+.callout-head { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; line-height: 1.3; }
+.callout-head .icon { flex: none; color: var(--accent); }
+.callout-text { font-size: 12px; line-height: 1.45; color: var(--muted); word-break: keep-all; }
+/* 배선 카드: 핀 ━ 닿는 곳. 올리거나 고르면 설명이 배선 안내 자리에 나와요. */
+.callout.is-wire { max-width: 232px; padding: 5px 10px 5px 5px; border-radius: 9px; }
+.callout.is-wire .callout-head { gap: 7px; font-size: 12.5px; }
+.callout.is-wire .wire-pin { flex: none; }
+.callout.is-wire .wire-line { flex: none; width: 20px; }
+.callout.is-wire .callout-title { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.callout.is-wire:hover, .callout.is-wire:focus-visible { z-index: 2; }
+.callout.is-wire[aria-pressed='true'] { background: var(--accent-soft); box-shadow: 0 2px 0 var(--edge), 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+/* 좁은 화면: 부품 카드는 이름만, 배선 카드는 핀만 적어요. */
+.callouts[data-size='small'] .callout { padding: 5px 9px 5px 7px; }
+.callouts[data-size='small'] .callout-text,
+.callouts[data-size='small'] .callout.is-wire .callout-title { display: none; }
+.callouts[data-size='small'] .callout.is-wire { padding: 4px 8px 4px 4px; }
+/* 배선 안내: 배선 카드를 볼 때 왼쪽 위에 놓여요. */
+.wire-intro {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  width: min(300px, calc(100% - 28px));
+  padding: 9px 12px 10px;
+  background: var(--surface);
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  box-shadow: 0 2px 0 var(--edge);
+  pointer-events: auto;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.wire-intro-title { display: block; margin-bottom: 2px; font-size: 12px; color: var(--accent); }
+.wire-intro-hint { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.wire-told { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; font-size: 13px; }
+.wire-told .wire-line { width: 20px; flex: none; }
+/* 조작 카드: 고른 부품의 설명, 값, 선. 3D 화면을 막지 않고 왼쪽 위에 떠 있어요. */
+.inspector {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  width: 296px;
+  max-width: calc(100% - 28px);
+  max-height: calc(100% - 92px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1.5px solid var(--edge);
+  border-radius: 14px;
+  box-shadow: 0 3px 0 var(--edge);
+  pointer-events: auto;
+  z-index: 2;
+  animation: rise 0.16s ease-out;
+}
+.inspector:focus { outline: none; }
+@keyframes rise { from { opacity: 0; translate: 0 6px; } }
+.inspector-head { flex: none; display: flex; align-items: center; gap: 9px; padding: 11px 10px 8px 13px; }
+.inspector-icon { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; background: var(--accent-soft); color: var(--accent); }
+.inspector-head h3 { flex: 1; min-width: 0; font-size: 15.5px; letter-spacing: -0.01em; }
+.inspector-head .icon-button { width: 28px; height: 28px; border-color: transparent; background: none; font-size: 12px; }
+.inspector-head .icon-button:hover { border-color: var(--edge); }
+.inspector-body { min-height: 0; overflow: auto; padding: 0 13px; }
+/* 내용이 길면 아래쪽이 흐려져서, 더 내려 볼 것이 있다는 것을 알려요. 끝까지 내리면 빈 자리만 덮어요. */
+.inspector-body::after { content: ''; position: sticky; bottom: 0; display: block; height: 16px; margin: 0 -13px; background: linear-gradient(transparent, var(--surface)); pointer-events: none; }
+.inspector-about { font-size: 13px; line-height: 1.55; }
+.inspector-detail { margin-top: 5px; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+.inspector-params { display: grid; gap: 13px; margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
+.inspector-params .param-row { font-size: 13.5px; }
+.inspector-body h4 { margin: 14px 0 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.inspector-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 13px 11px; border-top: 1px solid var(--line); }
+.inspector-actions .primary { margin-left: auto; }
+
 /* 오른쪽 패널 */
 .panel {
   grid-area: panel;
@@ -293,7 +434,7 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .lesson-info p { color: var(--muted); font-size: 14px; line-height: 1.6; }
 .tips { margin: 12px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.7; }
 
-/* 수업 정보 탭 (개요 / 배선) */
+/* 수업 정보 탭 (개요 / 확인) */
 .tabs { display: flex; gap: 4px; margin-bottom: 12px; padding: 3px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
 .tabs [role='tab'] { flex: 1; border: 0; background: none; padding: 6px 10px; border-radius: 7px; font-size: 13px; color: var(--muted); }
 .tabs [role='tab']:hover { color: var(--text); }
@@ -321,31 +462,27 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .checks label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .checks input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
 
-/* 배선 정보: 전선 한 줄 = 보드 핀 ━ 부품 단자 */
-.wires { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+/* 전선 한 줄 = 보드 핀 ━ 부품 단자. 배선 카드와 조작 카드가 함께 써요. */
+.wires { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .wire {
-  width: 100%;
   display: grid;
-  grid-template-columns: auto minmax(24px, 1fr) auto;
+  grid-template-columns: auto minmax(20px, 1fr) auto;
   align-items: center;
-  gap: 6px 8px;
-  padding: 9px 10px;
-  text-align: left;
+  gap: 5px 8px;
+  padding: 8px 9px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
 }
 .wire:hover, .wire:focus-visible { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 35%, var(--surface)); }
-.wire[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
-.wire-pin { padding: 3px 8px; border-radius: 6px; background: var(--code-bg); color: var(--code-text); font: 600 12px var(--mono); white-space: nowrap; }
+.wire-pin { padding: 2px 7px; border-radius: 6px; background: var(--code-bg); color: var(--code-text); font: 600 12px var(--mono); white-space: nowrap; }
 .wire-line { height: 6px; border-radius: 3px; background: var(--wire); box-shadow: inset 0 0 0 1px rgba(42, 37, 32, 0.3); }
-.wire-to { font-size: 13.5px; font-weight: 600; }
-.wire-note { grid-column: 1 / -1; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+.wire-to { font-size: 13px; font-weight: 600; }
+.wire-note { grid-column: 1 / -1; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .wire-note b { margin-right: 2px; color: var(--text); }
-.lesson-info .wiring-hint { margin-top: 8px; font-size: 12px; }
 
 /* 부품 커넥터의 핀 순서 그림 */
-.connector { margin: 14px 0 0; padding: 12px; display: grid; justify-items: center; gap: 10px; border: 1px dashed var(--line); border-radius: 10px; }
+.connector { margin: 12px 0 0; padding: 12px; display: grid; justify-items: center; gap: 10px; border: 1px dashed var(--line); border-radius: 10px; }
 .connector figcaption { justify-self: start; font-size: 12.5px; font-weight: 600; }
 .plug { display: inline-flex; }
 .plug-pin { display: grid; justify-items: center; align-content: start; width: 62px; }
@@ -355,7 +492,7 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .plug-pin:first-child .plug-hole { border-radius: 6px 0 0 6px; }
 .plug-pin:last-child .plug-hole { border-radius: 0 6px 6px 0; }
 .plug-label { margin-top: 6px; font: 600 12px/16px var(--mono); }
-.lesson-info .connector p { justify-self: start; font-size: 12.5px; line-height: 1.55; }
+.connector p { justify-self: start; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .section-head h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .actions { display: flex; gap: 6px; }
@@ -377,7 +514,14 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .primary:disabled { opacity: 0.6; cursor: default; }
 
 /* 파라미터 */
-#param-list { display: grid; gap: 14px; }
+.param-list { display: grid; gap: 14px; }
+/* 스케치 값: 코드 바로 위에서 코드 속의 숫자를 바꿔요. */
+.sketch-values { margin-bottom: 12px; padding: 12px 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.sub-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.sub-head h4 { margin: 0; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.sub-head .ghost { padding: 3px 9px; font-size: 12px; }
+.params .sketch-values { margin-bottom: 0; }
+.measure-params { margin-top: 12px; }
 .param-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; font-size: 14px; border-radius: 8px; }
 .param-row output { font: 13px var(--mono); color: var(--accent); }
 .param-row input[type='range'] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
@@ -473,11 +617,11 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .serial[data-mode='serial'] .serial-lines div[data-kind='note'] { color: #8c8170; }
 
 @media (max-width: 1100px) {
-  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px auto 52vh auto; grid-template-areas: 'top' 'nav' 'stage' 'panel'; height: auto; min-height: 100vh; }
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px auto 58vh auto; grid-template-areas: 'top' 'nav' 'stage' 'panel'; height: auto; min-height: 100vh; }
   /* 접으면 목록 띠가 사라지고, 패널을 접으면 3D 화면이 남은 높이를 다 써요. */
-  .app[data-nav='closed'] { grid-template-rows: 56px 52vh auto; grid-template-areas: 'top' 'stage' 'panel'; }
-  .app[data-panel='closed'] { grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px auto minmax(52vh, 1fr); grid-template-areas: 'top' 'nav' 'stage'; }
-  .app[data-nav='closed'][data-panel='closed'] { grid-template-rows: 56px minmax(52vh, 1fr); grid-template-areas: 'top' 'stage'; }
+  .app[data-nav='closed'] { grid-template-rows: 56px 58vh auto; grid-template-areas: 'top' 'stage' 'panel'; }
+  .app[data-panel='closed'] { grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px auto minmax(58vh, 1fr); grid-template-areas: 'top' 'nav' 'stage'; }
+  .app[data-nav='closed'][data-panel='closed'] { grid-template-rows: 56px minmax(58vh, 1fr); grid-template-areas: 'top' 'stage'; }
   .app[data-nav='closed'] .lessons { display: none; }
   .topbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; padding-right: 12px; }
   .lesson-switch { justify-content: center; gap: 6px; }
@@ -496,6 +640,7 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
   .panel-toggle { top: auto; bottom: 0; right: 14px; transform: none; width: 72px; height: 24px; border: 1.5px solid var(--edge); border-bottom: 0; border-radius: 10px 10px 0 0; }
   .panel-toggle span { rotate: 90deg; }
   .stage-toolbar { bottom: 34px; }
+  .inspector { max-height: calc(100% - 128px); }
 }
 /* 아주 좁은 화면: 위쪽 바에는 기호와 지금 수업만 남겨요. */
 @media (max-width: 640px) {
@@ -504,6 +649,16 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
   .where { flex-direction: column; gap: 0; font-size: 13px; line-height: 1.25; }
   .where b { font-size: 11px; }
   .where span { max-width: 100%; }
+}
+/* 3D 화면이 좁으면 조작 카드를 위쪽에 가로로 길게 띄워요. 장면은 그 아래로 비켜나요. */
+@container (max-width: 559px) {
+  .inspector { top: 8px; left: 8px; width: auto; right: 8px; max-width: none; max-height: 50%; }
+  /* 자리가 좁으니 한 줄 설명 바로 아래에 조작이 오게 해요. 자세한 글은 넓은 화면에서 읽어요. */
+  .inspector-detail { display: none; }
+  .inspector-head { padding: 8px 8px 5px 11px; }
+  .inspector-params { margin-top: 8px; padding: 9px 11px; gap: 10px; }
+  .inspector-actions { padding: 7px 11px 9px; }
+  .wire-intro { top: 8px; left: 8px; width: auto; right: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

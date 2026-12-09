@@ -1,0 +1,253 @@
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/**
+ * 화면에서 무엇이 차지하는 자리: 네모, 또는 볼록한 다각형(꼭짓점을 한 방향으로 돌며 적어요).
+ * 비스듬히 놓인 판은 네모로 보면 빈 모서리까지 차지한 것이 되므로 다각형으로 적어요.
+ */
+export type Shape = Rect | readonly Point[];
+
+/** 이름표 하나: 3D 화면에서 가리키는 점(px)과 이름표의 크기(px) */
+export interface CalloutItem {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** 가리키는 것이 화면에서 차지하는 자리. 이름표가 이 자리를 덮지 않게 해요. */
+  body?: Shape;
+  /** 보드나 브레드보드처럼 큰 바탕인지. 가까이에 빈 종이가 없으면 이름표가 올라와도 돼요. */
+  backdrop?: boolean;
+  /** 되도록 비워 둘 자리. 보드 위의 한 부분이라면 보드 전체예요. */
+  keepOff?: Shape;
+}
+
+export interface CalloutArea {
+  width: number;
+  height: number;
+  /** 화면 가장자리와 이름표 사이 */
+  margin: number;
+  /** 이름표를 놓지 않을 자리 (핀 표시, 도구 막대, 배선 안내) */
+  blocked: readonly Rect[];
+  /** 되도록 덮지 않을 자리 (점퍼선이 지나는 곳) */
+  avoid?: readonly Rect[];
+}
+
+export interface Placed {
+  id: string;
+  /** 이름표의 왼쪽 위 */
+  x: number;
+  y: number;
+}
+
+const DOT = 10; // 점이 차지하는 자리의 반지름
+const SPACE = 8; // 이름표와 이름표 사이
+/** 점에서 이름표까지의 거리. 가까운 자리부터 살펴봐요. */
+const REACH = [18, 44, 76, 114, 160, 214, 276, 346, 424];
+/** 살펴보는 방향의 수 (한 바퀴를 고르게 나눠요) */
+const TURNS = 24;
+
+const overlap = (a: Rect, b: Rect): number => {
+  const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return w > 0 && h > 0 ? w * h : 0;
+};
+const grow = (r: Rect, by: number): Rect => ({ x: r.x - by, y: r.y - by, width: r.width + by * 2, height: r.height + by * 2 });
+const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+
+/** 다각형의 넓이 (꼭짓점이 도는 방향과 상관없이 양수) */
+function polygonArea(points: readonly Point[]): number {
+  let twice = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    twice += a.x * b.y - b.x * a.y;
+  }
+  return Math.abs(twice) / 2;
+}
+
+/** 다각형에서 한쪽(keep이 참인 쪽)만 남겨요. cut은 경계선과 만나는 점을 돌려줘요. */
+function clip(points: readonly Point[], keep: (p: Point) => boolean, cut: (a: Point, b: Point) => Point): Point[] {
+  const out: Point[] = [];
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    if (keep(a)) out.push(a);
+    if (keep(a) !== keep(b)) out.push(cut(a, b));
+  }
+  return out;
+}
+
+const isRect = (shape: Shape): shape is Rect => !Array.isArray(shape);
+
+/** 모양의 넓이 */
+export function shapeArea(shape: Shape): number {
+  return Math.max(isRect(shape) ? shape.width * shape.height : polygonArea(shape), 1);
+}
+
+/** 네모와 모양이 겹치는 넓이 */
+export function covered(rect: Rect, shape: Shape): number {
+  if (isRect(shape)) return overlap(rect, shape);
+  const left = rect.x;
+  const right = rect.x + rect.width;
+  const top = rect.y;
+  const bottom = rect.y + rect.height;
+  const atX = (x: number) => (a: Point, b: Point) => ({ x, y: a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x) });
+  const atY = (y: number) => (a: Point, b: Point) => ({ x: a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y), y });
+  let points: Point[] = [...shape];
+  points = clip(points, (p) => p.x >= left, atX(left));
+  points = clip(points, (p) => p.x <= right, atX(right));
+  points = clip(points, (p) => p.y >= top, atY(top));
+  points = clip(points, (p) => p.y <= bottom, atY(bottom));
+  return points.length < 3 ? 0 : polygonArea(points);
+}
+
+/** 점들을 둘러싸는 가장 작은 볼록한 다각형 */
+export function hullOf(points: readonly Point[]): Point[] {
+  const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
+  if (sorted.length < 3) return sorted;
+  const turn = (o: Point, a: Point, b: Point) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const half = (list: readonly Point[]) => {
+    const out: Point[] = [];
+    for (const p of list) {
+      while (out.length >= 2 && turn(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop();
+      out.push(p);
+    }
+    out.pop();
+    return out;
+  };
+  return [...half(sorted), ...half([...sorted].reverse())];
+}
+
+/** 이름표가 부품을 덮는 만큼의 벌점. 조금이라도 덮으면 한 칸 더 먼 자리를 고르게 해요. */
+function cover(rect: Rect, body: Shape, size: number): number {
+  const hidden = covered(rect, body);
+  return hidden > 1 ? 40 + (900 * hidden) / Math.min(size, shapeArea(body)) : 0;
+}
+
+/** 이름표가 큰 바탕(보드, 브레드보드)을 덮는 만큼의 벌점. 다 덮으면 weight예요. */
+function rest(rect: Rect, ground: Shape, size: number, weight: number): number {
+  const hidden = covered(rect, ground);
+  return hidden > 1 ? 24 + (weight * hidden) / size : 0;
+}
+
+/** 점 p에서 선분 ab까지의 거리 */
+function away(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const span = dx * dx + dy * dy;
+  const t = span ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / span)) : 0;
+  return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
+}
+
+/** 이름표의 테두리에서 점에 가장 가까운 곳. 점선이 여기서 시작해요. */
+export function nearestOnRect(rect: Rect, x: number, y: number): Point {
+  return { x: clamp(x, rect.x, rect.x + rect.width), y: clamp(y, rect.y, rect.y + rect.height) };
+}
+
+/** 두 선분이 서로 가로지르는지 */
+function crosses(a: Point, b: Point, c: Point, d: Point): boolean {
+  const side = (p: Point, q: Point, r: Point) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+  return side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b) && side(a, b, c) !== 0 && side(c, d, a) !== 0;
+}
+
+/** 선분이 네모를 지나가는지 */
+function passes(a: Point, b: Point, rect: Rect): boolean {
+  const inside = (p: Point) => p.x > rect.x && p.x < rect.x + rect.width && p.y > rect.y && p.y < rect.y + rect.height;
+  if (inside(a) || inside(b)) return true;
+  const tl = { x: rect.x, y: rect.y };
+  const tr = { x: rect.x + rect.width, y: rect.y };
+  const bl = { x: rect.x, y: rect.y + rect.height };
+  const br = { x: rect.x + rect.width, y: rect.y + rect.height };
+  return crosses(a, b, tl, tr) || crosses(a, b, tr, br) || crosses(a, b, br, bl) || crosses(a, b, bl, tl);
+}
+
+/**
+ * 이름표를 가리키는 점 가까이에 놓아요.
+ * - 점 둘레를 가까운 곳부터 여러 방향으로 살펴보고, 가장 덜 나쁜 자리를 골라요.
+ * - 다른 이름표나 비워 둘 자리(핀 표시, 도구 막대)와는 겹치지 않아요.
+ * - 다른 점과 다른 부품을 덮는 자리, 점선이 다른 점선이나 이름표를 가로지르는 자리는 되도록 피해요.
+ *   점선이 다른 점을 스치거나 이름표가 다른 점 바로 옆에 놓이면 짝을 잘못 읽게 되니 그런 자리도 피해요.
+ *   보드나 브레드보드 같은 큰 바탕 위에는 올라가도 되지만, 닿는 거리에 빈 종이가 있으면 그쪽을 골라요.
+ * - 위에 있는 점부터 차례로 놓아서, 같은 입력에는 늘 같은 결과가 나와요.
+ */
+export function layoutCallouts(items: readonly CalloutItem[], space: CalloutArea): Placed[] {
+  const { width, height, margin } = space;
+  const order = [...items].sort((a, b) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id));
+  const placed: { id: string; rect: Rect; from: Point; to: Point }[] = [];
+
+  for (const item of order) {
+    const size = item.width * item.height || 1;
+    const fit = (x: number, y: number): Rect => ({
+      x: clamp(x, margin, width - margin - item.width),
+      y: clamp(y, margin, height - margin - item.height),
+      width: item.width,
+      height: item.height,
+    });
+
+    let best: { rect: Rect; cost: number; from: Point } | null = null;
+    for (const reach of REACH) {
+      for (let turn = 0; turn < TURNS; turn++) {
+        // 위쪽부터 시계 방향으로
+        const angle = (turn / TURNS) * Math.PI * 2 - Math.PI / 2;
+        const dx = Math.cos(angle);
+        const dy = Math.sin(angle);
+        // 이름표에서 점에 가장 가까운 곳이 점에서 reach만큼 떨어지게 놓아요.
+        const rect = fit(
+          item.x + dx * reach - (dx < -0.01 ? item.width : dx > 0.01 ? 0 : item.width / 2),
+          item.y + dy * reach - (dy < -0.01 ? item.height : dy > 0.01 ? 0 : item.height / 2),
+        );
+        const from = nearestOnRect(rect, item.x, item.y);
+        const length = Math.hypot(from.x - item.x, from.y - item.y);
+        // 화면 끝에서 밀려 들어와 점을 덮은 자리는 쓰지 않아요.
+        if (length < DOT) continue;
+
+        let cost = length;
+        // 위쪽을 조금 더 좋아하고, 아래쪽을 조금 덜 좋아해요.
+        cost += (dy + 1) * 9;
+        const spaced = grow(rect, SPACE / 2);
+        for (const other of placed) {
+          if (overlap(spaced, grow(other.rect, SPACE / 2))) cost += 10_000;
+          if (crosses(from, item, other.from, other.to)) cost += 420;
+          // 점선이 다른 이름표 밑으로 지나가면 어디를 가리키는지 알기 어려워요.
+          if (passes(from, item, other.rect) || passes(other.from, other.to, rect)) cost += 1_200;
+        }
+        for (const block of space.blocked) if (overlap(spaced, block)) cost += 10_000;
+        for (const spot of space.avoid ?? []) if (overlap(rect, spot)) cost += 90;
+        const near = grow(rect, DOT + 8);
+        for (const other of items) {
+          if (other.id === item.id) continue;
+          const dot = { x: other.x - DOT, y: other.y - DOT, width: DOT * 2, height: DOT * 2 };
+          if (overlap(rect, dot)) cost += 700;
+          // 다른 점 바로 옆에 놓이면 그 점의 이름표처럼 보여요.
+          else if (overlap(near, dot)) cost += 240;
+          // 점선이 다른 점을 지나가면 어느 점을 가리키는지 알 수 없어요.
+          if (away(other, from, item) < DOT + 6) cost += 900;
+          if (other.body) cost += other.backdrop ? rest(rect, other.body, size, 560) : cover(rect, other.body, size);
+        }
+        if (item.body) cost += item.backdrop ? rest(rect, item.body, size, 460) : cover(rect, item.body, size);
+        if (item.keepOff) cost += rest(rect, item.keepOff, size, 360);
+        if (!best || cost < best.cost) best = { rect, cost, from };
+      }
+    }
+    // 놓을 자리가 하나도 없으면(화면이 이름표보다 작을 때) 점 위쪽에 그냥 놓아요.
+    const { rect, from } = best ?? {
+      rect: fit(item.x - item.width / 2, item.y - DOT - item.height),
+      from: { x: item.x, y: item.y },
+    };
+    placed.push({ id: item.id, rect, from, to: { x: item.x, y: item.y } });
+  }
+  return items.map((item) => {
+    const { rect } = placed.find((p) => p.id === item.id)!;
+    return { id: item.id, x: rect.x, y: rect.y };
+  });
+}

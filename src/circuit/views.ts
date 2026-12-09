@@ -1,4 +1,5 @@
-import { isCircuitLesson, type Lesson, type Wiring } from '../lessons/types';
+import { BOARD, BOARD_PARTS, BREADBOARD } from '../lessons/board-parts';
+import { isCircuitLesson, type Lesson, type PartInfo, type Wiring } from '../lessons/types';
 import type { StageView } from '../scene/stage';
 import { planWiring } from './plan';
 import { CIRCUIT_VIEWS, type CircuitView } from './types';
@@ -17,7 +18,7 @@ export function resolveView(lesson: Lesson, preferred: CircuitView | null): Circ
   return preferred && supported.includes(preferred) ? preferred : supported[0];
 }
 
-/** 배선 탭에 보여 줄 배선. 이 보기에 점퍼선이 없으면(보드만 쓰면) 없어요. */
+/** 배선 카드로 보여 줄 배선. 이 보기에 점퍼선이 없으면(보드만 쓰면) 없어요. */
 export function wiringOf(lesson: Lesson, view: CircuitView | undefined): Wiring | undefined {
   if (!isCircuitLesson(lesson)) return lesson.wiring;
   if (!view) return undefined;
@@ -36,4 +37,21 @@ export function stageViewOf(lesson: Lesson, view: CircuitView | undefined): Stag
   if (!isCircuitLesson(lesson)) return lesson.view ?? 'bench';
   if (view === 'breadboard') return 'bench';
   return wiringOf(lesson, view) ? 'direct' : 'board';
+}
+
+/**
+ * 3D 화면에 놓이는 부품: 설명 카드와 조작 카드가 이 목록에서 나와요.
+ * 회로를 선언한 수업은 보드, (브레드보드), 그리고 이 보기에 부품이 있는 장치예요. 장치의 id는 회로에 적은 이름이에요.
+ * 보드만 쓰는 보기에서는 스케치가 깜빡이는 L LED를 함께 가리켜요.
+ */
+export function partsOf(lesson: Lesson, view: CircuitView | undefined): PartInfo[] {
+  if (!isCircuitLesson(lesson)) return lesson.parts ?? [BOARD];
+  const shown = view ?? 'module';
+  const devices = Object.entries(lesson.circuit).flatMap(([id, spec]): PartInfo[] => {
+    const { card, intro } = spec.footprint(shown);
+    return card ? [{ id, ...card, detail: intro || undefined }] : [];
+  });
+  const stage = stageViewOf(lesson, view);
+  if (stage === 'board') return [BOARD, BOARD_PARTS.led, ...devices];
+  return stage === 'bench' ? [BOARD, BREADBOARD, ...devices] : [BOARD, ...devices];
 }

@@ -1,12 +1,16 @@
 'use client';
 
-import type { MeasureSpec, Values } from '@/lessons/types';
+import type { MeasureSpec, Param, Value, Values } from '@/lessons/types';
 import { ENOUGH, judge, type MeasureRecord } from '@/lib/measure';
+import { ParamControl } from './ParamPanel';
 
 interface MeasureLogProps {
   spec: MeasureSpec;
   record: MeasureRecord;
   values: Values;
+  /** 측정 기록 안에 놓는 값: 스케치에는 들어가지 않는 기준값 */
+  params: readonly Param[];
+  onChange(key: string, value: Value): void;
   onClear(): void;
 }
 
@@ -14,7 +18,7 @@ interface MeasureLogProps {
  * 측정 기록: 스케치가 시리얼로 보낸 값을 상황별로 모은 표예요.
  * 상황마다 읽은 횟수와 범위(최솟값 ~ 최댓값)를 보여 주고, 기준값이 두 범위 사이에 있는지 알려 줘요.
  */
-export function MeasureLog({ spec, record, values, onClear }: MeasureLogProps) {
+export function MeasureLog({ spec, record, values, params, onChange, onClear }: MeasureLogProps) {
   const current = spec.row(values);
   const labelOf = (id: string) => spec.rows.find((row) => row.id === id)?.label ?? id;
   const empty = Object.keys(record).length === 0;
@@ -58,6 +62,15 @@ export function MeasureLog({ spec, record, values, onClear }: MeasureLogProps) {
         <p className="measure-note" id="measure-hint">
           {spec.hint}
         </p>
+      ) : null}
+      {params.length ? (
+        <div className="param-list measure-params">
+          {params.map((param) => (
+            <div key={param.key} className="param-row" data-param={param.key}>
+              <ParamControl param={param} value={values[param.key]} onChange={onChange} />
+            </div>
+          ))}
+        </div>
       ) : null}
       {spec.threshold ? (
         <Verdict

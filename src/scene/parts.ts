@@ -137,13 +137,19 @@ export function wireTube(
   return { mesh, curve };
 }
 
+/** 점퍼선이 가장 높이 지나는 점. 배선 카드의 점을 여기에 찍어요. from/to는 구멍 윗면 좌표예요. */
+export function wireApex(from: THREE.Vector3, to: THREE.Vector3, lift = 18): THREE.Vector3 {
+  const mid = from.clone().lerp(to, 0.5);
+  mid.y = Math.max(from.y, to.y) + HOUSING_H + 2 + lift;
+  return mid;
+}
+
 /** 양 끝에 검은 커넥터가 달린 점퍼선. from/to는 구멍 윗면 좌표예요. */
 export function createWire(from: THREE.Vector3, to: THREE.Vector3, color: string, lift = 18): THREE.Group {
   const g = new THREE.Group();
   const a = wirePlug(g, from, color);
   const b = wirePlug(g, to, color);
-  const mid = a.clone().lerp(b, 0.5);
-  mid.y = Math.max(a.y, b.y) + lift;
+  const mid = wireApex(from, to, lift);
   const up = new THREE.Vector3(0, 5, 0);
   g.add(wireTube([a, a.clone().add(up), mid, b.clone().add(up), b], color).mesh);
   finish(g);

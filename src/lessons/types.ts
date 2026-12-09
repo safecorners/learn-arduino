@@ -1,3 +1,4 @@
+import type * as THREE from 'three';
 import type { Behaviour, Circuit, CircuitContext, CircuitView } from '../circuit/types';
 import type { Stage, StageView } from '../scene/stage';
 
@@ -11,6 +12,11 @@ interface ParamBase {
   showIf?: { key: string; value: Value };
   /** 이 회로 보기에서만 보여요 (예: 브레드보드 보기의 LED 색). */
   view?: CircuitView;
+  /**
+   * 이 값을 조작하는 부품의 id (예: 가림판 → sensor). 3D 화면에서 그 부품을 누르면 뜨는 조작 카드에 놓여요.
+   * 없으면 스케치를 바꾸는 값이라 수업 패널의 "스케치 값"에 놓여요.
+   */
+  on?: string;
 }
 
 export interface RangeParam extends ParamBase {
@@ -59,8 +65,53 @@ export interface SimIO {
   pin(name: string, level: number, mode: PinMode): void;
 }
 
+/** 부품 카드의 그림 이름. 그림은 components/stage/Icon.tsx에 있어요. */
+export type IconName =
+  | 'board'
+  | 'chip'
+  | 'usb'
+  | 'jack'
+  | 'pins'
+  | 'analog'
+  | 'power'
+  | 'reset'
+  | 'led'
+  | 'traffic'
+  | 'sensor'
+  | 'knob'
+  | 'servo'
+  | 'breadboard';
+
+/** 부품 커넥터의 핀 순서 (왼쪽 → 오른쪽) */
+export interface Connector {
+  title: string;
+  caption: string;
+  pins: { label: string; color: string }[];
+}
+
+/** 3D 화면의 부품 하나. 설명 카드와 조작 카드가 이것을 보여 줘요. */
+export interface PartInfo {
+  id: string;
+  name: string;
+  icon: IconName;
+  /** 설명 카드에 보이는 한두 문장 */
+  about: string;
+  /** 조작 카드에서 더 보여 주는 글 (꽂는 방법 등) */
+  detail?: string;
+  /** 보드 위의 한 부분일 때: 설계 파일의 부품 이름 (Board.bounds()에 넘겨요) */
+  onBoard?: string[];
+  connector?: Connector;
+}
+
 /** 수업 하나의 3D 부품과 동작 모델 */
 export interface Rig {
+  /**
+   * 부품 id → 3D 물체. 설명 카드의 점을 찍을 자리와, 눌러서 고를 때 써요.
+   * 보드와 브레드보드, 보드 위의 부분(onBoard)은 적지 않아도 돼요.
+   */
+  parts?: Record<string, THREE.Object3D>;
+  /** 배선 카드의 점을 찍을 자리: 전선마다 하나, 배선의 순서대로 */
+  wireAnchors?: THREE.Vector3[];
   /** changed: 방금 사용자가 바꾼 파라미터 (기본값으로 되돌릴 때는 없어요) */
   setValues(values: Values, changed?: string): void;
   start(io: SimIO): void;
@@ -80,14 +131,14 @@ export interface WireInfo {
   colorName: string;
   /** 이 선이 하는 일 */
   note: string;
+  /** 이 선이 닿는 부품의 id. 그 부품의 조작 카드에 이 선이 나와요. */
+  part?: string;
 }
 
 /** 수업의 배선 정보(핀 배치) */
 export interface Wiring {
   intro: string;
   wires: WireInfo[];
-  /** 부품 커넥터의 핀 순서 (왼쪽 → 오른쪽) */
-  connector?: { title: string; caption: string; pins: { label: string; color: string }[] };
 }
 
 /** 수업에서 학생이 직접 해 보고 표시하는 확인 항목 */
@@ -159,6 +210,8 @@ export interface SceneLesson extends LessonBase {
   /** board: 보드만 크게, direct: 보드와 부품을 바로 연결, bench: 보드와 브레드보드 (기본) */
   view?: StageView;
   wiring?: Wiring;
+  /** 3D 화면의 부품. 적지 않으면 보드 하나예요. */
+  parts?: PartInfo[];
   mount(ctx: SceneContext): Rig;
 }
 

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { CircuitView } from '@/circuit/types';
 import type { Values } from '@/lessons/types';
+import type { LabelMode } from './labels';
 import type { Layout } from './layout';
 import type { CheckState } from './progress';
 
@@ -68,6 +69,9 @@ export const savedView = createPersistentStore<CircuitView | null>('view', null)
  * 읽을 때는 layoutOf()를 거쳐요 (일부만 저장되어 있어도 되게).
  */
 export const savedLayout = createPersistentStore<Partial<Layout> | null>('layout', null);
+
+/** 3D 화면의 이름표 표시(부품, 배선, 숨김). 모든 수업이 함께 써요. 읽을 때는 labelsOf()를 거쳐요. */
+export const savedLabels = createPersistentStore<LabelMode | null>('labels', null);
 
 export function usePersistent<T>(store: PersistentStore<T>): T {
   return useSyncExternalStore(store.subscribe, store.get, store.getServer);

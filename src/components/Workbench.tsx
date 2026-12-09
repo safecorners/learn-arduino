@@ -1,10 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { mountCircuit } from '@/circuit/assemble';
-import { pinLabel } from '@/circuit/pins';
 import type { CircuitView } from '@/circuit/types';
-import { stageViewOf, wiringOf } from '@/circuit/views';
+import { partsOf, stageViewOf, wiringOf } from '@/circuit/views';
 import {
   defaults,
   isCircuitLesson,
@@ -14,21 +14,23 @@ import {
   type SimIO,
   type Value,
   type Values,
-  type WireInfo,
 } from '@/lessons/types';
+import { routeParams } from '@/lib/controls';
+import type { LabelMode } from '@/lib/labels';
 import { addSample, NO_RECORD, type MeasureRecord } from '@/lib/measure';
 import { savedValues, usePersistent } from '@/lib/persist';
 import { serialBaud, sketchLines, sketchSource } from '@/lib/sketch';
-import { createStore, type Store } from '@/lib/store';
+import { createStore, useStore, type Store } from '@/lib/store';
 import type { Stage } from '@/scene/stage';
 import { Runner, type RunState } from '@/sim/runner';
 import { CodePanel, type ActiveLine, type Flash } from './CodePanel';
 import { CopyButton } from './CopyButton';
 import { LessonInfo } from './LessonInfo';
 import { MeasureLog } from './MeasureLog';
-import { ParamPanel, type ParamPanelHandle } from './ParamPanel';
+import { ParamPanel, revealParam } from './ParamPanel';
 import { NO_PINS, type PinStates } from './PinReadout';
 import { MAX_SERIAL_LINES, NO_LINES, SerialMonitor, type SerialLine } from './SerialMonitor';
+import { StageOverlay, type Inspecting, type SimScene } from './stage/StageOverlay';
 
 /** 3D 장면에 올린 수업 하나: 부품(Rig)과 실행기(Runner), 그리고 Rig에 마지막으로 전한 값 */
 interface Sim {
@@ -50,8 +52,15 @@ function useLessonValues(lesson: Lesson) {
     return next;
   }
 
-  function reset(): void {
-    savedValues.set(Object.fromEntries(Object.entries(savedValues.get()).filter(([id]) => id !== lesson.id)));
+  /** 적어 준 값만 기본값으로 되돌려요. 조작 카드와 스케치 값이 각자 자기 값을 되돌려요. */
+  function reset(keys: readonly string[]): void {
+    const base = defaults(lesson);
+    const next = { ...values };
+    for (const key of keys) {
+      next[key] = base[key];
+      lesson.constrain?.(next, key);
+    }
+    savedValues.set({ ...savedValues.get(), [lesson.id]: next });
   }
 
   return { values, setValue, reset };
@@ -65,6 +74,12 @@ interface WorkbenchProps {
   view: CircuitView | undefined;
   /** 3D 장면. 준비되기 전에는 null이에요. */
   stage: Stage | null;
+  /** 3D 화면을 열 수 없는지 (WebGL이 없을 때). 그러면 부품의 값도 수업 패널에 놓아요. */
+  stageFailed: boolean;
+  /** 3D 화면 위에 얹은 층. 부품 카드와 조작 카드를 여기에 그려요. */
+  overlay: HTMLElement | null;
+  /** 3D 화면에 무엇의 카드를 보여 줄지 */
+  labels: LabelMode;
   pins: Store<PinStates>;
   /** 수업 패널이 펴져 있는지. 접어도 시뮬레이션은 그대로 돌아요. */
   open: boolean;
@@ -73,10 +88,10 @@ interface WorkbenchProps {
 }
 
 /**
- * 수업 하나의 오른쪽 패널(설명, 실험 값, 스케치)과 시뮬레이션이에요.
+ * 수업 하나의 오른쪽 패널(설명, 측정 기록, 스케치), 3D 화면 위의 카드, 그리고 시뮬레이션이에요.
  * 수업마다 key를 달리해서 새로 만들기 때문에, 탭이나 실행 상태 같은 것은 수업을 옮기면 처음으로 돌아가요.
  */
-export function Workbench({ lesson, kicker, view, stage, pins, open, onStarted }: WorkbenchProps) {
+export function Workbench({ lesson, kicker, view, stage, stageFailed, overlay, labels, pins, open, onStarted }: WorkbenchProps) {
   const { values, setValue, reset } = useLessonValues(lesson);
   const [runState, setRunState] = useState<RunState>('idle');
   const [flash, setFlash] = useState<Flash | null>(null);
@@ -89,9 +104,14 @@ export function Workbench({ lesson, kicker, view, stage, pins, open, onStarted }
   /** 방금 사용자가 바꾼 파라미터. Rig에 값을 전할 때 한 번 쓰고 지워요. */
   const changed = useRef<string | undefined>(undefined);
   const panel = useRef<HTMLElement>(null);
-  const paramsSection = useRef<HTMLElement>(null);
   const sketchSection = useRef<HTMLElement>(null);
-  const paramPanel = useRef<ParamPanelHandle>(null);
+  /** 3D 장면에 올라간 부품과 전선의 자리. 부품을 올리고 나서야 알 수 있어요. */
+  const [scene] = useState(() => createStore<SimScene | null>(null));
+  const mounted = useStore(scene);
+  /** 조작 카드로 보고 있는 부품. 보기를 바꾸면 닫혀요. */
+  const [picked, setPicked] = useState<(Inspecting & { view: CircuitView | undefined }) | null>(null);
+  const inspecting = picked && picked.view === view ? picked : null;
+  const inspect = useCallback((next: Inspecting | null) => setPicked(next && { ...next, view }), [view]);
 
   // effect 안에서 "지금" 값과 콜백을 읽어요. 값이 바뀔 때마다 부품을 다시 만들지 않으려는 거예요.
   const changeFromScene = useEffectEvent((key: string, value: Value) => handleChange(key, value));
@@ -109,8 +129,14 @@ export function Workbench({ lesson, kicker, view, stage, pins, open, onStarted }
     const row = spec && value !== null ? spec.row(values) : null;
     if (row !== null && value !== null) setRecord((now) => addSample(now, row, value));
   });
-  // 배선 표는 3D 전선과 같은 계획에서 나와요. 보기를 바꾸면 함께 바뀌어요.
+  // 배선 카드는 3D 전선과 같은 계획에서 나와요. 보기를 바꾸면 함께 바뀌어요.
   const wiring = useMemo(() => wiringOf(lesson, view), [lesson, view]);
+  const parts = useMemo(() => partsOf(lesson, view), [lesson, view]);
+  // 값이 놓일 자리: 부품의 조작 카드, 스케치 값, 측정 기록
+  const controls = useMemo(
+    () => routeParams(lesson, values, view, stageFailed ? null : parts.map((part) => part.id)),
+    [lesson, values, view, stageFailed, parts],
+  );
 
   // 3D 장면에 부품을 올리고, 실행기를 화면(시리얼, 실행 줄, 핀 표시)과 이어요.
   useEffect(() => {
@@ -159,12 +185,15 @@ export function Workbench({ lesson, kicker, view, stage, pins, open, onStarted }
 
     stage.setView(stageViewOf(lesson, view));
     const { rig, applied } = mountRig(stage);
+    stage.fit();
     runner.setRig(rig);
     stage.setTick((now, dt) => runner.tick(now, dt));
     sim.current = { rig, runner, applied };
+    scene.set({ parts: rig.parts ?? {}, wireAnchors: rig.wireAnchors ?? [] });
 
     return () => {
       sim.current = null;
+      scene.set(null);
       stage.setTick(null);
       runner.setRig(null); // 실행 중이면 멈춰요.
       rig.dispose();
@@ -175,7 +204,7 @@ export function Workbench({ lesson, kicker, view, stage, pins, open, onStarted }
       pins.set(NO_PINS);
     };
     // 보기(모듈, 브레드보드)를 바꾸면 부품을 그 보기로 다시 만들어요. 실행 중이었다면 멈춰요.
-  }, [stage, lesson, view, pins, serial, activeLine]);
+  }, [stage, lesson, view, pins, serial, activeLine, scene]);
 
   // 값이 바뀌면 3D 부품에도 알려요. 어디서 바뀌었든(슬라이더, 기본값, 저장된 값 불러오기) 여기 한 곳을 지나요.
   useEffect(() => {
@@ -195,23 +224,29 @@ export function Workbench({ lesson, kicker, view, stage, pins, open, onStarted }
     setFlash((now) => ({ key, seq: (now?.seq ?? 0) + 1, newLines }));
   }
 
-  function handleReset() {
-    reset();
+  function handleReset(keys: readonly string[]) {
+    reset(keys);
     setFlash(null);
+  }
+
+  /** 코드의 값 단추를 누르면 그 값의 조절기가 있는 곳(조작 카드, 스케치 값, 측정 기록)으로 가요. */
+  function showControl(key: string) {
+    const part = Object.keys(controls.byPart).find((id) => controls.byPart[id].some((param) => param.key === key));
+    if (part && stage) setPicked({ part, focus: key, nonce: (picked?.nonce ?? 0) + 1, view });
+    else revealParam(panel.current, key);
   }
 
   /**
    * 실행하면 실행 중인 코드 줄이 보이도록 오른쪽 패널을 내려요.
-   * 값을 계속 바꿀 수 있게 "실험 값"은 화면에 남기고, 위로는 올리지 않아요.
+   * 값을 계속 바꿀 수 있게 "스케치 값"은 화면에 남기고, 위로는 올리지 않아요.
    */
   function revealSketch() {
     const box = panel.current;
-    const params = paramsSection.current;
     const sketch = sketchSection.current;
-    if (!box || !params || !sketch) return;
+    if (!box || !sketch) return;
     const view = box.getBoundingClientRect();
     const hidden = sketch.getBoundingClientRect().bottom - view.bottom;
-    const room = params.getBoundingClientRect().top - view.top;
+    const room = sketch.getBoundingClientRect().top - view.top;
     const top = Math.min(hidden, room);
     if (top <= 0) return;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -225,62 +260,88 @@ export function Workbench({ lesson, kicker, view, stage, pins, open, onStarted }
     if (runner.state !== 'idle') revealSketch();
   }
 
-  // 배선 표에서 고른 전선의 보드 핀을 3D 화면에서 가리켜요.
-  const pointPin = useCallback(
-    (wire: WireInfo | null) => stage?.markPin(wire?.pin ?? null, wire ? pinLabel(wire.pin) : ''),
-    [stage],
-  );
-
   const running = runState !== 'idle';
   const hasSketch = lesson.code !== undefined;
   // 통신 속도는 스케치의 Serial.begin()에서 읽어요. 값을 바꿔도 달라지지 않아서 기본값으로 한 번만 구해요.
   const baud = useMemo(() => serialBaud(sketchSource(lesson, defaults(lesson))), [lesson]);
+  // 조작 카드에 놓이지 않은 값은 모두 여기서 기본값으로 되돌려요 (지금 보이지 않는 값도 함께).
+  const partKeys = new Set(Object.values(controls.byPart).flatMap((list) => list.map((param) => param.key)));
+  const otherKeys = lesson.params.filter((param) => !partKeys.has(param.key)).map((param) => param.key);
+  const valuesBlock = controls.sketch.length ? (
+    <div className="sketch-values" id="params" role="group" aria-labelledby="params-title">
+      <div className="sub-head">
+        <h4 id="params-title">{hasSketch ? '스케치 값' : '실험 값'}</h4>
+        <button type="button" className="ghost" id="reset-values" onClick={() => handleReset(otherKeys)}>
+          기본값
+        </button>
+      </div>
+      <ParamPanel params={controls.sketch} values={values} onChange={handleChange} />
+    </div>
+  ) : null;
   return (
-    <aside className="panel" id="panel" ref={panel} hidden={!open}>
-      <LessonInfo lesson={lesson} kicker={kicker} wiring={wiring} onPoint={pointPin} />
+    <>
+      <aside className="panel" id="panel" ref={panel} hidden={!open}>
+        <LessonInfo lesson={lesson} kicker={kicker} />
 
-      <section className="params" id="params" aria-labelledby="params-title" ref={paramsSection}>
-        <div className="section-head">
-          <h3 id="params-title">실험 값</h3>
-          <button type="button" className="ghost" id="reset-values" onClick={handleReset}>
-            기본값
-          </button>
-        </div>
-        <ParamPanel ref={paramPanel} lesson={lesson} values={values} view={view} onChange={handleChange} />
-      </section>
-
-      {lesson.measure ? (
-        <MeasureLog spec={lesson.measure} record={record} values={values} onClear={() => setRecord(NO_RECORD)} />
-      ) : null}
-
-      {/* 스케치 없는 수업(회로만 꾸미는 수업)은 스케치와 실행 단추, 시리얼 모니터를 보여 주지 않아요. */}
-      {hasSketch ? (
-        <section className="sketch" id="sketch" aria-labelledby="sketch-title" ref={sketchSection}>
-          <div className="section-head">
-            <h3 id="sketch-title">스케치</h3>
-            <div className="actions">
-              <CopyButton getText={() => sketchSource(lesson, values)} />
-              <button
-                type="button"
-                className={running ? 'primary is-running' : 'primary'}
-                id="run-sketch"
-                disabled={!stage}
-                onClick={toggleRun}
-              >
-                {running ? '■ 멈춤' : '▶ 실행'}
-              </button>
-            </div>
-          </div>
-          <CodePanel
-            lesson={lesson}
+        {lesson.measure ? (
+          <MeasureLog
+            spec={lesson.measure}
+            record={record}
             values={values}
-            flash={flash}
-            active={activeLine}
-            onParamClick={(key) => paramPanel.current?.focus(key)}
+            params={controls.measure}
+            onChange={handleChange}
+            onClear={() => setRecord(NO_RECORD)}
           />
-          <SerialMonitor lines={serial} state={runState} baud={baud} />
-        </section>
-      ) : null}
-    </aside>
+        ) : null}
+
+        {/* 스케치 없는 수업(회로만 꾸미는 수업)은 스케치와 실행 단추, 시리얼 모니터를 보여 주지 않아요. */}
+        {hasSketch ? (
+          <section className="sketch" id="sketch" aria-labelledby="sketch-title" ref={sketchSection}>
+            <div className="section-head">
+              <h3 id="sketch-title">스케치</h3>
+              <div className="actions">
+                <CopyButton getText={() => sketchSource(lesson, values)} />
+                <button
+                  type="button"
+                  className={running ? 'primary is-running' : 'primary'}
+                  id="run-sketch"
+                  disabled={!stage}
+                  onClick={toggleRun}
+                >
+                  {running ? '■ 멈춤' : '▶ 실행'}
+                </button>
+              </div>
+            </div>
+            {valuesBlock}
+            <CodePanel lesson={lesson} values={values} flash={flash} active={activeLine} onParamClick={showControl} />
+            <SerialMonitor lines={serial} state={runState} baud={baud} />
+          </section>
+        ) : valuesBlock ? (
+          <section className="params">{valuesBlock}</section>
+        ) : null}
+      </aside>
+      {/* 3D 화면 위의 것: 부품 카드, 배선 카드, 조작 카드. 값과 실행 상태를 여기서 갖고 있어서 여기서 그려요. */}
+      {stage && mounted && overlay
+        ? createPortal(
+            <StageOverlay
+              stage={stage}
+              host={overlay}
+              parts={parts}
+              scene={mounted}
+              wiring={wiring}
+              labels={labels}
+              values={values}
+              controls={controls.byPart}
+              inspecting={inspecting}
+              running={hasSketch ? running : null}
+              onInspect={inspect}
+              onChange={handleChange}
+              onReset={handleReset}
+              onToggleRun={toggleRun}
+            />,
+            overlay,
+          )
+        : null}
+    </>
   );
 }

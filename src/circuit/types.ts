@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import type { PinMode, SimIO, Value, Values } from '../lessons/types';
+import type { IconName, PinMode, SimIO, Value, Values } from '../lessons/types';
 import type { Hole } from '../scene/grid';
 import type { Draggable } from '../scene/pointer';
 import type { SimClock } from '../sim/clock';
@@ -22,7 +22,7 @@ export interface Lead {
   /** 장치 안에서의 이름 (예: r, gnd). 두 보기에서 같은 이름을 써요. */
   id: string;
   net: Net;
-  /** 배선 표의 "연결할 곳" */
+  /** 배선 카드의 "연결할 곳" */
   to: string;
   /** 이 선이 하는 일 */
   note: string;
@@ -42,8 +42,10 @@ export interface Leg {
 export interface Footprint {
   leads: Lead[];
   legs: Leg[];
-  /** 배선 탭 맨 위의 안내 글. 이 보기에 부품이 없으면 비워 둬요. */
+  /** 꽂는 방법을 알려 주는 글. 배선 안내와 부품의 조작 카드에 나와요. 이 보기에 부품이 없으면 비워 둬요. */
   intro: string;
+  /** 이 보기에서 부품의 이름과 한두 문장 설명. 설명 카드에 나와요. 이 보기에 부품이 없으면 적지 않아요. */
+  card?: { name: string; icon: IconName; about: string };
 }
 
 /** 장치가 바깥에 알리는 통로 */
@@ -70,6 +72,8 @@ export interface BuildEnv {
 
 export interface Built {
   object: THREE.Object3D;
+  /** 설명 카드가 가리키는 몸통. 가림판처럼 움직이는 것을 뺀 부분이에요. 없으면 object 전체예요. */
+  body?: THREE.Object3D;
   /** 모듈 보기: 점퍼선이 꽂히는 단자 윗면의 월드 좌표 */
   socket?(leadId: string): THREE.Vector3;
 }

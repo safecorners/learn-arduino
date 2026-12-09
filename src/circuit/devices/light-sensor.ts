@@ -101,6 +101,11 @@ export function lightSensor(
           legs: [],
           intro:
             '조도센서 모듈을 점퍼선 3개로 보드에 바로 이어요. 머리핀 가운데 DO는 잇지 않아요. DO는 밝은지 어두운지만 알려 주는 켜짐·꺼짐 신호예요.',
+          card: {
+            name: '조도센서 모듈',
+            icon: 'sensor',
+            about: '빛의 밝기를 전압으로 바꿔요. 밝을수록 큰 값이 읽혀요. 가림판을 끌어 가려 보세요.',
+          },
         };
       }
       return {
@@ -128,6 +133,11 @@ export function lightSensor(
         ],
         intro:
           'CdS 광센서와 10kΩ 저항을 브레드보드에 꽂아요. CdS의 한쪽 다리는 5V에, 다른 쪽 다리는 A0로 가는 선과 저항이 만나는 칸에 꽂아요. CdS는 극성이 없어서 어느 쪽으로 꽂아도 돼요.',
+        card: {
+          name: 'CdS 광센서와 저항',
+          icon: 'sensor',
+          about: '빛을 받으면 저항이 줄어드는 부품이에요. 밝을수록 큰 값이 읽혀요. 가림판을 끌어 가려 보세요.',
+        },
       };
     },
 
@@ -201,7 +211,7 @@ export function lightSensor(
             },
           });
 
-          return { object, socket: placed.socket };
+          return { object, body: placed.object, socket: placed.socket };
         },
       };
     },

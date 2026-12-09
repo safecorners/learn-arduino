@@ -10,7 +10,13 @@ const LABEL = '3D 회로 화면이에요. 드래그로 회전, 오른쪽 드래�
  * Stage는 캔버스와 WebGL 컨텍스트를 끝까지 쥐고 있어서, 캔버스를 여기서 직접 만들고 지워요.
  * 그래야 effect가 다시 실행될 때마다(개발 모드, 코드 새로 고침) 깨끗한 캔버스에서 시작해요.
  */
-export function StageCanvas({ onReady }: { onReady(stage: Stage | null): void }) {
+interface StageCanvasProps {
+  onReady(stage: Stage | null): void;
+  /** WebGL을 쓸 수 없을 때. 3D 화면에 놓던 조작을 수업 패널로 옮겨요. */
+  onFailed(): void;
+}
+
+export function StageCanvas({ onReady, onFailed }: StageCanvasProps) {
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
 
@@ -27,6 +33,7 @@ export function StageCanvas({ onReady }: { onReady(stage: Stage | null): void })
       // WebGL을 쓸 수 없는 환경이에요. 설명과 코드는 계속 볼 수 있어요.
       canvas.remove();
       setFailed(true);
+      onFailed();
       return;
     }
     onReady(stage);
@@ -35,7 +42,7 @@ export function StageCanvas({ onReady }: { onReady(stage: Stage | null): void })
       stage.dispose();
       canvas.remove();
     };
-  }, [onReady]);
+  }, [onReady, onFailed]);
 
   return (
     <div className="stage-view" ref={host}>

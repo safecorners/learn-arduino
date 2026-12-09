@@ -1,0 +1,47 @@
+/**
+ * 정사영 카메라의 확대 배율: 반지름 radius(mm)인 공이 화면의 짧은 쪽에서 fill만큼을 차지하게 해요.
+ * viewWidth, viewHeight는 배율 1일 때 화면에 담기는 세계 크기(mm)예요.
+ */
+export function fitZoom(radius: number, viewWidth: number, viewHeight: number, fill = 0.7, min = 1, max = 4): number {
+  if (radius <= 0) return max;
+  const zoom = (Math.min(viewWidth, viewHeight) * fill) / (radius * 2);
+  return Math.min(max, Math.max(min, zoom));
+}
+
+/** 천천히 출발해서 천천히 멈춰요 (0~1). */
+export function ease(t: number): number {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
+}
+
+/** NDC(-1~1) 좌표를 캔버스의 CSS 픽셀 좌표로 바꿔요. y는 아래로 갈수록 커져요. */
+export function ndcToScreen(x: number, y: number, width: number, height: number): { x: number; y: number } {
+  return { x: (x * 0.5 + 0.5) * width, y: (-y * 0.5 + 0.5) * height };
+}
+
+/**
+ * 장면이 남은 자리에 다 들어오는 축척(mm/px). 클수록 작게 보여요.
+ * content는 처음 시점에서 본 장면의 크기(mm), free는 카드에 가려지지 않은 자리(px)예요.
+ * 가장자리에 여백을 조금 두고(좁은 자리에서는 여백도 줄어요), closest보다 가까이 다가가지는 않아요.
+ */
+export function fitScale(
+  content: { width: number; height: number },
+  freeWidth: number,
+  freeHeight: number,
+  closest = 0.12,
+  pad = { x: 22, y: 30 },
+): number {
+  const width = Math.max(1, freeWidth - 2 * Math.min(pad.x, freeWidth * 0.06));
+  const height = Math.max(1, freeHeight - 2 * Math.min(pad.y, freeHeight * 0.08));
+  return Math.max(content.width / width, content.height / height, closest);
+}
+
+/**
+ * 가려진 가장자리(px) 때문에 그림을 밀어야 하는 거리(px). 양수면 앞쪽(왼쪽·위쪽)이 더 가려진 거예요.
+ * 가려진 자리를 다 쓰지 못할 때(남은 자리에 아래 한계가 있을 때)는 두 쪽을 같은 비율로 줄여요.
+ */
+export function insetShift(before: number, after: number, hidden: number): number {
+  const sum = before + after;
+  if (sum <= 0) return 0;
+  return ((before - after) * Math.min(1, hidden / sum)) / 2;
+}

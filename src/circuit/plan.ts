@@ -4,7 +4,7 @@ import { WIRE_COLORS } from './colors';
 import { isDigital } from './pins';
 import type { Circuit, CircuitView } from './types';
 
-/** 보드와 장치를 잇는 점퍼선 한 가닥. 3D 전선과 배선 표의 한 줄이 모두 이것에서 나와요. */
+/** 보드와 장치를 잇는 점퍼선 한 가닥. 3D 전선과 배선 카드가 모두 이것에서 나와요. */
 export interface PlannedWire extends WireInfo {
   /** "장치 이름.선 이름" (예: lamp.gnd) */
   lead: string;
@@ -14,7 +14,7 @@ export interface PlannedWire extends WireInfo {
 
 export interface WirePlan {
   wires: PlannedWire[];
-  /** 배선 탭 맨 위의 안내 글 */
+  /** 배선 안내 글 */
   intro: string;
 }
 
@@ -52,7 +52,7 @@ export function planWiring(circuit: Circuit, view: CircuitView): WirePlan {
 
       const { color, name: colorName } =
         WIRE_COLORS[lead.net === '5V' ? 'red' : lead.net === 'GND' ? 'black' : (lead.color ?? 'orange')];
-      wires.push({ lead: id, pin, to: lead.to, color, colorName, note: lead.note, hole: lead.hole });
+      wires.push({ lead: id, pin, to: lead.to, color, colorName, note: lead.note, hole: lead.hole, part: name });
     }
   }
   return { wires, intro: intros.join(' ') };

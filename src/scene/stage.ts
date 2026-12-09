@@ -2,23 +2,18 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createBoard, type Board } from './board';
-import { createCallout } from './callout';
+import { createCallout, createFrame } from './callout';
+import { ease, fitScale, fitZoom, insetShift, ndcToScreen } from './camera';
 import { FX_LAYER, OutlinePass, type Backdrop } from './outlinePass';
 import { createBreadboard, type Breadboard } from './parts';
 import { Pointer } from './pointer';
 
-/** 화면 높이에 담을 세계 크기(mm). 작을수록 크게 보여요. */
-const VIEW_HEIGHT = 128;
 /**
- * 보기 모드마다 처음 시점.
- * bench: 보드 + 브레드보드, board: 보드만 크게, direct: 브레드보드 없이 보드와 부품을 바로 연결
+ * 보기 모드마다 가장 가까이 다가가는 축척(mm/px). 장면이 작아도 이보다 크게 보여 주지는 않아요.
+ * bench: 보드 + 브레드보드, board: 보드만 크게(둘레에 설명 카드가 놓일 자리를 남겨요), direct: 브레드보드 없이 보드와 부품을 바로 연결
  */
-const HOMES = {
-  bench: { target: new THREE.Vector3(2, 4, 2), zoom: 1 },
-  board: { target: new THREE.Vector3(-38, 4, 0), zoom: 1.55 },
-  direct: { target: new THREE.Vector3(6, 8, -2), zoom: 1 },
-} as const;
-export type StageView = keyof typeof HOMES;
+const CLOSEST = { bench: 0.13, board: 0.15, direct: 0.13 } as const;
+export type StageView = keyof typeof CLOSEST;
 /**
  * 3D 화면의 배경: 크림색 종이와 모눈. 잉크색 윤곽선과 한 벌이에요.
  * WebGL이 뜨기 전에 보이는 CSS 배경(globals.css의 --paper, --paper-edge, --grid)과 같은 색이에요.
@@ -27,6 +22,29 @@ const PAPER: Backdrop = { center: '#fbf6ea', edge: '#ece2cd', grid: '#d5c7a9' };
 const INK = '#241d15';
 /** 아이소메트릭에 가까운 시점: 앞-오른쪽 위에서 내려다봐요. */
 const HOME_DIRECTION = new THREE.Vector3(0.62, 0.95, 1).normalize();
+/** 처음 시점에서 화면의 오른쪽과 위쪽이 되는 방향 */
+const HOME_RIGHT = new THREE.Vector3(0, 1, 0).cross(HOME_DIRECTION).normalize();
+const HOME_UP = HOME_DIRECTION.clone().cross(HOME_RIGHT).normalize();
+/** 카메라가 보는 점에서 떨어져 있는 거리(mm). 정사영이라 크기에는 영향이 없어요. */
+const CAMERA_DISTANCE = 800;
+/** 시점이 옮겨 가는 데 걸리는 시간(ms) */
+const FLIGHT_MS = 420;
+
+/** 3D 화면에서 카드나 도구 막대, 패널 단추에 가려진 자리(px). 가장자리에서부터 잰 길이예요. */
+export interface Inset {
+  left?: number;
+  right?: number;
+  top?: number;
+  bottom?: number;
+}
+const SIDES = ['left', 'right', 'top', 'bottom'] as const;
+
+/** 시점: 보는 점, 보는 방향(점에서 카메라 쪽), 확대 배율 */
+interface Pose {
+  target: THREE.Vector3;
+  direction: THREE.Vector3;
+  zoom: number;
+}
 
 /** Three.js 장면, 카메라, 보드, 브레드보드와 렌더 루프를 담당해요. 단위는 mm예요. */
 export class Stage {
@@ -43,15 +61,27 @@ export class Stage {
   /** 3D 부품을 끄는 조작. 수업이 끌 수 있는 부품을 등록해요. */
   readonly pointer: Pointer;
   private readonly overlayScene = new THREE.Scene();
-  /** 배선 표에서 고른 핀을 가리키는 표시. 수업이 바뀌어도 남아 있어요. */
+  /** 배선 카드에서 고른 핀을 가리키는 표시. 수업이 바뀌어도 남아 있어요. */
   private readonly pinMarker = createCallout('#086b69', 20);
+  /** 고른 부품을 둘러싸는 테두리 */
+  private readonly partMarker = createFrame('#086b69', 19);
 
   private readonly outline: OutlinePass;
   private readonly resizeObserver: ResizeObserver;
   private onTick: ((now: number, dt: number) => void) | null = null;
+  private readonly frameListeners = new Set<() => void>();
   private last = performance.now();
-  private aspect = 1;
+  private width = 1;
+  private height = 1;
   private view: StageView = 'bench';
+  /** 옮겨 가는 중인 시점 */
+  private flight: { from: Pose; to: Pose; start: number } | null = null;
+  /** 카드에 가려진 자리(px). inset은 지금 값이고, insetGoal을 향해 조금씩 옮겨 가요. */
+  private readonly inset = { left: 0, right: 0, top: 0, bottom: 0 };
+  private readonly insetGoal = { left: 0, right: 0, top: 0, bottom: 0 };
+  /** 처음 시점에서 본 장면(보드, 브레드보드, 수업의 부품)의 가운데와 크기(mm). fit()이 재요. */
+  private readonly content = { centre: new THREE.Vector3(0, 4, 0), width: 175, height: 110 };
+  private readonly projected = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement) {
     // 장면의 안티앨리어싱은 OutlinePass의 MSAA 렌더 타깃이 맡아요.
@@ -78,6 +108,10 @@ export class Stage {
     this.controls.maxZoom = 5;
     this.controls.maxPolarAngle = Math.PI * 0.46;
     this.controls.zoomToCursor = true;
+    // 사용자가 시점을 잡으면 옮겨 가던 것을 멈춰요.
+    this.controls.addEventListener('start', () => {
+      this.flight = null;
+    });
 
     // 종이에 놓인 것처럼, 아래에서 올라오는 빛과 그림자에 따뜻한 색을 줘요.
     this.scene.add(new THREE.HemisphereLight(0xfffdf8, 0xd6c8b0, 0.9));
@@ -107,14 +141,16 @@ export class Stage {
     this.breadboard.group.position.set(44, 0, 0);
     this.scene.add(this.board.group, this.breadboard.group, this.lessonGroup);
     this.pinMarker.group.visible = false;
-    this.overlayScene.add(this.overlay, this.pinMarker.group, this.pointer.marker.group);
+    this.partMarker.group.visible = false;
+    this.overlayScene.add(this.overlay, this.partMarker.group, this.pinMarker.group, this.pointer.marker.group);
     this.scene.updateMatrixWorld(true);
 
-    this.resetView();
     const host = canvas.parentElement ?? canvas;
     this.resizeObserver = new ResizeObserver(() => this.resize(host));
     this.resizeObserver.observe(host);
     this.resize(host);
+    this.fit();
+    this.resetView();
 
     this.renderer.setAnimationLoop((now) => this.frame(now));
   }
@@ -123,36 +159,185 @@ export class Stage {
     this.onTick = fn;
   }
 
+  /**
+   * 화면을 그릴 때마다 불려요 (시점이 정해진 뒤, 그리기 직전). 3D 위에 얹은 DOM을 부품에 맞출 때 써요.
+   * 돌려주는 함수를 부르면 그만 불려요.
+   */
+  onFrame(listener: () => void): () => void {
+    this.frameListeners.add(listener);
+    return () => {
+      this.frameListeners.delete(listener);
+    };
+  }
+
+  /** 3D 화면의 크기(CSS 픽셀) */
+  get size(): { width: number; height: number } {
+    return { width: this.width, height: this.height };
+  }
+
+  /** 세계 좌표의 점이 3D 화면의 어디(CSS 픽셀, 왼쪽 위가 0)에 보이는지 */
+  toScreen(point: THREE.Vector3): { x: number; y: number } {
+    const p = this.projected.copy(point).project(this.camera);
+    return ndcToScreen(p.x, p.y, this.width, this.height);
+  }
+
   /** 렌더 루프를 멈추고 WebGL 자원을 돌려줘요. 그 뒤에는 이 Stage를 쓸 수 없어요. */
   dispose(): void {
     this.renderer.setAnimationLoop(null);
     this.onTick = null;
+    this.frameListeners.clear();
     this.resizeObserver.disconnect();
     this.pointer.dispose();
     this.controls.dispose();
     this.clearLesson();
     this.pinMarker.dispose();
+    this.partMarker.dispose();
     this.outline.dispose();
     this.scene.environment?.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }
 
-  /** 보기 모드를 정해요. 브레드보드는 bench에서만 보이고, 모드가 바뀔 때만 시점을 되돌려요. */
+  /** 보기 모드를 정해요. 브레드보드는 bench에서만 보여요. 수업의 부품을 올린 뒤 fit()으로 화면에 맞춰요. */
   setView(view: StageView): void {
     this.breadboard.group.visible = view === 'bench';
-    if (view === this.view) return;
     this.view = view;
-    this.resetView();
   }
 
-  resetView(): void {
-    const home = HOMES[this.view];
-    this.controls.target.copy(home.target);
-    this.camera.position.copy(home.target).addScaledVector(HOME_DIRECTION, 800);
-    this.camera.zoom = home.zoom;
+  /**
+   * 지금 장면(보드, 브레드보드, 수업의 부품과 전선)이 화면에 다 들어오게 맞춰요. 수업의 부품을 올린 뒤에 불러요.
+   * 장면의 크기나 자리가 전과 같으면(같은 회로를 쓰는 다음 수업) 보던 시점을 그대로 둬요.
+   */
+  fit(): void {
+    this.scene.updateMatrixWorld(true);
+    const min = new THREE.Vector3(Infinity, Infinity, Infinity);
+    const max = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+    const point = new THREE.Vector3();
+    const seen = new THREE.Vector3();
+    const box = new THREE.Box3();
+    // 처음 시점에서 화면의 오른쪽(x), 위쪽(y), 카메라 쪽(z)으로 잰 자리
+    const take = (world: THREE.Vector3, halfX = 0, halfY = 0) => {
+      seen.set(world.dot(HOME_RIGHT), world.dot(HOME_UP), world.dot(HOME_DIRECTION));
+      min.set(Math.min(min.x, seen.x - halfX), Math.min(min.y, seen.y - halfY), Math.min(min.z, seen.z));
+      max.set(Math.max(max.x, seen.x + halfX), Math.max(max.y, seen.y + halfY), Math.max(max.z, seen.z));
+    };
+    const visit = (obj: THREE.Object3D) => {
+      if (!obj.visible) return;
+      if (obj instanceof THREE.Sprite) {
+        // 이름표는 늘 화면을 보고 있어요.
+        obj.getWorldPosition(point);
+        take(point, obj.scale.x / 2, obj.scale.y / 2);
+      } else if (obj instanceof THREE.Mesh) {
+        if (obj instanceof THREE.InstancedMesh) {
+          if (!obj.boundingBox) obj.computeBoundingBox();
+          box.copy(obj.boundingBox!);
+        } else {
+          if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+          box.copy(obj.geometry.boundingBox!);
+        }
+        if (!box.isEmpty()) {
+          for (let corner = 0; corner < 8; corner++) {
+            point.set(corner & 1 ? box.max.x : box.min.x, corner & 2 ? box.max.y : box.min.y, corner & 4 ? box.max.z : box.min.z);
+            take(point.applyMatrix4(obj.matrixWorld));
+          }
+        }
+      }
+      for (const child of obj.children) visit(child);
+    };
+    visit(this.board.group);
+    visit(this.breadboard.group);
+    visit(this.lessonGroup);
+    if (!Number.isFinite(min.x)) return;
+
+    const centre = new THREE.Vector3()
+      .addScaledVector(HOME_RIGHT, (min.x + max.x) / 2)
+      .addScaledVector(HOME_UP, (min.y + max.y) / 2)
+      .addScaledVector(HOME_DIRECTION, (min.z + max.z) / 2);
+    const width = max.x - min.x;
+    const height = max.y - min.y;
+    const { content } = this;
+    const same =
+      content.centre.distanceTo(centre) < 2 && Math.abs(content.width - width) < 2 && Math.abs(content.height - height) < 2;
+    content.centre.copy(centre);
+    content.width = width;
+    content.height = height;
+    this.frustum();
+    if (!same) this.resetView();
+  }
+
+  /** 처음 시점으로 돌아가요. glide: 부드럽게 옮겨 가요 (움직임 줄이기를 켠 기기에서는 바로 옮겨요). */
+  resetView(glide = false): void {
+    this.fly({ target: this.content.centre, direction: HOME_DIRECTION, zoom: 1 }, glide);
+  }
+
+  /** 상자가 (카드에 가려지지 않은 자리의) 가운데에 크게 보이도록 다가가요. 보는 방향은 그대로예요. */
+  focus(box: THREE.Box3): void {
+    const sphere = box.getBoundingSphere(new THREE.Sphere());
+    // 카드가 막 뜨는 중이어도, 다 뜬 뒤에 남을 자리에 맞춰요.
+    const { freeW, freeH, perPx } = this.area(this.insetGoal);
+    const zoom = fitZoom(sphere.radius, freeW * perPx, freeH * perPx, 0.7, 1, Math.min(4, this.controls.maxZoom));
+    this.fly({ target: sphere.center, direction: this.pose().direction, zoom }, true);
+  }
+
+  /** 지금 시점을 기억해 둬요. 돌려받은 함수를 부르면 그 시점으로 부드럽게 돌아가요. */
+  remember(): () => void {
+    const pose = this.pose();
+    return () => this.fly(pose, true);
+  }
+
+  /**
+   * 3D 화면의 가장자리가 카드에 가려졌다고 알려요. 장면이 남은 자리로 비켜나고, 그 안에 다 들어오게 맞춰져요.
+   * 보는 점과 배율은 그대로 두고 카메라가 담는 범위만 옮겨서, 카드를 닫으면 보던 그대로 돌아와요.
+   */
+  setInset(inset: Inset, snap = false): void {
+    for (const side of SIDES) this.insetGoal[side] = Math.max(0, inset[side] ?? 0);
+    if (snap || (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      Object.assign(this.inset, this.insetGoal);
+      this.frustum();
+    }
+  }
+
+  /** 고른 부품을 테두리로 둘러싸요. null이면 지워요. */
+  markPart(box: THREE.Box3 | null): void {
+    this.partMarker.group.visible = box !== null;
+    if (box) this.partMarker.show(box);
+  }
+
+  private pose(): Pose {
+    const target = this.controls.target.clone();
+    return { target, direction: this.camera.position.clone().sub(target).normalize(), zoom: this.camera.zoom };
+  }
+
+  private applyPose({ target, direction, zoom }: Pose): void {
+    this.controls.target.copy(target);
+    this.camera.position.copy(target).addScaledVector(direction, CAMERA_DISTANCE);
+    this.camera.zoom = zoom;
     this.camera.updateProjectionMatrix();
     this.controls.update();
+  }
+
+  private fly(to: Pose, glide: boolean): void {
+    const calm = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const goal = { target: to.target.clone(), direction: to.direction.clone().normalize(), zoom: to.zoom };
+    if (!glide || calm) {
+      this.flight = null;
+      this.applyPose(goal);
+      return;
+    }
+    this.flight = { from: this.pose(), to: goal, start: performance.now() };
+  }
+
+  /** 옮겨 가는 중이면 한 걸음 나아가요. */
+  private stepFlight(now: number): void {
+    const flight = this.flight;
+    if (!flight) return;
+    const t = ease((now - flight.start) / FLIGHT_MS);
+    this.applyPose({
+      target: flight.from.target.clone().lerp(flight.to.target, t),
+      direction: flight.from.direction.clone().lerp(flight.to.direction, t).normalize(),
+      zoom: flight.from.zoom + (flight.to.zoom - flight.from.zoom) * t,
+    });
+    if (t >= 1) this.flight = null;
   }
 
   /** 보드의 핀을 고리와 이름표로 가리켜요. name이 null이면 표시를 지워요. */
@@ -170,6 +355,7 @@ export class Stage {
   /** 이전 수업의 부품을 지우고 GPU 자원을 해제해요. 공유 재질은 남겨 둬요. */
   clearLesson(): void {
     this.pointer.clear();
+    this.markPart(null);
     for (const child of [...this.lessonGroup.children, ...this.overlay.children]) {
       child.removeFromParent();
       child.traverse((obj) => {
@@ -191,18 +377,58 @@ export class Stage {
     if (!width || !height) return;
     this.renderer.setSize(width, height, false);
     this.outline.setSize(width, height, this.renderer.getPixelRatio());
-    this.aspect = width / height;
-    // 좁은 화면에서는 보드와 브레드보드가 모두 들어오도록 높이를 늘려요.
-    const h = Math.max(VIEW_HEIGHT, 175 / this.aspect);
-    Object.assign(this.camera, { left: (-h * this.aspect) / 2, right: (h * this.aspect) / 2, top: h / 2, bottom: -h / 2 });
+    this.width = width;
+    this.height = height;
+    this.frustum();
+  }
+
+  /** 가려지지 않은 자리(px)와, 거기에 장면이 다 들어오는 축척(mm/px) */
+  private area(inset: Required<Inset>): { freeW: number; freeH: number; perPx: number } {
+    // 카드가 화면을 거의 다 덮어도 장면이 점처럼 작아지지 않게, 남은 자리를 화면의 3분의 1 아래로는 보지 않아요.
+    const freeW = Math.max(this.width - inset.left - inset.right, this.width / 3);
+    const freeH = Math.max(this.height - inset.top - inset.bottom, this.height / 3);
+    return { freeW, freeH, perPx: fitScale(this.content, freeW, freeH, CLOSEST[this.view]) };
+  }
+
+  /** 카메라가 담는 범위를 정해요. 보는 점은 가려지지 않은 자리의 한가운데에 와요. */
+  private frustum(): void {
+    const { width, height, inset } = this;
+    const { freeW, freeH, perPx } = this.area(inset);
+    Object.assign(this.camera, {
+      left: (-width / 2) * perPx,
+      right: (width / 2) * perPx,
+      top: (height / 2) * perPx,
+      bottom: (-height / 2) * perPx,
+    });
+    // 그림을 가려진 쪽의 반대로 밀어요. 보기 창을 옮기는 방식이라, 확대해도 민 거리(px)가 그대로예요.
+    const dx = insetShift(inset.left, inset.right, width - freeW);
+    const dy = insetShift(inset.top, inset.bottom, height - freeH);
+    if (dx || dy) this.camera.setViewOffset(width, height, -dx, -dy, width, height);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
+  }
+
+  /** 카드에 가려진 자리가 바뀌는 중이면 한 걸음 나아가요. */
+  private stepInset(): void {
+    const { inset, insetGoal } = this;
+    if (SIDES.every((side) => inset[side] === insetGoal[side])) return;
+    for (const side of SIDES) {
+      const gap = insetGoal[side] - inset[side];
+      inset[side] = Math.abs(gap) < 0.5 ? insetGoal[side] : inset[side] + gap * 0.24;
+    }
+    this.frustum();
   }
 
   private frame(now: number): void {
     const dt = Math.min(now - this.last, 100);
     this.last = now;
     this.onTick?.(now, dt);
+    this.stepFlight(performance.now());
+    this.stepInset();
     this.controls.update();
+    // 그리기 전에 카메라 행렬을 맞춰 둬야 toScreen()이 이번 그림과 같은 자리를 돌려줘요.
+    this.camera.updateMatrixWorld();
+    for (const listener of this.frameListeners) listener();
     this.outline.render(this.scene, this.camera, this.overlayScene);
   }
 }

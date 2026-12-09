@@ -51,7 +51,7 @@ function pillCanvas(text: string, background: string, color: string): HTMLCanvas
 
 export interface Callout {
   group: THREE.Group;
-  /** 상자를 감싸는 고리와, 그 위로 올린 이름표를 보여 줘요. */
+  /** 상자를 감싸는 고리와, 그 위로 올린 이름표를 보여 줘요. label이 비어 있으면 고리만 보여요. */
   show(box: THREE.Box3, label: string): void;
   dispose(): void;
 }
@@ -75,6 +75,8 @@ export function createCallout(color = ACCENT, renderOrder = 10): Callout {
       const top = box.max.y;
       ring.scale.setScalar(Math.max(size.x, size.z) / 2 + 2.5);
       ring.position.set(center.x, top + 0.3, center.z);
+      stem.visible = label.visible = text !== '';
+      if (!text) return;
       const stemTop = top + 16;
       stem.scale.y = stemTop - top;
       stem.position.set(center.x, (top + stemTop) / 2, center.z);
@@ -97,6 +99,62 @@ export function createCallout(color = ACCENT, renderOrder = 10): Callout {
       stem.material.dispose();
       label.material.map?.dispose();
       label.material.dispose();
+    },
+  };
+}
+
+export interface Frame {
+  group: THREE.Group;
+  /** 상자의 윗면 높이에서 상자를 둘러싸는 둥근 테두리를 보여 줘요. */
+  show(box: THREE.Box3): void;
+  dispose(): void;
+}
+
+/** 고른 부품을 둘러싸는 테두리. 부품의 크기에 맞춰 모양을 새로 만들어요. */
+export function createFrame(color = ACCENT, renderOrder = 10): Frame {
+  const group = new THREE.Group();
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), overlayMaterial(color, 0.95));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.renderOrder = renderOrder;
+  group.add(mesh);
+
+  const rounded = (w: number, d: number, r: number, into: THREE.Shape | THREE.Path) => {
+    const x = -w / 2;
+    const y = -d / 2;
+    into.moveTo(x + r, y);
+    into.lineTo(x + w - r, y);
+    into.quadraticCurveTo(x + w, y, x + w, y + r);
+    into.lineTo(x + w, y + d - r);
+    into.quadraticCurveTo(x + w, y + d, x + w - r, y + d);
+    into.lineTo(x + r, y + d);
+    into.quadraticCurveTo(x, y + d, x, y + d - r);
+    into.lineTo(x, y + r);
+    into.quadraticCurveTo(x, y, x + r, y);
+  };
+
+  return {
+    group,
+    show(box) {
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const pad = 2.4;
+      const thick = 0.9;
+      const w = size.x + pad * 2;
+      const d = size.z + pad * 2;
+      const r = Math.min(3, w / 2, d / 2);
+      const shape = new THREE.Shape();
+      rounded(w, d, r, shape);
+      const hole = new THREE.Path();
+      rounded(w - thick * 2, d - thick * 2, Math.max(0.1, r - thick), hole);
+      shape.holes.push(hole);
+      mesh.geometry.dispose();
+      mesh.geometry = new THREE.ShapeGeometry(shape, 8);
+      // 부품이 놓인 바닥에 그려요. 부품의 꼭대기 높이에 그리면 테두리가 공중에 떠 보여요.
+      mesh.position.set(center.x, box.min.y + 0.4, center.z);
+    },
+    dispose() {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
     },
   };
 }

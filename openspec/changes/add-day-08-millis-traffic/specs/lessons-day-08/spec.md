@@ -7,7 +7,7 @@
 ## ADDED Requirements
 
 ### Requirement: 8일차 수업 구성
-8일차 묶음 "millis()와 신호등"은 원본의 단계 순서대로 수업 3개를 담아야 한다(MUST): `millis-concept` "millis()와 경과 시간 이해하기", `millis-traffic-red` "빨간불을 1초마다 바꾸기", `millis-traffic-independent` "세 불빛을 각자의 간격으로". 확인 항목은 원본 단계와 같고, 두 스케치는 기본값에서 원본 스케치와 같다. 세 수업 모두 진도에 들어간다.
+8일차 묶음 "millis()와 신호등"은 원본의 단계 순서대로 수업 3개를 담아야 한다(MUST): `millis-concept` "millis()와 경과 시간 이해하기", `millis-traffic-red` "기본 · 빨간불을 1초마다 바꾸기", `millis-traffic-independent` "세 불빛을 각자의 간격으로 깜빡이기"(원본의 단계 제목). 확인 항목은 원본 단계와 같고, 두 스케치는 기본값에서 원본 스케치와 같다. 세 수업 모두 진도에 들어간다.
 
 #### Scenario: 원본과 같은 스케치
 - **WHEN** 두 스케치 수업의 스케치를 기본값으로 "복사"한다

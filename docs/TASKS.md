@@ -108,9 +108,9 @@ U2 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 조작
 - [x] `servo-gate` 거리로 서보 차단기 움직이기 (servo_gate) · 선택
 
 ### 8일차 · millis()와 신호등
-- [ ] `millis-concept` millis()와 경과 시간 이해하기 (스케치 없음)
-- [ ] `millis-traffic-red` 빨간불을 1초마다 바꾸기 (millis_traffic_red)
-- [ ] `millis-traffic-independent` 세 불빛을 각자의 간격으로 (millis_traffic_independent)
+- [x] `millis-concept` millis()와 경과 시간 이해하기 (스케치 없음)
+- [x] `millis-traffic-red` 기본 · 빨간불을 1초마다 바꾸기 (millis_traffic_red)
+- [x] `millis-traffic-independent` 세 불빛을 각자의 간격으로 깜빡이기 (millis_traffic_independent)
 
 ### 9일차 · 상태머신과 버튼 자동문
 - [ ] `door-states` 상태 전이표와 전이도 그리기 (스케치 없음)
@@ -198,5 +198,11 @@ U2 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 조작
 | 7 | 서보 선택 수업의 제목 | "조도센서로 서보 각도 바꾸기", "거리로 서보 차단기 움직이기" | 기본안 (PR #11 머지) |
 | 7 | `servo-gate`의 부등호 | 스케치 값 `<`, `<=`(기본 `<`) | 기본안 (PR #11 머지) |
 | 7 | 멈췄을 때 서보 | 팔은 그 자리에 남음 | 기본안 (PR #11 머지) |
-| 8, 9 | 스케치 없는 `millis-concept`, `door-states` | 설명과 그림 중심 | |
+| 8 | 스케치 없는 `millis-concept` | 글만이 아니라 신호등 앞의 시간 띠(0~10초)에서 켠 시각과 지금 시각을 슬라이더나 깃발로 움직이고, 경과 시간이 기다릴 시간을 넘으면 빨간불이 꺼짐 | 기본안 (PR #PR 검토 중) |
+| 8 | 신호등 핀 | 원본대로 R-D13, Y-D12, G-D11 (2일차와 빨강·초록이 반대). 설명에 적음 | 기본안 (PR #PR 검토 중) |
+| 8 | 바꿀 수 있는 값 | 스케치의 간격(`interval`, 세 색의 간격). 확인용 시간 띠는 켠 시각, 지금 시각, 기다릴 시간 | 기본안 (PR #PR 검토 중) |
+| 8 | 브레드보드 보기 | LED와 220Ω 저항(셋째 수업은 셋씩) | 기본안 (PR #PR 검토 중) |
+| 8 | 시리얼이 없는 `millis-traffic-independent` | 모니터 자리에 핀이 바뀐 기록(`redPin(13) → HIGH`) | 기본안 (PR #PR 검토 중) |
+| 8 | 화면 공통 | 꺼진 LED는 흐리게, 켜진 LED는 색이 바래지 않게. 나란한 점퍼선의 배선 카드 점은 선을 따라 벌림. 조작 카드를 열 때 장면이 작아지지 않음 | 기본안 (PR #PR 검토 중) |
+| 9 | 스케치 없는 `door-states` | 설명과 그림 중심 | |
 | 도감 | 3D로 보여 줄 부품 | 수업에서 만든 6종만 3D, 나머지는 설명과 아이콘 | |

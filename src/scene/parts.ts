@@ -162,7 +162,10 @@ export function createWire(from: THREE.Vector3, to: THREE.Vector3, color: string
   const mid = wireApex(from, to, lift);
   const up = new THREE.Vector3(0, 5, 0);
   const out = toDir.clone().normalize().multiplyScalar(5);
-  g.add(wireTube([a, a.clone().add(up), mid, b.clone().add(out), b], color).mesh);
+  const tube = wireTube([a, a.clone().add(up), mid, b.clone().add(out), b], color);
+  g.add(tube.mesh);
+  // 배선 카드의 점을 선 위의 다른 자리로 옮길 때 써요 (나란히 가는 선의 점이 한곳에 몰리지 않게).
+  g.userData.curve = tube.curve;
   finish(g);
   return g;
 }
@@ -192,6 +195,9 @@ function getGlowTexture(): THREE.CanvasTexture {
 }
 
 /** 5mm LED. 다리 두 개가 x축으로 2.54mm 떨어져 있고, 왼쪽(-x)이 +극이에요. */
+/** 켜진 LED 렌즈의 빛 세기 */
+const GLOW_GAIN = 0.6;
+
 export function createLed(color: string): Led {
   const group = new THREE.Group();
   const lift = 1.6; // 브레드보드 위로 뜬 높이
@@ -243,22 +249,33 @@ export function createLed(color: string): Led {
   const glow = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: getGlowTexture(), color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }),
   );
-  glow.position.y = lift + 5.5;
+  // 빛 번짐은 렌즈 아래쪽에 두어 판 위로 퍼지게 해요. 렌즈 한가운데에 겹치면 렌즈 색이 하얗게 바래요.
+  glow.position.y = lift + 1;
   glow.layers.set(FX_LAYER); // 빛 번짐에는 윤곽선을 그리지 않아요.
   group.add(light, glow);
+
+  // 꺼진 LED는 렌즈 색을 회색 쪽으로 흐리고 어둡게 해요. 켜진 LED보다 진해 보이면 켜짐과 꺼짐이 헷갈려요.
+  const base = new THREE.Color(color);
+  const OFF_GREY = new THREE.Color('#77736c');
+  // 켜진 렌즈는 바탕색을 낮추고 빛(emissive)으로 밝혀요. 합이 1을 넘으면 톤 매핑에서 하얗게 바래요.
+  const shade = (l: number) => lens.color.copy(base).lerp(OFF_GREY, 0.5 * (1 - l)).multiplyScalar(0.55 - 0.2 * l);
+  shade(0);
 
   return {
     group,
     setLevel(level) {
       const l = THREE.MathUtils.clamp(level, 0, 1);
-      lens.emissiveIntensity = l * 2.4;
+      shade(l);
+      // 너무 세면 톤 매핑에서 색이 하얗게 바래요. 색이 남을 만큼만 빛나게 해요.
+      lens.emissiveIntensity = l * GLOW_GAIN;
       lens.opacity = 0.82 + l * 0.15;
       light.intensity = l * 2500;
-      glow.material.opacity = l * 0.85;
+      glow.material.opacity = l * 0.6;
       glow.scale.setScalar(8 + l * 26);
     },
     setColor(c) {
-      lens.color.set(c);
+      base.set(c);
+      shade(lens.emissiveIntensity / GLOW_GAIN);
       lens.emissive.set(c);
       light.color.set(c);
       glow.material.color.set(c);

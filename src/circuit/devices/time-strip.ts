@@ -61,7 +61,7 @@ export function timeStrip({ spot = [0, 74], nowKey = 'now' }: TimeStripOptions =
           const object = new THREE.Group();
           strip.room.position.add(strip.group.position);
           object.add(strip.group, strip.room);
-          // 설명 카드의 점은 띠의 왼쪽 끝(0초 가까이)에 찍어요. 가운데의 경과 시간 글자를 점선이 지나지 않아요.
+          // 설명 카드의 점은 띠의 왼쪽 끝(0초 가까이)에 찍어요. 경과 시간 글자는 켠 시각에서 오른쪽으로 적어서 카드와 겹치지 않아요.
           strip.group.userData.anchor = new THREE.Vector3(spot[0] + strip.x(400), 1, spot[1]);
           view = strip;
           strip.show(state);

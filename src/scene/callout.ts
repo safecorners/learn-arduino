@@ -5,7 +5,7 @@ import * as THREE from 'three';
  * 윤곽선 합성이 끝난 뒤에 그려서 항상 맨 위에 보이고, 색이 톤 매핑으로 바뀌지 않아요.
  */
 
-const FONT = `system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif`;
+export const FONT = `system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif`;
 export const ACCENT = '#ff7a1a';
 
 /** 덮어 그리는 표시용 재질. 모두 투명 목록에 넣어 renderOrder 순서대로만 쌓이게 해요. */

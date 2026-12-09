@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { createTextSprite, keepReadable } from './callout';
+import { createTextSprite, FONT, keepReadable } from './callout';
 import { canvasTexture, mat } from './materials';
+import { FX_LAYER } from './outlinePass';
 import { finish } from './util';
 
 // ───────────────────────── 시간 띠 (millis() 설명) ─────────────────────────
@@ -10,16 +11,19 @@ export const STRIP_MS = 10_000;
 /** 1초를 그리는 길이 */
 const PER_SECOND = 11;
 const LENGTH = (STRIP_MS / 1000) * PER_SECOND;
-/** 띠의 폭과 두께. 눈금 앞에 여백을 두어 시작(0)과 끝이 가장자리에 붙지 않아요. */
-const WIDTH = 16;
+/** 띠의 폭과 두께. 눈금 앞에 여백을 두어 시작(0)과 끝의 숫자가 가장자리에 붙지 않아요. */
+const WIDTH = 22;
 const THICK = 1;
-const MARGIN = 5;
+const MARGIN = 8;
+/** 띠 위에 적는 눈금 숫자의 높이와 자리(띠 뒤쪽 가장자리에서의 거리) */
+const NUMBER_H = 4.4;
+const NUMBER_AT = 6.2;
+/** 띠 앞 바닥에 적는 경과 시간 식의 글자 높이 */
+const EQUATION_H = 6.5;
 /** 경과 시간 막대의 높이 */
 const BAR_H = 2.2;
 const BAR_W = 6;
 
-/** 깃발이나 점선에서 이만큼(ms) 안의 눈금 숫자는 숨겨요 */
-const TICK_GAP = 1100;
 const CHANGED_COLOR = '#1f7f77';
 const NOW_COLOR = '#d9822b';
 const WAITING = '#3aa99f';
@@ -75,6 +79,12 @@ export function createTimeStrip(): TimeStrip {
       g.lineTo(px, (WIDTH - tick) * s);
       g.stroke();
     }
+    // 2초마다 숫자(ms): 띠 위에 적어서, 떠 있는 깃발 글자와 겹치지 않아요.
+    g.fillStyle = '#3a2f22';
+    g.font = `700 ${NUMBER_H * s}px ${FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    for (let ms = 0; ms <= STRIP_MS; ms += 2000) g.fillText(String(ms), (MARGIN + (ms / 1000) * PER_SECOND) * s, NUMBER_AT * s);
   });
   const strip = new THREE.Mesh(
     new THREE.BoxGeometry(full, THICK, WIDTH),
@@ -83,17 +93,9 @@ export function createTimeStrip(): TimeStrip {
   strip.position.y = THICK / 2;
   group.add(strip);
 
-  // 2초마다 숫자(ms), 오른쪽 끝에 단위. 깃발이나 점선 가까이의 숫자는 그 글자와 겹치지 않게 숨겨요.
-  const ticks: { ms: number; label: THREE.Sprite }[] = [];
-  for (let ms = 0; ms <= STRIP_MS; ms += 2000) {
-    const label = createTextSprite(String(ms), 3.2, '#3a2f22');
-    label.position.set(x(ms), THICK + 0.5, -WIDTH / 2 - 3.5);
-    keepReadable(label, 18);
-    labels.add(label);
-    ticks.push({ ms, label });
-  }
+  // 오른쪽 끝의 단위
   const unit = createTextSprite('millis() (ms)', 3, '#6b5f4f');
-  unit.position.set(x(STRIP_MS) + 15, THICK + 0.5, -WIDTH / 2 - 3.5);
+  unit.position.set(x(STRIP_MS) + MARGIN + 11, THICK + 0.5, 0);
   keepReadable(unit, 17);
   labels.add(unit);
 
@@ -104,7 +106,7 @@ export function createTimeStrip(): TimeStrip {
 
   // 기다릴 시간이 끝나는 자리: 띠를 가로지르는 점선
   const dash = new THREE.Group();
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i * 2.65 <= WIDTH - 2.8; i++) {
     const piece = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 1.6), mat.flat('#3a2f22'));
     piece.position.set(0, THICK + 0.15, -WIDTH / 2 + 1.4 + i * 2.65);
     dash.add(piece);
@@ -129,8 +131,8 @@ export function createTimeStrip(): TimeStrip {
   finish(group);
 
   // 카드가 덮지 않을 자리: 띠와 깃발, 둘레의 글자까지. 보이지 않는 상자예요.
-  const room = new THREE.Mesh(new THREE.BoxGeometry(full + 22, 24, WIDTH + 20));
-  room.position.set(9, 12, 3);
+  const room = new THREE.Mesh(new THREE.BoxGeometry(full + 22, 24, WIDTH + 24));
+  room.position.set(9, 12, 5);
   room.visible = false;
   room.userData.noOutline = true;
   room.userData.vital = true;
@@ -144,6 +146,28 @@ export function createTimeStrip(): TimeStrip {
     labels.add(sprite);
     dynamic.push(sprite);
   };
+  // 경과 시간의 식: 띠 앞 바닥에 띠와 나란히 눕혀 적어요. 떠 있는 글자는 비스듬한 띠의 가장자리나 설명 카드와 겹쳐요.
+  let equation: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
+  const writeEquation = (text: string, color: string, startX: number) => {
+    const measure = document.createElement('canvas').getContext('2d')!;
+    measure.font = `800 ${EQUATION_H * 24}px ${FONT}`;
+    const w = measure.measureText(text).width / 24 + 2;
+    const h = EQUATION_H * 1.5;
+    const map = canvasTexture(w, h, 24, (g, s) => {
+      g.font = `800 ${EQUATION_H * s}px ${FONT}`;
+      g.fillStyle = color;
+      g.textBaseline = 'middle';
+      g.fillText(text, s, (h / 2) * s);
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false }));
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.layers.set(FX_LAYER); // 바닥의 글자판에는 윤곽선을 그리지 않아요.
+    // 왼쪽 끝을 켠 시각에 맞추되, 띠의 오른쪽 끝을 넘지 않게 해요.
+    const left = Math.min(startX, LENGTH / 2 + MARGIN - w);
+    mesh.position.set(left + w / 2, 0.08, WIDTH / 2 + h / 2 + 1.5);
+    group.add(mesh);
+    equation = mesh;
+  };
   const clear = () => {
     for (const sprite of dynamic) {
       labels.remove(sprite);
@@ -151,6 +175,13 @@ export function createTimeStrip(): TimeStrip {
       sprite.material.dispose();
     }
     dynamic = [];
+    if (equation) {
+      group.remove(equation);
+      equation.geometry.dispose();
+      equation.material.map?.dispose();
+      equation.material.dispose();
+      equation = null;
+    }
   };
 
   return {
@@ -180,11 +211,9 @@ export function createTimeStrip(): TimeStrip {
       const close = to - from < 26;
       say(`changedAt ${changedAt}`, CHANGED_COLOR, new THREE.Vector3(from - (close ? 7 : 0), THICK + 20, -2));
       say(`now ${now}`, NOW_COLOR, new THREE.Vector3(to + (close ? 7 : 0), THICK + 20, 2));
-      // 경과 시간: 막대 앞쪽에
-      say(`now − changedAt = ${elapsed}ms`, passed ? PASSED : '#1f6f68', new THREE.Vector3((from + to) / 2, THICK + BAR_H + 1, WIDTH / 2 + 10), 3.8, 23);
+      writeEquation(`now − changedAt = ${elapsed}ms`, passed ? '#c4492c' : '#1f6f68', from - 2);
+      // 기다릴 시간이 끝나는 점선의 이름: 띠 뒤쪽 바깥에
       if (dash.visible) say(`+${wait}ms`, '#3a2f22', new THREE.Vector3(x(end), THICK + 0.5, -WIDTH / 2 - 3.5), 3, 17);
-      const marks = [changedAt, now, ...(dash.visible ? [end] : [])];
-      for (const { ms, label } of ticks) label.visible = marks.every((mark) => Math.abs(mark - ms) >= TICK_GAP);
     },
     dispose() {
       clear();

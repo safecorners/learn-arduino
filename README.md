@@ -46,6 +46,12 @@ npm run check      # 타입 검사 + 테스트 + 빌드
 1. **노브로 밝기 조절** (`knob`): `analogRead`, `analogWrite`(PWM). 노브 위치, 밝기 조절과 켜기/끄기 모드, 기준값을 바꿀 수 있어요.
 2. **서보모터 움직이기** (`servo`): `Servo.h`, `attach`, `write`. 예제 Sweep으로 서보 팔을 왔다 갔다 해요. 실행하면 팔이 돌면서 각도판에 지금 각도가, 신호선에는 펄스가 흘러가는 모습이 보여요.
 
+화면은 위쪽 바, 수업 목록, 3D 화면, 수업 패널로 되어 있어요.
+- **위쪽 바**: 가운데에 지금 수업(`5일차 · 3/3`과 제목)과 "이전", "다음"이 있어요. 목록을 접어도, 좁은 화면에서도 여기서 수업을 옮겨 가요.
+- **수업 목록 접기**: 위쪽 바 왼쪽의 ☰ 단추를 누르면 목록이 좁은 레일로 줄고 3D 화면이 그만큼 넓어져요. 레일에는 지금 일차의 수업 번호가 남아요.
+- **수업 패널 접기**: 3D 화면 오른쪽 가장자리의 단추를 누르면 패널이 접혀요. 접어도 스케치는 계속 실행돼요.
+- 접은 상태는 브라우저에 남아서, 새로 고치거나 수업을 옮겨도 그대로예요.
+
 수업 패널에는 탭이 있어요.
 - **배선 · 핀 배치**: 전선마다 보드 핀, 선 색, 연결할 곳을 보여 주고, 줄을 누르면 3D 화면에서 그 핀을 가리켜요.
 - **확인**: 원본 수업의 "직접 확인했나요?" 항목이에요. 체크는 브라우저에 남아요.
@@ -65,7 +71,7 @@ npm run check      # 타입 검사 + 테스트 + 빌드
 ```
 src/
   app/         Next.js 라우트: 루트 레이아웃, /lessons 레이아웃(화면 틀), /lessons/[id] 페이지(주소와 메타데이터)
-  components/  React 컴포넌트: Lab(화면 전체), LessonNav(일차별 목록), Workbench(수업 패널과 시뮬레이션 연결),
+  components/  React 컴포넌트: Lab(화면 전체와 위쪽 바, 접기), LessonNav(일차별 목록과 접힌 레일), Workbench(수업 패널과 시뮬레이션 연결),
                수업 정보 탭(개요, 배선 표, 확인 체크), 실험 값, 측정 기록, 코드 패널, 시리얼 모니터, 핀 표시, 보기 전환
   lessons/     수업 묶음(day1/, day2/, day3/, day4/, day5/, extra/ …)과 수업 데이터(설명, 파라미터, 코드 템플릿, 확인 항목), 동작
                __fixtures__/sketches/: 원본 수업의 스케치 (기본값을 채운 코드와 비교하는 테스트용)
@@ -76,7 +82,7 @@ src/
                키트 모듈(modules), 낱개 부품과 가림판(discrete), 부품 끌기(pointer), 안내 표시(callout),
                윤곽선 후처리(OutlinePass)
   lib/         코드 템플릿 해석과 문법 강조(sketch), 완료 판정과 진도(progress), 핀 표시의 글(pin-state),
-               측정 기록(measure), 작은 상태 저장소(store), localStorage 저장(persist)
+               측정 기록(measure), 작은 상태 저장소(store), localStorage 저장(persist), 화면 틀(layout), 수업 주소(routes)
 scripts/extract-board.mjs   공식 보드 설계 파일 → src/scene/uno-layout.json
 scripts/sync-sketches.mjs   원본 수업 문서의 스케치 → src/lessons/__fixtures__/sketches/
 vendor/arduino-uno-r3/      Arduino UNO R3 EAGLE 보드 파일 (CC BY-SA 4.0)
@@ -88,7 +94,7 @@ docs/10days-arduino/        원본 수업 문서 (1~9일차 MDX, 부품 도감).
 React는 화면(UI)만 그리고, 3D 장면과 시뮬레이션(`scene/`, `sim/`, `lessons/`, `circuit/`)은 React를 모르는 일반 TypeScript 모듈입니다.
 - `Lab`은 `/lessons` 레이아웃에 있어서 수업을 옮겨도 다시 만들어지지 않습니다. 그래서 3D 장면(WebGL)은 한 번만 만들고, 주소의 수업 id가 바뀌면 `Workbench`만 새로 만듭니다.
 - 시리얼 로그, 핀 상태, 실행 줄처럼 자주 바뀌는 값은 작은 저장소(`lib/store.ts`)에 담아서, 그 값을 보여 주는 컴포넌트만 다시 그립니다.
-- 실험 값, 실행해 본 수업, 확인 체크, 회로 보기는 localStorage(`arduino-lab:values`, `arduino-lab:done`, `arduino-lab:checks`, `arduino-lab:view`)에 저장합니다. 서버에서 그린 화면과 어긋나지 않게 `useSyncExternalStore`로 읽습니다.
+- 실험 값, 실행해 본 수업, 확인 체크, 회로 보기, 화면 틀(목록과 패널을 접었는지)은 localStorage(`arduino-lab:values`, `arduino-lab:done`, `arduino-lab:checks`, `arduino-lab:view`, `arduino-lab:layout`)에 저장합니다. 서버에서 그린 화면과 어긋나지 않게 `useSyncExternalStore`로 읽습니다.
 - 회로를 선언한 수업은 선언 하나(`circuit`)에서 3D 전선과 배선 표가 함께 나옵니다(`circuit/plan.ts`). 그래서 둘이 어긋나지 않습니다.
 
 ## 테스트
@@ -98,13 +104,14 @@ React는 화면(UI)만 그리고, 3D 장면과 시뮬레이션(`scene/`, `sim/`,
 - 원본 수업 문서(`docs/10days-arduino/`): 수업의 제목, 꼬리표, 확인 항목이 문서의 단계와 같고, 비교용 스케치가 문서에 실린 스케치와 같은지
 - 회로: 전선이 실제 보드 핀에 하나씩 꽂히고, 브레드보드 회로에 없는 구멍, 겹친 구멍, 단락, 뜬 다리가 없는지
 - 실행: 가상 시간으로 돌렸을 때 핀이 스케치대로 바뀌고, 강조하는 줄이 스케치에 있는지
+- 화면: 색 토큰의 글자색과 바탕색이 4.5:1 이상으로 대비되는지, 저장된 화면 틀이 깨져 있어도 읽히는지
 
 원본 수업 문서는 `docs/10days-arduino/`에 있습니다. 원본이 바뀌면 그 문서를 다시 복사하고 `node scripts/sync-sketches.mjs <일차>`로 비교용 스케치를 다시 뽑습니다.
 
 ## 렌더링
 - **보드:** Arduino UNO R3 공식 EAGLE 설계 파일에서 기판 외곽선, 고정 구멍, 부품 위치, 패드, 배선, 비아, 실크스크린을 뽑아 실측 배치로 그립니다. 부품 생김새는 교육용 일러스트에 맞게 단순화했고, 상표(이름, 로고)는 넣지 않았습니다.
   보드 파일이 바뀌면 `node scripts/extract-board.mjs`로 다시 만듭니다.
-- **윤곽선:** `OutlinePass`가 화면 기반 후처리로 그립니다. 법선과 깊이를 한 번 렌더링하고, 색 장면을 MSAA로 그린 뒤, 셰이더가 실루엣, 깊이 계단, 법선 꺾임을 찾아 잉크 선을 입힙니다. 배경(그라데이션과 점 격자)도 이 셰이더가 그립니다.
+- **윤곽선:** `OutlinePass`가 화면 기반 후처리로 그립니다. 법선과 깊이를 한 번 렌더링하고, 색 장면을 MSAA로 그린 뒤, 셰이더가 실루엣, 깊이 계단, 법선 꺾임을 찾아 잉크 선을 입힙니다. 배경(종이색 그라데이션과 모눈)도 이 셰이더가 그립니다.
   빛 번짐처럼 선을 그리면 안 되는 물체는 `FX_LAYER`에 둡니다.
 - **카메라와 조명:** 정사영 카메라, RoomEnvironment 환경광, VSM 부드러운 그림자, Neutral 톤 매핑을 씁니다.
 

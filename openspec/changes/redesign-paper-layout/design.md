@@ -46,7 +46,7 @@
 
 ### 2. 색 대비 테스트 (`src/app/theme.test.ts`)
 
-`globals.css`의 `:root`에서 `--이름: #hex`를 읽어 WCAG 명도 대비를 계산합니다. 검사하는 짝: `text`·`muted`·`accent` × `bg`·`surface`, `accent` × `accent-soft`, 흰 글자 × `accent`·`warn`, `code-text` × `code-bg`, `serial-text` × `serial-bg`. 모두 4.5 이상이어야 합니다. 색을 조정하다 대비가 깨지면 바로 드러납니다.
+`globals.css`의 `:root`에서 `--이름: #hex`를 읽어 WCAG 명도 대비를 계산합니다. 검사하는 짝: `text`·`muted`·`accent` × `bg`·`surface`, `accent`·`text` × `accent-soft`, 흰 글자 × `accent`·`warn`, `code-text`·`accent-bright` × `code-bg`, `serial-text` × `serial-bg`. 모두 4.5 이상이어야 합니다. 글자가 아닌 잉크 테두리(`edge` × `bg`·`surface`)는 3 이상인지 봅니다. 색을 조정하다 대비가 깨지면 바로 드러납니다.
 
 ### 3. 3D 화면의 배경과 선 (`src/scene/outlinePass.ts`, `stage.ts`, `callout.ts`)
 
@@ -60,15 +60,17 @@
 
 - 상태: `src/lib/persist.ts`의 `savedLayout`(`arduino-lab:layout`, `{ nav, panel }`). 저장된 값이 옛 모양이거나 깨져 있어도 되게 `src/lib/layout.ts`의 `layoutOf(saved)`가 `{ nav: boolean, panel: boolean }`으로 고칩니다(모르는 값은 펴짐).
 - `Lab`이 `.app`에 `data-nav="open|closed"`, `data-panel="open|closed"`를 달고, CSS가 격자 열을 바꿉니다(목록 236px ↔ 52px, 패널 400px ↔ 없음). 캔버스 크기는 `Stage`의 `ResizeObserver`가 이미 따라갑니다.
-- **목록**: `LessonNav`가 `collapsed`와 `onToggle`을 받습니다. 접히면 같은 `<nav>` 안에서 묶음 목록(`#lesson-list`)을 `hidden`으로 두고 레일을 그립니다: 펴는 단추, 지금 묶음의 이름("5일차"), 그 묶음의 수업 번호 링크(끝낸 수업은 ✓, 지금 수업은 `aria-current`). 번호 링크의 이름은 `aria-label`과 `title`로 "3. 스스로 켜지는 가로등 만들기"처럼 줍니다.
+- **목록**: `LessonNav`가 `collapsed`를 받습니다. 접히면 같은 `<nav>` 안에서 묶음 목록(`#lesson-list`)을 `hidden`으로 두고 레일(`#lesson-rail`)을 그립니다: 지금 묶음의 이름("5일차"), 그 묶음의 수업 번호 링크(끝낸 수업은 ✓, 지금 수업은 `aria-current`). 번호 링크의 이름은 `aria-label`과 `title`로 "3. 스스로 켜지는 가로등 만들기"처럼 줍니다.
+- **목록 단추**: 접고 펴는 단추(`#toggle-nav`, ☰, `aria-expanded`, `aria-controls="lesson-list"`)는 `Lab`이 위쪽 바 왼쪽에 둡니다. 처음에는 목록 안에 "접기", 레일에 "펴기"를 두려 했지만, 좁은 화면에서는 접힌 목록이 통째로 사라져 다시 펼 단추가 없어집니다. 단추 하나가 늘 같은 자리에 있는 쪽이 찾기도 쉽습니다.
 - **패널**: `Workbench`는 시뮬레이션을 갖고 있어서 접어도 없애지 않습니다. `<aside id="panel">`에 `hidden`만 답니다. 접는 단추는 `Lab`이 3D 화면(`.stage`)의 오른쪽 가장자리 가운데에 둡니다(`#toggle-panel`, `aria-expanded`, `aria-controls="panel"`). 패널이 없어져도 단추는 3D 화면에 남아 있어 다시 펼 수 있습니다.
 - 좁은 화면(1100px 이하)은 지금처럼 한 줄로 쌓습니다. 목록을 접으면 가로 띠가 사라지고(레일 없음), 패널을 접으면 3D 화면이 남은 높이를 다 씁니다. 패널 단추는 3D 화면의 아래 가장자리 오른쪽으로 옮깁니다.
 
 ### 5. 위쪽 바 (`Lab.tsx`)
 
-- 위쪽 바를 세 칸(`1fr auto 1fr`)으로 나눕니다: 이름, 수업 이동, 진도.
+- 위쪽 바를 세 칸(`1fr auto 1fr`)으로 나눕니다: 목록 단추와 이름, 수업 이동, 진도.
+- 수업의 주소(`/lessons/<id>`)를 만드는 곳이 `Lab`, `LessonNav`, 첫 화면 셋이 되어 `src/lib/routes.ts`의 `lessonHref()`로 모읍니다.
 - 수업 이동(`<nav aria-label="수업 이동">`): `← 이전` · 지금 수업(`5일차 · 3/3` + 제목) · `다음 →`. `LessonNav`에 있던 것을 id(`#prev-lesson`, `#next-lesson`)와 `scroll={false}`까지 그대로 옮깁니다. 처음과 끝에서는 지금처럼 `aria-disabled`인 글자로 둡니다.
-- 좁아지면 제목은 말줄임, "이전"·"다음"은 화살표만, 앱 이름과 진도 막대는 숨깁니다(진도 숫자는 남김).
+- 좁아지면 제목은 말줄임, 진도 막대는 숨깁니다(1100px 이하, 진도 숫자는 남김). 640px 이하에서는 "이전"·"다음"이 화살표만 남고, 앱 이름을 숨기고, 묶음 · 순서와 제목을 두 줄로 쌓습니다.
 - 수업 패널의 머리글(묶음 · 순서 · 꼬리표와 제목)은 그대로 둡니다. 위쪽 바는 패널을 접었을 때도 보이는 자리입니다.
 
 ### 6. 테스트

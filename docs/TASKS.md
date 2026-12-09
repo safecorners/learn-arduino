@@ -19,7 +19,7 @@
 | 6 | `add-day-06-button-debounce` | `feat/day-06-buttons` | [#9](https://github.com/safecorners/learn-arduino/pull/9) | 완료 |
 | U1 | `redesign-paper-layout` | `feat/ui-paper-layout` | [#7](https://github.com/safecorners/learn-arduino/pull/7) | 완료 |
 | U2 | `add-scene-cards` | `feat/ui-scene-cards` | [#8](https://github.com/safecorners/learn-arduino/pull/8) | 완료 |
-| 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | PR_LINK | 검토 중 |
+| 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | [#10](https://github.com/safecorners/learn-arduino/pull/10) | 검토 중 |
 | 7b | `add-day-07-servo` | `feat/day-07-servo` | | 대기 |
 | 8 | `add-day-08-millis-traffic` | `feat/day-08-millis-traffic` | | 대기 |
 | 9 | `add-day-09-door-state-machine` | `feat/day-09-door` | | 대기 |

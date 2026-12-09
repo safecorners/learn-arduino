@@ -215,7 +215,7 @@ export function createRuler(lengthCm: number): THREE.Group {
   return group;
 }
 
-const BOOK = { w: 40, h: 52, t: 9 };
+const BOOK = { w: 30, h: 38, t: 7 };
 
 /** 센서가 거리를 재는 책. 원점은 센서를 보는 앞면의 아래쪽 가운데예요. */
 export function createBook(): THREE.Group {

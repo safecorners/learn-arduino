@@ -19,7 +19,7 @@
 | 6 | `add-day-06-button-debounce` | `feat/day-06-buttons` | [#9](https://github.com/safecorners/learn-arduino/pull/9) | 완료 |
 | U1 | `redesign-paper-layout` | `feat/ui-paper-layout` | [#7](https://github.com/safecorners/learn-arduino/pull/7) | 완료 |
 | U2 | `add-scene-cards` | `feat/ui-scene-cards` | [#8](https://github.com/safecorners/learn-arduino/pull/8) | 완료 |
-| 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | | 진행 중 |
+| 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | PR_LINK | 검토 중 |
 | 7b | `add-day-07-servo` | `feat/day-07-servo` | | 대기 |
 | 8 | `add-day-08-millis-traffic` | `feat/day-08-millis-traffic` | | 대기 |
 | 9 | `add-day-09-door-state-machine` | `feat/day-09-door` | | 대기 |
@@ -47,7 +47,7 @@ U1, U2는 수업 이관 사이에 끼워 넣은 화면 구성 리팩토링입니
 - [x] 조도센서 장치, 시리얼 출력(`a.serial`)과 통신 속도 표시, 측정 기록 표 (4일차)
 - [x] 입력 장치와 출력 장치를 한 회로에 (조도센서 + 빨간불), 조건문을 실험 값으로 만들기 (5일차)
 - [x] 3D 직접 조작: 누르기(버튼, 조작 카드의 "누르고 있기" 단추), 접점 튐, 기다리지 않는 `loop()`의 실행 줄 (6일차)
-- [ ] 소리와 음소거 (7일차)
+- [x] 소리와 음소거, 브레드보드 전원 레일로 5V 나누기, 옆으로 꽂는 점퍼선 (7일차)
 
 ## 화면
 
@@ -100,9 +100,9 @@ U2 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 조작
 - [x] `millis-interval-blink` 기다리지 않고 깜빡이기 (millis_interval_blink) · 선택
 
 ### 7일차 · 초음파 센서와 부저
-- [ ] `sonar` 초음파 센서로 거리 재기 (sonar)
-- [ ] `active-buzzer` 능동부저로 신호 보내기 (active_buzzer)
-- [ ] `parking-alarm` 나만의 후방감지기 (parking_alarm)
+- [x] `sonar` 초음파 센서로 거리 재기 (sonar)
+- [x] `active-buzzer` 능동부저로 신호 보내기 (active_buzzer)
+- [x] `parking-alarm` 나만의 후방감지기 (parking_alarm)
 - [ ] `servo` 서보모터로 움직임 만들기 (servo_test) · 선택 · 기존 수업
 - [ ] `light-servo-map` (light_servo_map) · 선택 · 제목은 7일차에 정함
 - [ ] `servo-gate` (servo_gate) · 선택 · 제목은 7일차에 정함

@@ -164,13 +164,13 @@ export function StageOverlay({
   // ── 배선 카드: 전선이 가장 높이 지나는 곳에 점을 찍어요.
   const wireItems = useMemo<Callout[]>(
     () =>
-      (wiring?.wires ?? []).map((wire, i) => ({
-        id: `wire:${i}`,
-        anchor: scene.wireAnchors[i] ?? stage.board.pin(wire.pin),
-        title: wire.to,
-        text: `${wire.colorName} 선. ${wire.note}`,
-        wire: { color: wire.color, pin: wireStart(wire) },
-      })),
+      (wiring?.wires ?? []).flatMap((wire, i) => {
+        // 보기를 바꾸는 사이에는 새 배선에 맞는 3D 전선이 아직 없을 수 있어요. 그때는 보드 핀을 가리키고,
+        // 레일에서 시작하는 선은 가리킬 보드 핀이 없어서 잠깐 빼 둬요.
+        const anchor = scene.wireAnchors[i] ?? (wire.source ? undefined : stage.board.pin(wire.pin));
+        if (!anchor) return [];
+        return [{ id: `wire:${i}`, anchor, title: wire.to, text: `${wire.colorName} 선. ${wire.note}`, wire: { color: wire.color, pin: wireStart(wire) } }];
+      }),
     [wiring, scene, stage],
   );
   const [pickedWire, setPickedWire] = useState<string | null>(null);

@@ -210,7 +210,7 @@ export function sonar(
           const front = emitter.z;
           const ruler = createRuler(DISTANCE.max);
           // 자는 책의 오른쪽 옆에 놓여요.
-          ruler.position.set(sensor.group.position.x + 16, 0, front);
+          ruler.position.set(sensor.group.position.x + 11, 0, front);
           const book = createBook();
           object.add(ruler, book);
 

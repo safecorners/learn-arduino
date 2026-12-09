@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PITCH } from './grid';
 import { canvasTexture, mat } from './materials';
-import { createPhotocellHead, PHOTOCELL_HEAD_H } from './discrete';
+import { createPhotocellHead, createSwitchHead, PHOTOCELL_HEAD_H } from './discrete';
 import { createLed, type Led } from './parts';
 import { finish } from './util';
 
@@ -238,5 +238,108 @@ export function createLightSensorModule(): LightSensorModule {
       group.updateWorldMatrix(true, false);
       return group.localToWorld(new THREE.Vector3(CELL_X, PCB_TOP + CELL_LIFT + PHOTOCELL_HEAD_H, 0));
     },
+  };
+}
+
+// ───────────────────────── 버튼 모듈 ─────────────────────────
+
+/** 버튼 모듈의 머리핀. 이 순서로 나란히 서 있어요. */
+export type ButtonPin = 's' | 'vcc' | 'gnd';
+const BUTTON_PINS: readonly ButtonPin[] = ['s', 'vcc', 'gnd'];
+const BUTTON_LABELS: Record<ButtonPin, string> = { s: 'S', vcc: 'VCC', gnd: 'GND' };
+
+const BUTTON_W = 30;
+const BUTTON_D = 15;
+/** 기판의 가운데 (머리핀에서 x축으로) */
+const BUTTON_X = 11;
+const SWITCH_X = 17;
+const SWITCH_SIZE = 12;
+
+const buttonPinZ = (pin: ButtonPin) => (BUTTON_PINS.indexOf(pin) - 1) * PITCH;
+
+function buttonSilk(): THREE.CanvasTexture {
+  return canvasTexture(BUTTON_W, BUTTON_D, 16, (g, s) => {
+    const X = (x: number) => (x - BUTTON_X + BUTTON_W / 2) * s;
+    const Z = (z: number) => (z + BUTTON_D / 2) * s;
+    g.clearRect(0, 0, BUTTON_W * s, BUTTON_D * s);
+    g.fillStyle = g.strokeStyle = '#e4e7ea';
+    g.lineWidth = 0.22 * s;
+    g.textBaseline = 'middle';
+    g.font = `600 ${1.75 * s}px ui-monospace, Menlo, monospace`;
+    g.textAlign = 'left';
+    for (const pin of BUTTON_PINS) g.fillText(BUTTON_LABELS[pin], X(2.6), Z(buttonPinZ(pin)) + 0.1 * s);
+    // 스위치 자리
+    const half = SWITCH_SIZE / 2 + 0.6;
+    g.strokeRect(X(SWITCH_X - half), Z(-half), half * 2 * s, half * 2 * s);
+  });
+}
+
+export interface ButtonModule {
+  group: THREE.Group;
+  /** 누를 수 있는 스위치 (몸통과 누름쇠) */
+  button: THREE.Object3D;
+  /** 머리핀의 가운데가 slot(바닥 위의 점)에 오도록 놓아요. */
+  place(slot: THREE.Vector3): void;
+  /** 점퍼선을 꽂는 자리(머리핀 받침 윗면)의 월드 좌표 */
+  socket(pin: ButtonPin): THREE.Vector3;
+  /** 누름쇠를 누르거나 떼요. */
+  setPressed(pressed: boolean): void;
+}
+
+/**
+ * 버튼 모듈: 택트 스위치와 저항이 기판에 붙어 있고 머리핀이 S, VCC, GND 세 개예요.
+ * 누르면 S에서 HIGH(5V)가, 떼면 LOW(0V)가 나와요.
+ */
+export function createButtonModule(): ButtonModule {
+  const group = new THREE.Group();
+
+  const pcb = new THREE.Mesh(
+    new THREE.BoxGeometry(BUTTON_W, PCB_T, BUTTON_D),
+    new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.62 }),
+  );
+  pcb.position.set(BUTTON_X, PCB_Y + PCB_T / 2, 0);
+  const silk = new THREE.Mesh(
+    new THREE.PlaneGeometry(BUTTON_W, BUTTON_D),
+    new THREE.MeshStandardMaterial({ map: buttonSilk(), transparent: true, roughness: 0.8 }),
+  );
+  silk.rotation.x = -Math.PI / 2;
+  silk.position.set(BUTTON_X, PCB_TOP + 0.01, 0);
+  silk.userData.noOutline = true;
+  group.add(pcb, silk);
+
+  // 머리핀: 검은 받침과 금색 핀 세 개
+  const base = new THREE.Mesh(new THREE.BoxGeometry(PITCH, HEADER_H, PITCH * BUTTON_PINS.length), mat.blackPlastic());
+  base.position.set(0, PCB_TOP + HEADER_H / 2, 0);
+  group.add(base);
+  const pinGeo = new THREE.BoxGeometry(0.64, HEADER_H + 6, 0.64);
+  for (const pin of BUTTON_PINS) {
+    const post = new THREE.Mesh(pinGeo, mat.gold());
+    post.position.set(0, PCB_TOP + (HEADER_H + 6) / 2, buttonPinZ(pin));
+    post.userData.noOutline = true;
+    group.add(post);
+  }
+
+  // 풀다운 저항 (칩 저항)
+  const resistor = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.55, 2), mat.chip());
+  resistor.position.set(8.4, PCB_TOP + 0.275, 5.4);
+  resistor.userData.noOutline = true;
+  group.add(resistor);
+
+  const head = createSwitchHead(SWITCH_SIZE);
+  head.group.position.set(SWITCH_X, PCB_TOP, 0);
+  group.add(head.group);
+  finish(group);
+
+  return {
+    group,
+    button: head.group,
+    place(slot) {
+      group.position.copy(slot);
+    },
+    socket(pin) {
+      group.updateWorldMatrix(true, false);
+      return group.localToWorld(new THREE.Vector3(0, PCB_TOP + HEADER_H, buttonPinZ(pin)));
+    },
+    setPressed: head.setPressed,
   };
 }

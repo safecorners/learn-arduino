@@ -24,6 +24,14 @@ describe('planWiring', () => {
     expect(plan.wires.map((w) => w.pin)).toEqual(['5V', 'GND.2']);
   });
 
+  it('장치가 정해 두면 디지털 핀을 써도 GND를 전원 핀 줄에서 먼저 받아요', () => {
+    const leads = [lead('vcc', '5V'), lead('gnd', 'GND'), lead('s', 'D7')];
+    const plan = planWiring({ button: fakeDevice(leads, [], { ground: 'power' }) }, 'module');
+    expect(plan.wires.map((w) => w.pin)).toEqual(['5V', 'GND.2', 'D7']);
+    // 정해 두지 않으면 디지털 핀 줄의 GND.1이에요.
+    expect(planWiring({ button: fakeDevice(leads) }, 'module').wires.map((w) => w.pin)).toEqual(['5V', 'GND.1', 'D7']);
+  });
+
   it('GND 핀이 이미 쓰였으면 다음 GND 핀을 써요', () => {
     const plan = planWiring(
       {

@@ -34,8 +34,13 @@ export function createRuntime<C extends Circuit>(
   let values: Values = {};
   let io: SimIO | null = null;
 
-  // 핀 상태는 스케치가 실행 중일 때만 화면에 나와요.
-  const env: DeviceEnv = { pin: (name, level, mode) => io?.pin(name, level, mode) };
+  const clock = new SimClock();
+  const env: DeviceEnv = {
+    // 핀 상태는 스케치가 실행 중일 때만 화면에 나와요.
+    pin: (name, level, mode) => io?.pin(name, level, mode),
+    now: () => clock.now,
+    frame: () => clock.frame,
+  };
   const devices = Object.fromEntries(
     Object.entries(lesson.circuit).map(([name, spec]) => [name, spec.create(env)]),
   ) as Record<string, Device<unknown>>;
@@ -49,7 +54,7 @@ export function createRuntime<C extends Circuit>(
     setValue: (key, value) => hooks.setValue(key, value),
     devices: Object.fromEntries(Object.entries(devices).map(([name, device]) => [name, device.handle])) as DevicesOf<C>,
     view,
-    clock: new SimClock(),
+    clock,
     wire(lead) {
       if (!leads.has(lead)) throw new Error(`${lesson.id}: ${lead} 선이 없어요.`);
       return { setPlugged: (plugged) => hooks.wire?.(lead, plugged) };
@@ -68,6 +73,7 @@ export function createRuntime<C extends Circuit>(
     },
     start(simIO) {
       io = simIO;
+      for (const device of Object.values(devices)) device.start?.();
       behaviour.start?.(simIO);
     },
     update(now, dt) {

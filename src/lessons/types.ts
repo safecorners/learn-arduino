@@ -49,7 +49,20 @@ export interface ChoiceParam extends ParamBase {
   options: ChoiceOption[];
 }
 
-export type Param = RangeParam | ToggleParam | ChoiceParam;
+/**
+ * 누르고 있는 동안만 참인 값이에요 (버튼). 실험 값 패널에서는 누르는 단추로 보이고,
+ * 3D 화면의 부품을 눌러도 같은 값이 바뀌어요. 저장하지 않아서 수업을 다시 열면 떼어진 상태예요.
+ */
+export interface HoldParam extends ParamBase {
+  type: 'hold';
+  value: false;
+  /** 단추에 적는 글 (예: "누르고 있기") */
+  action: string;
+  /** 단추 아래의 안내 글 */
+  note?: string;
+}
+
+export type Param = RangeParam | ToggleParam | ChoiceParam | HoldParam;
 
 /** servo: level은 각도/180이에요 (0~1). */
 export type PinMode = 'digital' | 'pwm' | 'analog' | 'servo';
@@ -80,6 +93,7 @@ export type IconName =
   | 'sensor'
   | 'knob'
   | 'servo'
+  | 'button'
   | 'breadboard';
 
 /** 부품 커넥터의 핀 순서 (왼쪽 → 오른쪽) */
@@ -251,6 +265,11 @@ export function defaults(lesson: Lesson): Values {
   return Object.fromEntries(lesson.params.map((p) => [p.key, p.value]));
 }
 
+/** 누르고 있는 동안만 참인 값(HoldParam)의 이름들. 이 값들은 저장하지 않아요. */
+export function holdKeys(lesson: Lesson): string[] {
+  return lesson.params.filter((p) => p.type === 'hold').map((p) => p.key);
+}
+
 /** view: 지금 회로 보기. 회로를 선언하지 않은 수업은 넘기지 않아요. */
 export function isVisible(param: Param, values: Values, view?: CircuitView): boolean {
   if (param.view && param.view !== view) return false;
@@ -258,7 +277,7 @@ export function isVisible(param: Param, values: Values, view?: CircuitView): boo
 }
 
 export function formatValue(param: Param, value: Value): string {
-  if (param.type === 'toggle') return value ? 'true' : 'false';
+  if (param.type === 'toggle' || param.type === 'hold') return value ? 'true' : 'false';
   if (param.type === 'choice') return param.options.find((o) => o.value === value)?.label ?? String(value);
   return String(value);
 }

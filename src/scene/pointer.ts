@@ -1,20 +1,25 @@
 import * as THREE from 'three';
 import { createCallout } from './callout';
 
-/** 3D 화면에서 끌 수 있는 부품 */
+/** 3D 화면에서 끌거나 누를 수 있는 부품 */
 export interface Draggable {
   /** 잡을 수 있는 부품. 그 안의 어느 곳을 눌러도 잡혀요. */
   object: THREE.Object3D;
   /** 마우스를 올렸을 때 보이는 이름표 (예: "가림판 · 끌어서 센서를 가려요") */
   label: string;
-  /** 잡았어요. */
+  /**
+   * drag(기본): 잡고 끄는 부품이에요. 손 모양 커서를 보여 줘요.
+   * press: 끌지 않고 누르고 있는 부품(버튼)이에요. 손가락 커서를 보여 주고, start()와 end() 사이가 누르고 있는 동안이에요.
+   */
+  kind?: 'drag' | 'press';
+  /** 잡았어요 (눌렀어요). */
   start?(): void;
   /**
    * 끄는 동안 불려요. delta는 처음 잡은 점에서 움직인 양(mm, 세계 좌표)이고, 잡은 높이의 수평면 위에서 재요.
    * 한 방향으로만 움직이게 하려면 받는 쪽에서 그 방향의 성분만 써요.
    */
-  drag(delta: THREE.Vector3): void;
-  /** 놓았어요. */
+  drag?(delta: THREE.Vector3): void;
+  /** 놓았어요 (뗐어요). 포인터가 화면 밖으로 나가 놓여도 불려요. */
   end?(): void;
 }
 
@@ -39,8 +44,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 const CLICK_SLOP = 5;
 
 /**
- * 3D 화면의 부품을 마우스나 손가락으로 끌고, 눌러서 고르는 조작이에요.
- * 끌 수 있는 부품을 눌렀을 때만 이벤트를 가로채서, 그동안에는 시점(OrbitControls)이 움직이지 않아요.
+ * 3D 화면의 부품을 마우스나 손가락으로 끌거나 누르고, 눌러서 고르는 조작이에요.
+ * 끌거나 누를 수 있는 부품을 눌렀을 때만 이벤트를 가로채서, 그동안에는 시점(OrbitControls)이 움직이지 않아요.
  * 그 밖의 곳은 가로채지 않아요. 끌면 전과 같이 시점이 돌고, 제자리에서 떼면 그 자리의 부품을 골라요.
  */
 export class Pointer {
@@ -141,7 +146,10 @@ export class Pointer {
     }
     // 끄는 동안에는 이름표가 부품을 가리지 않게 숨겨요.
     this.marker.group.visible = item !== null && !this.grab;
-    this.canvas.style.cursor = this.grab ? 'grabbing' : item ? 'grab' : selectable ? 'pointer' : '';
+    const press = (this.grab?.item ?? item)?.kind === 'press';
+    this.canvas.style.cursor = this.grab
+      ? press ? 'pointer' : 'grabbing'
+      : item ? (press ? 'pointer' : 'grab') : selectable ? 'pointer' : '';
   }
 
   private release(): void {
@@ -186,7 +194,7 @@ export class Pointer {
     if (e.pointerId !== grab.pointerId) return;
     this.aim(e);
     const at = this.ray.ray.intersectPlane(grab.plane, new THREE.Vector3());
-    if (at) grab.item.drag(at.sub(grab.from));
+    if (at) grab.item.drag?.(at.sub(grab.from));
   };
 
   private readonly onUp = (e: PointerEvent): void => {

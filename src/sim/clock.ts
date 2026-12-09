@@ -4,8 +4,14 @@
  */
 export class SimClock {
   now = 0;
+  /**
+   * 화면이 그린 데까지 흐른 시각(ms). 코드는 이 시각까지 실행돼 있어요.
+   * 사용자가 방금 한 조작(버튼 누르기 등)은 이 시각에 일어난 것으로 쳐요.
+   */
+  frame = 0;
 
   reset(): void {
     this.now = 0;
+    this.frame = 0;
   }
 }

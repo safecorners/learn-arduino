@@ -15,6 +15,8 @@ interface Insert {
   what: string;
   /** 점퍼선이면 이어진 보드 연결점 */
   net?: string;
+  /** 회로에 쓰지 않는 다리 */
+  spare?: boolean;
 }
 
 /**
@@ -24,6 +26,9 @@ interface Insert {
  * - shorted-part: 부품의 다리들이 같은 묶음에 꽂혀 부품을 건너뛰어요.
  * - mixed-nets: 서로 다른 보드 연결점의 선이 한 묶음에서 만나요 (단락).
  * - floating: 묶음에 하나만 꽂혀 있어서 어디에도 이어지지 않아요.
+ *
+ * 부품이 회로에 쓰지 않는 다리(Leg.spare)는 구멍을 차지하는 것으로만 쳐요:
+ * 다른 것과 겹치면 taken이지만, 혼자 꽂혀 있어도 floating이 아니에요.
  */
 export function checkBreadboard(circuit: Circuit): NetIssue[] {
   const issues: NetIssue[] = [];
@@ -39,6 +44,7 @@ export function checkBreadboard(circuit: Circuit): NetIssue[] {
     for (const leg of legs) {
       const what = `${name}의 ${leg.part}`;
       for (const hole of leg.holes) inserts.push({ hole, what });
+      for (const hole of leg.spare ?? []) inserts.push({ hole, what: `${what}(쓰지 않는 다리)`, spare: true });
       const strips = leg.holes.filter(holeExists).map(stripOf);
       if (new Set(strips).size < strips.length) {
         issues.push({ kind: 'shorted-part', at: strips[0], detail: `${what}의 다리들이 같은 묶음에 꽂혀 있어요.` });
@@ -66,7 +72,7 @@ export function checkBreadboard(circuit: Circuit): NetIssue[] {
     if (nets.size > 1) {
       issues.push({ kind: 'mixed-nets', at: strip, detail: `${[...nets].join(', ')}가 한 묶음에서 만나요.` });
     }
-    if (items.length < 2) {
+    if (items.length < 2 && !items[0].spare) {
       issues.push({ kind: 'floating', at: strip, detail: `${items[0].what}가 어디에도 이어지지 않았어요.` });
     }
   }

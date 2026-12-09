@@ -49,6 +49,10 @@ interface Shown {
 
 /** 줄 하나를 보여 주는 가장 긴 시간(ms). 그 뒤에는 delay 줄로 넘어가요. */
 const LINE_MS = 120;
+/** 기다리지 않는 loop()에서 보여 줄 줄이 이만큼(ms) 넘게 밀려 있으면, 새로 생긴 줄은 보여 주지 않아요. */
+const BACKLOG_MS = 3000;
+
+const keyOf = (line: Shown) => `${line.snippet}#${line.nth}`;
 /** 한 프레임에 실행하는 코드 토막의 최대 수. 기다리지 않는 반복이 화면을 멈추지 않게 해요. */
 const MAX_STEPS = 5000;
 
@@ -60,20 +64,35 @@ const MAX_STEPS = 5000;
  *     a.line('digitalWrite(LED_BUILTIN, HIGH)'); led.set(true);
  *     yield* a.delay(1000, 'delay(', 0);
  *   }
+ *
+ * delay() 없이 도는 loop()는 한 바퀴를 loopMs(1ms)로 쳐요. 실행 줄은 평소에는 마지막 줄에 머물고,
+ * 평소와 다른 길로 간 바퀴(조건문의 안쪽을 실행한 바퀴)는 평소에 지나지 않던 줄을 차례로 잠깐씩 보여 줘요.
+ * 줄을 보여 주는 동안에도 코드는 멈추지 않아요.
  */
 export function createProgram(host: Host, def: ProgramDef): Behaviour {
   const { clock } = host;
   const loopMs = Math.max(0.01, def.loopMs ?? 1);
   let io: SimIO | null = null;
-  let frame = 0; // 화면이 그린 데까지 흐른 시간
   let wake = 0; // 코드가 다시 실행되는 시각
   let inSetup = true;
   let steps: Steps | null = null;
   let passStart = 0; // 지금 loop() 한 바퀴가 시작한 시각
   let pending: Shown[] = []; // 실행했지만 아직 보여 주지 않은 줄
-  let shows: (Shown & { at: number })[] = []; // 보여 줄 줄과 그 시각
+  let carried = 0; // pending 가운데 이번 바퀴가 시작하기 전부터 있던 줄의 수 (setup()의 줄 등)
+  let shows: (Shown & { at: number })[] = []; // 보여 줄 줄과 그 시각. 시각 순서예요.
+  // 기다리지 않는 loop()의 실행 줄
+  let usual: Set<string> | null = null; // 평소에 지나는 줄
+  let lastPath = ''; // 직전 바퀴가 지난 줄
+  let busyUntil = 0; // 평소와 다른 길의 줄을 다 보여 주는 시각
   let baud = 0; // Serial.begin()으로 정한 속도. 0이면 아직 열지 않았어요.
   let outgoing = ''; // print()로 보냈지만 아직 줄이 끝나지 않은 글
+
+  /** at 시각에 줄을 보여 주기로 해요. */
+  function show(line: Shown, at: number): void {
+    let i = shows.length;
+    while (i > 0 && shows[i - 1].at > at) i--;
+    shows.splice(i, 0, { ...line, at });
+  }
 
   const api: Arduino = {
     get values() {
@@ -90,7 +109,7 @@ export function createProgram(host: Host, def: ProgramDef): Behaviour {
       pending = [];
       if (snippet) items.push({ snippet, nth });
       const slot = Math.min(LINE_MS, wait / Math.max(1, items.length));
-      items.forEach((item, i) => shows.push({ ...item, at: clock.now + i * slot }));
+      items.forEach((item, i) => show(item, clock.now + i * slot));
       yield wait;
     },
     log(text) {
@@ -118,18 +137,49 @@ export function createProgram(host: Host, def: ProgramDef): Behaviour {
       inSetup = false;
       return;
     }
-    if (clock.now > passStart) return;
-    // 한 번도 기다리지 않은 loop(): 마지막으로 실행한 줄을 보여 주고 시간을 조금 흘려보내요.
-    const last = pending.at(-1);
-    pending = [];
-    if (last) shows.push({ ...last, at: clock.now });
+    if (clock.now > passStart) {
+      lastPath = '';
+      return;
+    }
+    // 한 번도 기다리지 않은 loop(): 시간을 조금 흘려보내요.
     wake = clock.now + loopMs;
+    const lines = pending;
+    pending = [];
+    if (!lines.length) return;
+
+    const own = lines.slice(carried).map(keyOf);
+    const path = own.join('\n');
+    let fresh: Shown[];
+    if (!usual) {
+      // 첫 바퀴: setup()의 줄부터 모두 보여 줘요.
+      usual = new Set(own);
+      fresh = lines;
+    } else {
+      // 같은 길이 이어지면 그 길이 평소예요.
+      if (path === lastPath) usual = new Set(own);
+      const known = usual;
+      fresh = lines.filter((line, i) => i < carried || !known.has(keyOf(line)));
+    }
+    lastPath = path;
+
+    if (!fresh.length) {
+      // 평소 바퀴: 마지막 줄에 머물러요. 다른 줄을 보여 주는 동안에는 기다려요.
+      if (clock.now >= busyUntil) show(lines[lines.length - 1], clock.now);
+    } else if (busyUntil - clock.now <= BACKLOG_MS) {
+      let at = Math.max(clock.now, busyUntil);
+      for (const line of fresh) {
+        show(line, at);
+        at += LINE_MS;
+      }
+      busyUntil = at;
+    }
   }
 
   /** 코드 한 토막을 실행해요: 다음 기다림까지, 또는 setup()/loop()가 끝날 때까지. */
   function step(): void {
     if (!steps) {
       passStart = clock.now;
+      carried = pending.length;
       const made = inSetup ? def.setup?.(api) : def.loop(api);
       if (!made) return finishPass();
       steps = made;
@@ -147,17 +197,22 @@ export function createProgram(host: Host, def: ProgramDef): Behaviour {
     start(simIO) {
       io = simIO;
       clock.reset();
-      frame = wake = passStart = 0;
+      wake = passStart = 0;
       inSetup = true;
       steps = null;
       pending = [];
+      carried = 0;
       shows = [];
+      usual = null;
+      lastPath = '';
+      busyUntil = 0;
       baud = 0;
       outgoing = '';
     },
     update(_now, dt) {
       if (!io) return;
-      frame += dt;
+      clock.frame += dt;
+      const frame = clock.frame;
       for (let n = 0; wake <= frame; n++) {
         if (n >= MAX_STEPS) {
           wake = frame; // 이번 프레임은 여기까지. 다음 프레임에 이어서 해요.

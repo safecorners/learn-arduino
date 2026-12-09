@@ -36,6 +36,11 @@ export interface Lead {
 export interface Leg {
   part: string;
   holes: Hole[];
+  /**
+   * 구멍은 차지하지만 회로에는 쓰지 않는 다리 (예: 택트 스위치의 나머지 두 다리).
+   * 다른 것과 구멍이 겹치는지만 검사하고, 어디에도 이어지지 않아도 잘못으로 치지 않아요.
+   */
+  spare?: Hole[];
 }
 
 /** 한 보기에서 장치가 차지하는 자리. 3D 없이 계산하는 순수 데이터예요. */
@@ -46,12 +51,21 @@ export interface Footprint {
   intro: string;
   /** 이 보기에서 부품의 이름과 한두 문장 설명. 설명 카드에 나와요. 이 보기에 부품이 없으면 적지 않아요. */
   card?: { name: string; icon: IconName; about: string };
+  /**
+   * GND 선을 보드의 어느 쪽 GND 핀부터 꽂을지예요. 적지 않으면 배선 계획이 골라요
+   * (디지털 핀을 쓰는 장치는 디지털 핀 줄, 아니면 전원 핀 줄).
+   */
+  ground?: 'digital' | 'power';
 }
 
 /** 장치가 바깥에 알리는 통로 */
 export interface DeviceEnv {
   /** 핀 상태가 바뀌었어요. 스케치가 실행 중일 때만 화면에 나와요. */
   pin(name: string, level: number, mode: PinMode): void;
+  /** 스케치가 보는 지금 시각(ms). millis()와 같은 시계예요. */
+  now(): number;
+  /** 화면이 그린 데까지 흐른 시각(ms). 사용자가 방금 한 조작은 이 시각에 일어난 것으로 쳐요. */
+  frame(): number;
 }
 
 /** 모듈 보기에서 모듈을 놓는 자리: 보드 뒤쪽(디지털 핀 쪽) 옆, 앞쪽(전원 핀 쪽) 옆 */
@@ -82,6 +96,8 @@ export interface Built {
 export interface Device<H> {
   /** 수업 동작이 쓰는 조작 (예: led.set(true)) */
   handle: H;
+  /** 스케치가 실행을 시작할 때 불려요 (예: 접점 튐의 순서를 처음으로 되돌려요). */
+  start?(): void;
   /** 스케치가 멈추면 처음 상태로 돌아가요. */
   reset(): void;
   /** 실험 값이 바뀌면 불려요 (예: LED 색). */

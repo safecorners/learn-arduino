@@ -162,3 +162,85 @@ export function createBeam(height: number): THREE.Mesh {
   beam.renderOrder = 5;
   return beam;
 }
+
+// ───────────────────────── 택트 스위치 ─────────────────────────
+
+/** 누름쇠의 색. 입력 신호선과 같은 파랑이에요. */
+const CAP_COLOR = '#2f7de1';
+
+export interface SwitchHead {
+  group: THREE.Group;
+  /** 누름쇠를 누르거나 떼요. */
+  setPressed(pressed: boolean): void;
+}
+
+/**
+ * 택트 스위치의 몸통과 누름쇠. 원점은 몸통 아랫면의 가운데예요.
+ * size: 몸통 한 변(mm). 낱개 스위치는 6mm, 버튼 모듈의 스위치는 12mm예요.
+ */
+export function createSwitchHead(size: number): SwitchHead {
+  const group = new THREE.Group();
+  const bodyH = size * 0.3 + 1.6;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(size, bodyH, size), mat.blackPlastic());
+  body.position.y = bodyH / 2;
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(size - 0.5, 0.3, size - 0.5), mat.steel());
+  plate.position.y = bodyH + 0.15;
+
+  // 누름쇠: 가는 기둥 위에 둥근 머리. 누르면 기둥 높이 안에서 내려가요.
+  const stemH = 1.2;
+  const travel = Math.min(stemH - 0.2, size * 0.06 + 0.25);
+  const capR = size * 0.36;
+  const capH = size * 0.2 + 0.6;
+  const plunger = new THREE.Group();
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(capR * 0.6, capR * 0.6, stemH, 24), mat.chip());
+  stem.position.y = stemH / 2;
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(capR, capR, capH, 32), mat.flat(CAP_COLOR));
+  cap.position.y = stemH + capH / 2;
+  plunger.add(stem, cap);
+  const up = bodyH + 0.3;
+  plunger.position.y = up;
+
+  group.add(body, plate, plunger);
+  return {
+    group,
+    setPressed(pressed) {
+      plunger.position.y = up - (pressed ? travel : 0);
+    },
+  };
+}
+
+/**
+ * 낱개 택트 스위치(6mm). 다리 네 개가 x축으로 spanX, z축으로 spanZ만큼 떨어져 있어요
+ * (브레드보드에서는 두 칸 간격으로, 가운데 홈에 걸쳐 꽂아요). 원점은 네 구멍의 가운데(구멍 윗면)예요.
+ */
+export function createTactSwitch(spanX = PITCH * 2, spanZ = PITCH * 3): SwitchHead {
+  const group = new THREE.Group();
+  const lift = 0.5; // 몸통이 브레드보드 위로 뜬 높이
+  const head = createSwitchHead(6);
+  head.group.position.y = lift;
+  group.add(head.group);
+
+  // 다리: 몸통 옆에서 나와 구멍으로 내려가요.
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const x = (sx * spanX) / 2;
+      const z = (sz * spanZ) / 2;
+      const leg = new THREE.Mesh(
+        new THREE.TubeGeometry(
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(x, lift + 1.3, sz * 2.9),
+            new THREE.Vector3(x, lift + 1.1, z),
+            new THREE.Vector3(x, -0.6, z),
+          ]),
+          10,
+          0.26,
+          8,
+        ),
+        mat.metal(),
+      );
+      group.add(leg);
+    }
+  }
+  finish(group);
+  return { group, setPressed: head.setPressed };
+}

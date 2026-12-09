@@ -287,7 +287,7 @@ export class Stage {
     // 긴 부품(시간 띠)은 그 크기로는 남은 자리에 다 들어오지 않아요. 화면에 비친 너비와 높이로 맞춰,
     // 양 끝이 카드 밑이나 화면 밖으로 나가지 않을 만큼만 물러나요.
     const { width, height } = this.extent(box, direction);
-    const fits = Math.min((freeW * perPx * 0.9) / width, (freeH * perPx * 0.9) / height);
+    const fits = Math.min((freeW * perPx * 0.94) / width, (freeH * perPx * 0.94) / height);
     if (fits < zoom) zoom = Math.max(fits, keep * 0.55);
     this.fly({ target: box.getCenter(new THREE.Vector3()), direction, zoom }, true);
   }

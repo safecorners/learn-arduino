@@ -14,16 +14,16 @@ const LENGTH = (STRIP_MS / 1000) * PER_SECOND;
 /** 띠의 폭과 두께. 눈금 앞에 여백을 두어 시작(0)과 끝의 숫자가 가장자리에 붙지 않아요. */
 const WIDTH = 22;
 const THICK = 1;
-const MARGIN = 8;
+const MARGIN = 11;
 /** 띠 위에 적는 눈금 숫자의 높이와 자리(띠 뒤쪽 가장자리에서의 거리). 숫자는 띠의 앞쪽에 적어서 깃발과 막대에 가려지지 않아요. */
-const NUMBER_H = 6;
+const NUMBER_H = 5.6;
 const NUMBER_AT = WIDTH - 3.6;
 /** 막대와 깃발이 서는 줄(z). 띠의 뒤쪽 절반이에요. */
 const LANE = -4.5;
 /** 점선의 이름을 적는 줄(z): 막대 줄과 눈금 숫자 사이 */
 const DASH_NAME_AT = 1.6;
 /** 띠 앞 바닥에 적는 경과 시간 식의 글자 높이 */
-const EQUATION_H = 6.5;
+const EQUATION_H = 5.2;
 /** 경과 시간 막대의 높이 */
 const BAR_H = 2.2;
 const BAR_W = 6;
@@ -244,11 +244,11 @@ export function createTimeStrip(): TimeStrip {
         0,
         0,
       );
-      // 왼쪽 끝을 켠 시각에 맞춰요. 켠 시각이 늦으면 띠 오른쪽 바닥으로 조금 넘어가도 되지만, 멀리 나가지는 않게 해요.
-      const left = Math.min(from - 2, LENGTH / 2 + MARGIN + 30 - w);
+      // 왼쪽 끝을 켠 시각에 맞추되, 띠의 길이 안에 들어오게 해요. 띠 밖으로 나가면 띠를 확대할 때 장면이 그만큼 작아져요.
+      const left = Math.max(-LENGTH / 2 - MARGIN, Math.min(from - 2, LENGTH / 2 + MARGIN - w));
       mesh.position.set(left + w / 2, 0.08, WIDTH / 2 + h / 2 + 1.5);
       // 점선의 이름: 띠 위, 막대 줄과 눈금 숫자 사이의 빈 줄에 (깃발과 막대는 그 뒤에 있어서 가리지 않아요)
-      if (dash.visible) writeFloor([{ text: `changedAt + ${wait}`, color: '#3a2f22', size: 3.4 }], x(end), DASH_NAME_AT, 'center', THICK + 0.06);
+      if (dash.visible) writeFloor([{ text: `changedAt + ${wait}`, color: '#3a2f22', size: 4.2 }], x(end), DASH_NAME_AT, 'center', THICK + 0.06);
     },
     dispose() {
       clear();

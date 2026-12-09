@@ -7,8 +7,9 @@ const color: ChoiceParam = {
   label: 'LED 색',
   type: 'choice',
   value: 'red',
-  // 브레드보드 보기에만 낱개 LED가 있어요.
+  // 브레드보드 보기에만 낱개 LED가 있어요. LED를 누르면 뜨는 조작 카드에서 골라요.
   view: 'breadboard',
+  on: 'led',
   options: [
     { value: 'red', label: '빨강', color: '#ff3b30' },
     { value: 'green', label: '초록', color: '#30d158' },

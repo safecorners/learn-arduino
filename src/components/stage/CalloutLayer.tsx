@@ -1,0 +1,299 @@
+'use client';
+
+import { useEffect, useRef, type CSSProperties, type RefObject } from 'react';
+import * as THREE from 'three';
+import type { IconName } from '@/lessons/types';
+import { hullOf, layoutCallouts, nearestOnRect, type CalloutItem, type Point, type Rect } from '@/lib/callouts';
+import type { Stage } from '@/scene/stage';
+import { Icon } from './Icon';
+
+/** 3D 화면의 한 점에 붙는 이름표 */
+export interface Callout {
+  id: string;
+  /** 점을 찍을 자리 (세계 좌표) */
+  anchor: THREE.Vector3;
+  /** 가리키는 것의 상자. 이름표가 그 위를 덮지 않게 해요. */
+  box?: THREE.Box3;
+  /** 이름표가 올라와도 되는 큰 바탕(보드, 브레드보드) */
+  backdrop?: boolean;
+  /** 되도록 비워 둘 상자 (보드 위의 한 부분이라면 보드 전체) */
+  keepOff?: THREE.Box3;
+  title: string;
+  text: string;
+  /** 부품의 그림. 있으면 설명을 늘 보여 주는 부품 카드예요. */
+  icon?: IconName;
+  /** 전선의 색과 보드 핀의 이름표. 있으면 "핀 ━ 닿는 곳"만 적는 배선 카드예요 (설명은 배선 안내 자리에 나와요). */
+  wire?: { color: string; pin: string };
+}
+
+interface CalloutLayerProps {
+  stage: Stage;
+  /** 3D 화면 위에 얹은 층. 크기가 바뀌면 자리를 다시 잡아요. */
+  host: HTMLElement;
+  items: readonly Callout[];
+  /** 카드를 보여 줄지. false면 점만 남아요. */
+  labels: boolean;
+  /** 좁은 화면: 카드에 이름(배선 카드는 핀)만 적어요. */
+  small?: boolean;
+  /** 고른 것의 id */
+  selected: string | null;
+  /** 누르면 무엇을 하는지 (읽기 도구용, 예: "자세히 보기") */
+  action: string;
+  onSelect(id: string): void;
+  onHover?(id: string | null): void;
+  /** 고른 점까지 점선을 그을 조작 카드. 없으면 긋지 않아요. */
+  tether?: RefObject<HTMLElement | null>;
+  /** 카드를 놓지 않을 자리를 돌려줘요 (3D 화면 안의 좌표). */
+  blocked(): Rect[];
+  /** 카드가 되도록 덮지 않을 점 (세계 좌표). 점퍼선이 지나는 곳이에요. */
+  avoid?: readonly THREE.Vector3[];
+}
+
+interface Nodes {
+  dot: HTMLButtonElement | null;
+  card: HTMLButtonElement | null;
+  line: SVGLineElement | null;
+}
+
+/** 카드가 점에서 떨어져 있는 거리. 시점이 움직이는 동안에는 이 거리를 지킨 채 점을 따라가요. */
+interface Offset {
+  x: number;
+  y: number;
+  /** 옮겨 갈 자리 */
+  toX: number;
+  toY: number;
+}
+
+const CORNERS = [0, 1, 2, 3, 4, 5, 6, 7];
+/** 시점이 이만큼(ms) 가만히 있으면 카드의 자리를 다시 잡아요. */
+const SETTLE_MS = 140;
+
+/**
+ * 3D 화면 위의 점, 카드, 점선이에요. 점은 부품(또는 전선)의 자리에 찍히고, 카드는 그 가까이에 놓여요.
+ * 화면을 그릴 때마다 자리를 DOM에 바로 써요. React는 무엇이 있는지만 그려요.
+ */
+export function CalloutLayer({
+  stage,
+  host,
+  items,
+  labels,
+  small = false,
+  selected,
+  action,
+  onSelect,
+  onHover,
+  tether,
+  blocked,
+  avoid,
+}: CalloutLayerProps) {
+  const nodes = useRef(new Map<string, Nodes>());
+  const tetherLine = useRef<SVGLineElement>(null);
+  const live = useRef({ labels, selected, blocked });
+  useEffect(() => {
+    live.current = { labels, selected, blocked };
+  });
+  /** 카드의 자리를 다시 잡아 달라는 표시 (카드나 주변의 크기가 바뀌었을 때) */
+  const stale = useRef(true);
+
+  const node = (id: string): Nodes => {
+    let found = nodes.current.get(id);
+    if (!found) nodes.current.set(id, (found = { dot: null, card: null, line: null }));
+    return found;
+  };
+
+  useEffect(() => {
+    const offsets = new Map<string, Offset>();
+    const seen = new Map<string, { x: number; y: number }>();
+    const corner = new THREE.Vector3();
+    let movedAt = performance.now();
+    let settled = false;
+    stale.current = true;
+
+    /** 상자가 화면에서 차지하는 자리. 비스듬히 보이는 상자라 여섯 모서리의 다각형이에요. */
+    const shapeOf = (box: THREE.Box3): Point[] =>
+      hullOf(
+        CORNERS.map((i) => {
+          corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+          return stage.toScreen(corner);
+        }),
+      );
+
+    const arrange = () => {
+      const { width, height } = stage.size;
+      const boxes: CalloutItem[] = [];
+      for (const item of items) {
+        const card = nodes.current.get(item.id)?.card;
+        const at = seen.get(item.id);
+        if (!card || !at) continue;
+        boxes.push({
+          id: item.id,
+          x: at.x,
+          y: at.y,
+          width: card.offsetWidth,
+          height: card.offsetHeight,
+          body: item.box ? shapeOf(item.box) : undefined,
+          backdrop: item.backdrop,
+          keepOff: item.keepOff ? shapeOf(item.keepOff) : undefined,
+        });
+      }
+      const keepClear = (avoid ?? []).map((point) => {
+        const p = stage.toScreen(point);
+        return { x: p.x - 16, y: p.y - 16, width: 32, height: 32 };
+      });
+      for (const spot of layoutCallouts(boxes, { width, height, margin: 10, blocked: live.current.blocked(), avoid: keepClear })) {
+        const at = seen.get(spot.id)!;
+        const toX = spot.x - at.x;
+        const toY = spot.y - at.y;
+        const now = offsets.get(spot.id);
+        // 처음 놓을 때는 바로, 그 뒤로는 미끄러지듯 옮겨요.
+        offsets.set(spot.id, now ? { ...now, toX, toY } : { x: toX, y: toY, toX, toY });
+      }
+    };
+
+    const stop = stage.onFrame(() => {
+      const now = performance.now();
+      let moved = false;
+      for (const item of items) {
+        const p = stage.toScreen(item.anchor);
+        const before = seen.get(item.id);
+        if (!before || Math.abs(before.x - p.x) > 0.5 || Math.abs(before.y - p.y) > 0.5) moved = true;
+        seen.set(item.id, p);
+      }
+      if (moved) {
+        movedAt = now;
+        settled = false;
+      } else if ((!settled && now - movedAt > SETTLE_MS) || stale.current) {
+        settled = true;
+        stale.current = false;
+        if (live.current.labels) arrange();
+      }
+
+      const { selected: picked, labels: shown } = live.current;
+      for (const item of items) {
+        const at = seen.get(item.id)!;
+        const { dot, card, line } = nodes.current.get(item.id) ?? {};
+        if (dot) dot.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
+        const offset = offsets.get(item.id);
+        if (!card || !line || !offset || !shown) continue;
+        offset.x += (offset.toX - offset.x) * 0.3;
+        offset.y += (offset.toY - offset.y) * 0.3;
+        const x = at.x + offset.x;
+        const y = at.y + offset.y;
+        card.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+        card.classList.add('is-placed');
+        const from = nearestOnRect({ x, y, width: card.offsetWidth, height: card.offsetHeight }, at.x, at.y);
+        line.setAttribute('x1', from.x.toFixed(1));
+        line.setAttribute('y1', from.y.toFixed(1));
+        line.setAttribute('x2', at.x.toFixed(1));
+        line.setAttribute('y2', at.y.toFixed(1));
+        line.classList.add('is-placed');
+      }
+
+      // 조작 카드에서 고른 점까지 잇는 점선
+      const rope = tetherLine.current;
+      if (rope) {
+        const panel = tether?.current;
+        const target = picked ? seen.get(picked) : undefined;
+        if (panel && target) {
+          const from = nearestOnRect(
+            { x: panel.offsetLeft, y: panel.offsetTop, width: panel.offsetWidth, height: panel.offsetHeight },
+            target.x,
+            target.y,
+          );
+          rope.setAttribute('x1', from.x.toFixed(1));
+          rope.setAttribute('y1', from.y.toFixed(1));
+          rope.setAttribute('x2', target.x.toFixed(1));
+          rope.setAttribute('y2', target.y.toFixed(1));
+          rope.style.display = Math.hypot(from.x - target.x, from.y - target.y) > 12 ? '' : 'none';
+        } else {
+          rope.style.display = 'none';
+        }
+      }
+    });
+    return stop;
+  }, [stage, items, tether, avoid]);
+
+  // 카드를 켜거나 끄거나, 3D 화면이나 핀 표시의 크기가 바뀌면 자리를 다시 잡아요.
+  useEffect(() => {
+    stale.current = true;
+  }, [labels, selected, small]);
+  useEffect(() => {
+    const main = host.parentElement;
+    const observer = new ResizeObserver(() => {
+      stale.current = true;
+    });
+    observer.observe(host);
+    const readout = main?.querySelector('.pin-readout');
+    if (readout) observer.observe(readout);
+    return () => observer.disconnect();
+  }, [host]);
+
+  return (
+    <div className="callouts" data-labels={labels ? 'on' : 'off'} data-size={small ? 'small' : undefined}>
+      <svg className="leaders" aria-hidden="true">
+        {items.map((item) => (
+          <line
+            key={item.id}
+            ref={(el) => {
+              node(item.id).line = el;
+            }}
+          />
+        ))}
+        <line className="tether" ref={tetherLine} style={{ display: 'none' }} />
+      </svg>
+      {items.map((item) => (
+        <button
+          key={`dot:${item.id}`}
+          type="button"
+          className={item.id === selected ? 'hotspot is-on' : 'hotspot'}
+          data-id={item.id}
+          // 카드가 보일 때는 카드가 단추 노릇을 해요. 점은 카드가 없을 때만 초점을 받아요.
+          tabIndex={labels ? -1 : 0}
+          aria-hidden={labels || undefined}
+          aria-label={`${item.title} ${action}`}
+          title={labels ? undefined : item.title}
+          style={item.wire ? ({ '--dot': item.wire.color } as CSSProperties) : undefined}
+          ref={(el) => {
+            node(item.id).dot = el;
+          }}
+          onClick={() => onSelect(item.id)}
+          onPointerEnter={() => onHover?.(item.id)}
+          onPointerLeave={() => onHover?.(null)}
+        />
+      ))}
+      {labels
+        ? items.map((item) => (
+            <button
+              key={`card:${item.id}`}
+              type="button"
+              className={item.wire ? 'callout is-wire' : 'callout'}
+              data-id={item.id}
+              aria-pressed={item.wire ? item.id === selected : undefined}
+              aria-label={item.wire ? `${item.wire.pin}, ${item.title}. ${item.text}` : `${item.title} ${action}. ${item.text}`}
+              style={item.wire ? ({ '--wire': item.wire.color } as CSSProperties) : undefined}
+              ref={(el) => {
+                node(item.id).card = el;
+              }}
+              onClick={() => onSelect(item.id)}
+              onPointerEnter={() => onHover?.(item.id)}
+              onPointerLeave={() => onHover?.(null)}
+              onFocus={() => onHover?.(item.id)}
+              onBlur={() => onHover?.(null)}
+            >
+              <span className="callout-head">
+                {item.icon ? <Icon name={item.icon} size={16} /> : null}
+                {item.wire ? (
+                  <>
+                    <span className="wire-pin">{item.wire.pin}</span>
+                    <span className="wire-line" aria-hidden="true" />
+                  </>
+                ) : null}
+                <span className="callout-title">{item.title}</span>
+              </span>
+              {item.wire ? null : <span className="callout-text">{item.text}</span>}
+            </button>
+          ))
+        : null}
+    </div>
+  );
+}

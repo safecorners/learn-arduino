@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { ease, fitScale, fitZoom, insetShift, ndcToScreen } from './camera';
+
+describe('확대 배율 (정사영 카메라)', () => {
+  it('공이 화면의 짧은 쪽에서 정한 만큼을 차지해요', () => {
+    // 화면에 200 × 100mm가 담길 때, 지름 20mm인 공이 짧은 쪽(100)의 70%를 차지하려면 3.5배
+    expect(fitZoom(10, 200, 100, 0.7, 1, 10)).toBeCloseTo(3.5);
+    expect(fitZoom(10, 100, 200, 0.7, 1, 10)).toBeCloseTo(3.5);
+  });
+
+  it('작은 부품에는 너무 다가가지 않고, 큰 부품에서는 처음 배율보다 멀어지지 않아요', () => {
+    expect(fitZoom(1, 200, 100)).toBe(4);
+    expect(fitZoom(500, 200, 100)).toBe(1);
+  });
+
+  it('크기가 없는 것은 가장 가까이에서 봐요', () => {
+    expect(fitZoom(0, 200, 100, 0.7, 1, 3)).toBe(3);
+  });
+
+  it('카드에 가려 남은 자리가 좁으면 그만큼 덜 다가가요', () => {
+    expect(fitZoom(20, 60, 120, 0.7, 1, 10)).toBeLessThan(fitZoom(20, 120, 120, 0.7, 1, 10));
+  });
+});
+
+describe('시점이 옮겨 가는 빠르기', () => {
+  it('0에서 출발해 1에 닿고, 그 사이에서는 늘 나아가요', () => {
+    expect(ease(0)).toBe(0);
+    expect(ease(1)).toBe(1);
+    expect(ease(0.5)).toBeCloseTo(0.5);
+    let before = 0;
+    for (let t = 0.05; t <= 1; t += 0.05) {
+      expect(ease(t)).toBeGreaterThan(before);
+      before = ease(t);
+    }
+  });
+
+  it('범위를 벗어난 값은 처음과 끝으로 봐요', () => {
+    expect(ease(-1)).toBe(0);
+    expect(ease(2)).toBe(1);
+  });
+
+  it('출발과 도착이 느려요', () => {
+    expect(ease(0.1)).toBeLessThan(0.1);
+    expect(ease(0.9)).toBeGreaterThan(0.9);
+  });
+});
+
+describe('화면 좌표', () => {
+  it('NDC의 가운데는 화면의 가운데, 위는 y가 작은 쪽이에요', () => {
+    expect(ndcToScreen(0, 0, 800, 600)).toEqual({ x: 400, y: 300 });
+    expect(ndcToScreen(-1, 1, 800, 600)).toEqual({ x: 0, y: 0 });
+    expect(ndcToScreen(1, -1, 800, 600)).toEqual({ x: 800, y: 600 });
+  });
+});
+
+describe('장면을 남은 자리에 맞추기', () => {
+  const scene = { width: 160, height: 90 };
+
+  it('가로가 모자라면 가로에, 세로가 모자라면 세로에 맞춰요', () => {
+    // 가로 800px에서 여백 22px씩을 빼면 756px
+    expect(fitScale(scene, 800, 800)).toBeCloseTo(160 / 756);
+    // 세로 200px에서 여백 16px(8%)씩을 빼면 168px
+    expect(fitScale(scene, 2000, 200)).toBeCloseTo(90 / 168);
+  });
+
+  it('장면이 작아도 정해 둔 것보다 가까이 다가가지 않아요', () => {
+    expect(fitScale({ width: 20, height: 10 }, 800, 600, 0.15)).toBe(0.15);
+  });
+
+  it('자리가 좁아지면 장면이 작아져요 (mm/px가 커져요)', () => {
+    expect(fitScale(scene, 400, 800)).toBeGreaterThan(fitScale(scene, 800, 800));
+  });
+
+  it('좁은 자리에서는 여백도 줄어요', () => {
+    // 200px의 6%인 12px씩
+    expect(fitScale(scene, 200, 800)).toBeCloseTo(160 / 176);
+  });
+});
+
+describe('가려진 쪽의 반대로 밀기', () => {
+  it('가려진 것이 없으면 밀지 않아요', () => {
+    expect(insetShift(0, 0, 0)).toBe(0);
+  });
+
+  it('한쪽만 가려졌으면 그 절반만큼 밀어요', () => {
+    expect(insetShift(300, 0, 300)).toBe(150);
+    expect(insetShift(0, 40, 40)).toBe(-20);
+  });
+
+  it('양쪽이 가려졌으면 차이의 절반만큼 밀어요', () => {
+    expect(insetShift(300, 40, 340)).toBe(130);
+  });
+
+  it('가려진 자리를 다 쓰지 못하면 같은 비율로 줄여요', () => {
+    // 600px이 가려졌지만 남은 자리의 아래 한계 때문에 300px만 뺐을 때
+    expect(insetShift(600, 0, 300)).toBe(150);
+    expect(insetShift(400, 200, 300)).toBe(50);
+  });
+});

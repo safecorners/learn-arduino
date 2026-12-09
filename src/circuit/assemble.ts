@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { CircuitLesson, Rig, SceneContext } from '../lessons/types';
-import { createWire } from '../scene/parts';
+import { createWire, wireApex } from '../scene/parts';
 import { createRuntime, type RuntimeHooks } from './runtime';
 import type { BuildEnv, CircuitView, Lane } from './types';
 
@@ -11,7 +11,7 @@ const LIFTS = [18, 24, 30, 36];
 
 /**
  * 회로 수업을 3D 장면에 올려요: 선언한 장치의 부품을 만들고, 배선 계획대로 점퍼선을 꽂아요.
- * 배선 표와 같은 계획(planWiring)을 쓰기 때문에 3D 전선과 표가 어긋나지 않아요.
+ * 배선 카드와 같은 계획(planWiring)을 쓰기 때문에 3D 전선과 카드가 어긋나지 않아요.
  */
 export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, values, setValue }: SceneContext): Rig {
   const { board, breadboard } = stage;
@@ -29,21 +29,26 @@ export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, 
     overlay: (object) => stage.overlay.add(object),
   };
   const sockets = new Map<string, (lead: string) => THREE.Vector3>();
+  const parts: Record<string, THREE.Object3D> = {};
   for (const [name, device] of Object.entries(runtime.devices)) {
     const built = device.build(view, env);
     if (!built) continue;
     root.add(built.object);
+    parts[name] = built.body ?? built.object;
     if (built.socket) sockets.set(name, built.socket);
   }
 
   const wires = new Map<string, THREE.Group>();
-  runtime.plan.wires.forEach((wire, i) => {
+  const wireAnchors = runtime.plan.wires.map((wire, i) => {
     const [device, lead] = wire.lead.split('.');
     const end = wire.hole ? env.hole(wire.hole) : sockets.get(device)?.(lead);
     if (!end) throw new Error(`${lesson.id}: ${wire.lead} 선을 꽂을 곳이 없어요.`);
-    const mesh = createWire(board.pin(wire.pin), end, wire.color, LIFTS[i % LIFTS.length]);
+    const from = board.pin(wire.pin);
+    const lift = LIFTS[i % LIFTS.length];
+    const mesh = createWire(from, end, wire.color, lift);
     wires.set(wire.lead, mesh);
     root.add(mesh);
+    return wireApex(from, end, lift);
   });
 
   hooks.wire = (lead, plugged) => {
@@ -54,6 +59,8 @@ export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, 
   runtime.setValues(values);
 
   return {
+    parts,
+    wireAnchors,
     setValues: runtime.setValues,
     start: runtime.start,
     update: runtime.update,

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { createLed, createPot, createResistor, createWire } from '../../scene/parts';
+import { createLed, createPot, createResistor, createWire, wireApex } from '../../scene/parts';
 import { Timeline } from '../../sim/timeline';
+import { BOARD, BREADBOARD } from '../board-parts';
 import type { SceneLesson, SimIO } from '../types';
 
 const READ_INTERVAL = 50; // delay(50)
@@ -19,7 +20,7 @@ export const knob: SceneLesson = {
     '시리얼 모니터에서 읽은 값을 확인해 보세요.',
   ],
   params: [
-    { key: 'pot', label: '노브 위치', type: 'range', min: 0, max: 1023, step: 1, value: 620 },
+    { key: 'pot', label: '노브 위치', type: 'range', min: 0, max: 1023, step: 1, value: 620, on: 'pot' },
     {
       key: 'mode',
       label: 'LED 제어 방식',
@@ -74,21 +75,30 @@ void loop() {
   wiring: {
     intro: '노브(가변저항)와 LED, 저항을 브레드보드에 꽂고, 점퍼선 5개로 보드와 이어요.',
     wires: [
-      { pin: '5V', to: '노브 왼쪽 다리', color: '#d93b30', colorName: '빨강', note: '노브의 한쪽 끝에 5V를 줘요.' },
+      { pin: '5V', to: '노브 왼쪽 다리', color: '#d93b30', colorName: '빨강', note: '노브의 한쪽 끝에 5V를 줘요.', part: 'pot' },
       {
         pin: 'A0',
         to: '노브 가운데 다리',
         color: '#e7c21c',
         colorName: '노랑',
         note: '노브를 돌린 만큼 0~5V 사이의 전압이 나와요. 이 전압을 analogRead()로 읽어요.',
+        part: 'pot',
       },
-      { pin: 'GND.2', to: '노브 오른쪽 다리', color: '#25272c', colorName: '검정', note: '노브의 반대쪽 끝은 0V예요.' },
+      {
+        pin: 'GND.2',
+        to: '노브 오른쪽 다리',
+        color: '#25272c',
+        colorName: '검정',
+        note: '노브의 반대쪽 끝은 0V예요.',
+        part: 'pot',
+      },
       {
         pin: 'D9',
         to: 'LED 긴 다리 (+)',
         color: '#2fa35a',
         colorName: '초록',
         note: 'PWM이 되는 핀(~9)이라 LED 밝기를 조절할 수 있어요.',
+        part: 'led',
       },
       {
         pin: 'GND.1',
@@ -96,9 +106,27 @@ void loop() {
         color: '#25272c',
         colorName: '검정',
         note: '전류가 돌아가는 길이에요. 220Ω 저항이 LED에 흐르는 전류를 줄여 줘요.',
+        part: 'led',
       },
     ],
   },
+  parts: [
+    BOARD,
+    BREADBOARD,
+    {
+      id: 'pot',
+      name: '가변저항 (노브)',
+      icon: 'knob',
+      about: '손잡이를 돌린 만큼 가운데 다리의 전압이 0~5V 사이에서 바뀌어요.',
+      detail: '양쪽 끝 다리는 5V와 GND에, 가운데 다리는 A0에 이어요.',
+    },
+    {
+      id: 'led',
+      name: 'LED와 저항',
+      icon: 'led',
+      about: 'LED의 긴 다리가 +예요. 220Ω 저항이 LED에 흐르는 전류를 줄여 줘요.',
+    },
+  ],
 
   mount({ stage, values: initial }) {
     const { board, breadboard: bb } = stage;
@@ -115,22 +143,31 @@ void loop() {
     const resistor = createResistor(220);
     resistor.position.copy(bb.hole(21, 'b').lerp(bb.hole(25, 'b'), 0.5));
 
-    g.add(
-      pot.group,
-      led.group,
-      resistor,
-      createWire(board.pin('5V'), bb.hole(5, 'j'), '#d93b30', 20),
-      createWire(board.pin('A0'), bb.hole(6, 'j'), '#e7c21c', 14),
-      createWire(board.pin('GND.2'), bb.hole(7, 'j'), '#25272c', 17),
-      createWire(board.pin('D9'), bb.hole(20, 'a'), '#2fa35a', 22),
-      createWire(board.pin('GND.1'), bb.hole(25, 'a'), '#25272c', 28),
-    );
+    // LED와 저항은 설명 카드 하나로 묶어요.
+    const lamp = new THREE.Group();
+    lamp.add(led.group, resistor);
+    g.add(pot.group, lamp);
+
+    // 배선(wiring)에 적은 순서대로: 5V, A0, GND.2, D9, GND.1
+    const jumpers: [pin: string, to: THREE.Vector3, color: string, lift: number][] = [
+      ['5V', bb.hole(5, 'j'), '#d93b30', 20],
+      ['A0', bb.hole(6, 'j'), '#e7c21c', 14],
+      ['GND.2', bb.hole(7, 'j'), '#25272c', 17],
+      ['D9', bb.hole(20, 'a'), '#2fa35a', 22],
+      ['GND.1', bb.hole(25, 'a'), '#25272c', 28],
+    ];
+    const wireAnchors = jumpers.map(([pin, to, color, lift]) => {
+      g.add(createWire(board.pin(pin), to, color, lift));
+      return wireApex(board.pin(pin), to, lift);
+    });
 
     const timeline = new Timeline();
     let io: SimIO | null = null;
     let nextRead = 0;
 
     return {
+      parts: { pot: pot.group, led: lamp },
+      wireAnchors,
       setValues(v) {
         values = v;
         pot.setValue(Number(v.pot));

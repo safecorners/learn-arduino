@@ -12,7 +12,7 @@ export const circuit = circuitLesson({
   summary:
     '코딩 없이 LED를 켜고, 회로가 이어진 길을 찾아요. 전기가 흐르려면 전원(5V)에서 출발해 부품을 지나 GND로 돌아오는 닫힌 길이 필요해요.',
   tips: [
-    '"USB 전원"을 켜면 `5V`에서 나온 전류가 저항과 LED를 지나 `GND`로 돌아와요.',
+    '3D 화면에서 보드를 누르고 "USB 전원"을 켜면 `5V`에서 나온 전류가 저항과 LED를 지나 `GND`로 돌아와요.',
     '"풀어 볼 연결"에서 선 하나를 빼 보세요. 길이 한 군데만 끊겨도 LED가 꺼져요.',
     'LED에는 방향이 있어요. 긴 다리가 +이고, 몸통의 평평한 쪽(짧은 다리)이 −예요.',
     '낱개 LED에는 전류를 줄여 줄 220Ω 저항이 필요해요. 신호등 모듈에는 저항이 들어 있어요.',
@@ -27,12 +27,13 @@ export const circuit = circuitLesson({
   // 원본의 첫 배선이 낱개 LED라서 브레드보드 보기로 열어요.
   views: ['breadboard', 'module'],
   params: [
-    { key: 'power', label: 'USB 전원', type: 'toggle', value: false },
+    { key: 'power', label: 'USB 전원', type: 'toggle', value: false, on: 'board' },
     {
       key: 'cut',
       label: '풀어 볼 연결',
       type: 'choice',
       value: 'none',
+      on: 'board',
       options: [
         { value: 'none', label: '모두 연결', note: '5V에서 GND까지 길이 끊긴 곳 없이 이어져 있어요.' },
         { value: 'vcc', label: '5V 선 빼기', note: '5V에서 오는 빨간 선을 뺐어요. 전류가 출발하지 못해요.' },

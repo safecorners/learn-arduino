@@ -33,6 +33,7 @@ void loop() {
 export const COVER: Param = {
   key: 'cover',
   label: '가림판으로 가린 정도',
+  on: 'sensor',
   type: 'range',
   min: 0,
   max: 100,
@@ -56,6 +57,7 @@ export const INTERVAL: Param = {
 export const AMBIENT: Param = {
   key: 'ambient',
   label: '주변 밝기',
+  on: 'sensor',
   type: 'choice',
   value: 'room',
   options: [

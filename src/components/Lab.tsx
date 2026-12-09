@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { resolveView, viewsOf } from '@/circuit/views';
+import { resolveView, viewsOf, wiringOf } from '@/circuit/views';
 import { lessons, locate, unitLabel } from '@/lessons';
 import type { Lesson } from '@/lessons/types';
+import { labelsOf } from '@/lib/labels';
 import { layoutOf, type Layout } from '@/lib/layout';
-import { doneLessons, savedChecks, savedLayout, savedView, usePersistent } from '@/lib/persist';
+import { doneLessons, savedChecks, savedLabels, savedLayout, savedView, usePersistent } from '@/lib/persist';
 import { progressOf } from '@/lib/progress';
 import { lessonHref } from '@/lib/routes';
 import { createStore } from '@/lib/store';
@@ -15,6 +16,7 @@ import type { Stage } from '@/scene/stage';
 import { LessonNav } from './LessonNav';
 import { NO_PINS, PinReadout, type PinStates } from './PinReadout';
 import { StageCanvas } from './StageCanvas';
+import { LabelsToggle } from './stage/LabelsToggle';
 import { ViewToggle } from './ViewToggle';
 import { Workbench } from './Workbench';
 
@@ -61,6 +63,10 @@ export function Lab({ children }: { children: ReactNode }) {
   const lesson = lessons[index];
 
   const [stage, setStage] = useState<Stage | null>(null);
+  const [stageFailed, setStageFailed] = useState(false);
+  const failStage = useCallback(() => setStageFailed(true), []);
+  /** 3D 화면 위에 얹는 층. 수업(Workbench)이 부품 카드와 조작 카드를 여기에 그려요. */
+  const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
   const [pins] = useState(() => createStore<PinStates>(NO_PINS));
   const done = usePersistent(doneLessons);
   const checks = usePersistent(savedChecks);
@@ -72,6 +78,9 @@ export function Lab({ children }: { children: ReactNode }) {
   // 회로 보기(모듈, 브레드보드): 고른 보기를 이 수업이 지원하지 않으면 수업의 기본 보기를 써요.
   const views = viewsOf(lesson);
   const view = resolveView(lesson, usePersistent(savedView));
+  // 3D 화면의 카드: 부품, 배선, 숨김. 점퍼선이 없는 화면에서는 배선을 고를 수 없어요.
+  const hasWires = Boolean(wiringOf(lesson, view)?.wires.length);
+  const labels = labelsOf(usePersistent(savedLabels), hasWires);
 
   // 수업 목록과 수업 패널은 접을 수 있어요. 접으면 3D 화면이 그만큼 넓어져요.
   const layout = layoutOf(usePersistent(savedLayout));
@@ -87,7 +96,7 @@ export function Lab({ children }: { children: ReactNode }) {
     if (!stage) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement) return;
-      if (e.key === 'r' || e.key === 'R') stage.resetView();
+      if (e.key === 'r' || e.key === 'R') stage.resetView(true);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -143,13 +152,15 @@ export function Lab({ children }: { children: ReactNode }) {
       <LessonNav current={lesson} done={done} checks={checks} collapsed={!layout.nav} />
 
       <main className="stage">
-        <StageCanvas onReady={setStage} />
+        <StageCanvas onReady={setStage} onFailed={failStage} />
+        <div className="stage-overlay" ref={setOverlay} />
         <div className="stage-toolbar" role="toolbar" aria-label="3D 화면">
           {view && views.length > 1 ? (
             <ViewToggle lesson={lesson} views={views} view={view} onChange={(next) => savedView.set(next)} />
           ) : null}
-          <span className="hint">드래그 회전 · 오른쪽 드래그 이동 · 스크롤 확대</span>
-          <button type="button" id="reset-view" title="화면 초기화 (R)" onClick={() => stage?.resetView()}>
+          {stage ? <LabelsToggle mode={labels} hasWires={hasWires} onChange={(next) => savedLabels.set(next)} /> : null}
+          <span className="hint">드래그 회전 · 스크롤 확대</span>
+          <button type="button" id="reset-view" title="화면 초기화 (R)" onClick={() => stage?.resetView(true)}>
             화면 초기화
           </button>
         </div>
@@ -175,6 +186,9 @@ export function Lab({ children }: { children: ReactNode }) {
         kicker={kicker}
         view={view}
         stage={stage}
+        stageFailed={stageFailed}
+        overlay={overlay}
+        labels={labels}
         pins={pins}
         open={layout.panel}
         onStarted={markDone}

@@ -7,12 +7,12 @@ import { isSignal } from '@/circuit/pins';
 import { planWiring } from '@/circuit/plan';
 import { createRuntime } from '@/circuit/runtime';
 import { recordIO } from '@/circuit/testing';
-import { viewsOf } from '@/circuit/views';
+import { partsOf, viewsOf, wiringOf } from '@/circuit/views';
 import { progressOf } from '@/lib/progress';
 import { sketchLines, sketchSource, templateValues } from '@/lib/sketch';
 import layout from '@/scene/uno-layout.json';
 import { lessons, locate, unitLabel, units } from './index';
-import { defaults, isCircuitLesson, type Check, type CircuitLesson, type Lesson } from './types';
+import { defaults, isCircuitLesson, isVisible, type Check, type CircuitLesson, type Lesson } from './types';
 
 const FIXTURES = fileURLToPath(new URL('./__fixtures__/sketches/', import.meta.url));
 const fixture = (file: string) => readFileSync(FIXTURES + file, 'utf8').replace(/\n$/, '');
@@ -231,6 +231,78 @@ describe('회로와 배선', () => {
       for (const other of signals.slice(1)) expect(other).toEqual(signals[0]);
     },
   );
+});
+
+describe('부품 카드와 값의 자리', () => {
+  /** 수업 × 보기 (보기가 없는 수업은 한 번) */
+  const screens = lessons.flatMap((lesson) => {
+    const views = viewsOf(lesson);
+    return (views.length ? views : [undefined]).map((view) => [lesson.id, view ?? '-', lesson, view] as const);
+  });
+  const boardParts = new Set(layout.parts.map((part) => part.name));
+
+  it.each(screens)('%s (%s): 부품 카드가 하나 이상 있고 id가 겹치지 않아요', (_id, _view, lesson, view) => {
+    const ids = partsOf(lesson, view).map((part) => part.id);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it.each(screens)('%s (%s): 부품을 조작하는 값(on)은 그 화면에 있는 부품을 가리켜요', (_id, _view, lesson, view) => {
+    const ids = partsOf(lesson, view).map((part) => part.id);
+    const shown = lesson.params.filter((param) => isVisible(param, defaults(lesson), view));
+    for (const param of shown) if (param.on) expect(ids, param.key).toContain(param.on);
+  });
+
+  it.each(screens)('%s (%s): 전선이 닿는 부품(part)은 그 화면에 있는 부품이에요', (_id, _view, lesson, view) => {
+    const ids = partsOf(lesson, view).map((part) => part.id);
+    for (const wire of wiringOf(lesson, view)?.wires ?? []) {
+      expect(wire.part, wire.pin).toBeDefined();
+      expect(ids, wire.pin).toContain(wire.part);
+    }
+  });
+
+  it.each(screens)('%s (%s): 카드의 이름과 한 줄 설명은 글자 그대로 보여 줄 수 있어요', (_id, _view, lesson, view) => {
+    for (const part of partsOf(lesson, view)) {
+      expect(part.name.length, part.id).toBeGreaterThan(0);
+      expect(part.name.length, part.id).toBeLessThanOrEqual(14);
+      expect(part.about.length, part.id).toBeGreaterThan(0);
+      expect(part.about.length, part.id).toBeLessThanOrEqual(64);
+      // 카드는 코드 표시(`)를 풀어 주지 않아요. 자세한 글(detail)은 조작 카드가 풀어 줘요.
+      expect(`${part.name}${part.about}`, part.id).not.toContain('`');
+      // 상표는 보드 설계의 출처를 밝히는 곳에만 적어요.
+      expect(`${part.name}${part.about}${part.detail ?? ''}`, part.id).not.toMatch(/arduino|아두이노/i);
+    }
+  });
+
+  it.each(screens)('%s (%s): 보드 위의 부분은 설계 파일에 있는 부품 이름을 가리켜요', (_id, _view, lesson, view) => {
+    for (const part of partsOf(lesson, view)) {
+      for (const name of part.onBoard ?? []) expect(boardParts, part.id).toContain(name);
+    }
+  });
+
+  it.each(each(circuits))('%s: 부품이 있는 보기마다 그 부품의 카드가 있어요', (_id, lesson) => {
+    for (const view of viewsOf(lesson)) {
+      for (const [name, spec] of Object.entries(lesson.circuit)) {
+        const footprint = spec.footprint(view);
+        const present = footprint.leads.length > 0 || footprint.legs.length > 0;
+        expect(Boolean(footprint.card), `${name} (${view})`).toBe(present);
+      }
+    }
+  });
+
+  it('보드만 보는 수업은 보드의 각 부분이 카드예요', () => {
+    const meet = lessons.find((lesson) => lesson.id === 'meet')!;
+    const parts = partsOf(meet, undefined);
+    expect(parts).toHaveLength(8);
+    expect(parts.every((part) => part.onBoard?.length)).toBe(true);
+    expect(meet.params.map((param) => param.key)).not.toContain('part');
+  });
+
+  it('보드의 L LED만 쓰는 화면에는 보드와 L LED 카드가 있어요', () => {
+    const blink = lessons.find((lesson) => lesson.id === 'blink')!;
+    expect(partsOf(blink, 'module').map((part) => part.id)).toEqual(['board', 'board-led']);
+    expect(partsOf(blink, 'breadboard').map((part) => part.id)).toEqual(['board', 'breadboard', 'led']);
+  });
 });
 
 /** 회로 수업을 가상 시간으로 돌려요. */

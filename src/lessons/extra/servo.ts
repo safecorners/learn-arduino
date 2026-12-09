@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { wirePlug, wireTube } from '../../scene/parts';
 import { createServo, createServoDial, SERVO_WIRES, type ServoWire } from '../../scene/servo';
 import { finish } from '../../scene/util';
+import { BOARD } from '../board-parts';
 import type { SceneLesson, SimIO, Values } from '../types';
 
 /** 서보 전선이 꽂히는 보드 핀 */
@@ -79,6 +80,7 @@ void loop() {
         color: SERVO_WIRES.gnd.color,
         colorName: SERVO_WIRES.gnd.name,
         note: '0V 기준선이에요. 보드와 서보의 GND가 이어져야 서보가 신호를 알아들어요.',
+        part: 'servo',
       },
       {
         pin: PIN.vcc,
@@ -86,6 +88,7 @@ void loop() {
         color: SERVO_WIRES.vcc.color,
         colorName: SERVO_WIRES.vcc.name,
         note: '모터를 돌리는 전원이에요. 작은 서보 하나는 보드의 5V로 충분하지만, 여러 개를 쓸 때는 따로 전원을 연결해요.',
+        part: 'servo',
       },
       {
         pin: PIN.sig,
@@ -93,18 +96,29 @@ void loop() {
         color: SERVO_WIRES.sig.color,
         colorName: SERVO_WIRES.sig.name,
         note: '각도를 알려 주는 선이에요. 20ms마다 0.5~2.4ms 길이의 펄스를 보내고, 펄스가 길수록 각도가 커져요.',
+        part: 'servo',
       },
     ],
-    connector: {
-      title: '서보 커넥터의 핀 순서',
-      caption: '가운데 빨간 선이 항상 5V예요. 갈색(또는 검정) 선이 GND, 주황(또는 노랑, 흰색) 선이 신호예요.',
-      pins: [
-        { label: 'GND', color: SERVO_WIRES.gnd.color },
-        { label: '5V', color: SERVO_WIRES.vcc.color },
-        { label: '신호', color: SERVO_WIRES.sig.color },
-      ],
-    },
   },
+  parts: [
+    BOARD,
+    {
+      id: 'servo',
+      name: '서보모터',
+      icon: 'servo',
+      about: '신호선으로 각도를 알려 주면 팔을 그 자리까지 돌리고 버텨요.',
+      detail: '선 세 가닥 가운데 빨간 선이 전원, 갈색 선이 GND, 주황 선이 신호예요.',
+      connector: {
+        title: '서보 커넥터의 핀 순서',
+        caption: '가운데 빨간 선이 항상 5V예요. 갈색(또는 검정) 선이 GND, 주황(또는 노랑, 흰색) 선이 신호예요.',
+        pins: [
+          { label: 'GND', color: SERVO_WIRES.gnd.color },
+          { label: '5V', color: SERVO_WIRES.vcc.color },
+          { label: '신호', color: SERVO_WIRES.sig.color },
+        ],
+      },
+    },
+  ],
 
   mount({ stage, values: initial }) {
     const g = new THREE.Group();
@@ -116,11 +130,13 @@ void loop() {
 
     // 점퍼선 3개: 보드 핀에 세워 꽂고, 커넥터에 눕혀 꽂은 끝까지 이어요.
     let signalWire!: THREE.Curve<THREE.Vector3>;
+    const apex = {} as Record<ServoWire, THREE.Vector3>;
     for (const key of Object.keys(PIN) as ServoWire[]) {
       const color = SERVO_WIRES[key].color;
       const tail = motor.tail(key);
       const top = wirePlug(g, stage.board.pin(PIN[key]), color);
       const mid = top.clone().lerp(tail, 0.5).setY(top.y + LIFT[key]);
+      apex[key] = mid;
       const { mesh, curve } = wireTube(
         [top, top.clone().add(new THREE.Vector3(0, 5, 0)), mid, tail.clone().add(new THREE.Vector3(-5, 0.5, 0)), tail],
         color,
@@ -176,6 +192,9 @@ void loop() {
     dial.setRange(Number(values.from), Number(values.to));
 
     return {
+      parts: { servo: motor.group },
+      // 배선(wiring)에 적은 순서대로: GND, 전원, 신호
+      wireAnchors: [apex.gnd, apex.vcc, apex.sig],
       setValues(v, changed) {
         values = v;
         dial.setRange(Number(v.from), Number(v.to));

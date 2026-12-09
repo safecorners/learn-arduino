@@ -29,6 +29,11 @@ export function led({ pin, color = RED, at = 10, series = 'cathode' }: LedOption
         leads: lampLeads('led', pin, layout, series, 'orange'),
         legs: lampLegs(layout),
         intro: 'LED와 저항을 브레드보드에 꽂고, 점퍼선 2개로 보드와 이어요.',
+        card: {
+          name: 'LED와 저항',
+          icon: 'led',
+          about: 'LED의 긴 다리가 +예요. 220Ω 저항이 LED에 흐르는 전류를 줄여 줘요.',
+        },
       };
     },
     create(env) {

@@ -1,53 +1,40 @@
 'use client';
 
-import { useImperativeHandle, useRef, type CSSProperties, type Ref } from 'react';
-import type { CircuitView } from '@/circuit/types';
-import { isVisible, type Lesson, type Param, type Value, type Values } from '@/lessons/types';
+import type { CSSProperties } from 'react';
+import type { Param, Value, Values } from '@/lessons/types';
 
-export interface ParamPanelHandle {
-  /** 해당 조절기로 옮겨 가서 눈에 띄게 해요 (코드의 값 버튼을 눌렀을 때). */
-  focus(key: string): void;
+/**
+ * root 안에서 값의 조절기를 찾아 옮겨 가고 한 번 반짝여요 (코드의 값 버튼을 눌렀을 때).
+ * 찾았는지를 돌려줘요.
+ */
+export function revealParam(root: ParentNode | null | undefined, key: string): boolean {
+  const row = root?.querySelector<HTMLElement>(`.param-row[data-param="${CSS.escape(key)}"]`);
+  if (!row) return false;
+  row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  row.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true });
+  // 클래스를 뗐다 붙여서 애니메이션을 처음부터 다시 시작해요.
+  row.classList.remove('is-pulse');
+  void row.offsetWidth;
+  row.classList.add('is-pulse');
+  return true;
 }
 
 interface ParamPanelProps {
-  lesson: Lesson;
+  /** 보여 줄 값. 어디에 놓을지는 routeParams()가 정해요. */
+  params: readonly Param[];
   values: Values;
-  /** 지금 회로 보기. 그 보기에서만 쓰는 값(예: 브레드보드의 LED 색)을 가려요. */
-  view: CircuitView | undefined;
   onChange(key: string, value: Value): void;
-  ref?: Ref<ParamPanelHandle>;
 }
 
-/** 수업의 파라미터를 슬라이더, 스위치, 선택 버튼으로 그려요. */
-export function ParamPanel({ lesson, values, view, onChange, ref }: ParamPanelProps) {
-  const root = useRef<HTMLDivElement>(null);
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      focus(key) {
-        const row = root.current?.querySelector<HTMLElement>(`.param-row[data-param="${key}"]`);
-        if (!row) return;
-        row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        row.querySelector<HTMLElement>('input, button')?.focus();
-        // 한 번 반짝이는 표시예요. 클래스를 뗐다 붙여서 애니메이션을 처음부터 다시 시작해요.
-        row.classList.remove('is-pulse');
-        void row.offsetWidth;
-        row.classList.add('is-pulse');
-      },
-    }),
-    [],
-  );
-
+/** 값을 슬라이더, 스위치, 선택 버튼으로 그려요. */
+export function ParamPanel({ params, values, onChange }: ParamPanelProps) {
   return (
-    <div id="param-list" ref={root}>
-      {lesson.params.map((param) =>
-        isVisible(param, values, view) ? (
-          <div key={param.key} className="param-row" data-param={param.key}>
-            <ParamControl param={param} value={values[param.key]} onChange={onChange} />
-          </div>
-        ) : null,
-      )}
+    <div className="param-list" id="param-list">
+      {params.map((param) => (
+        <div key={param.key} className="param-row" data-param={param.key}>
+          <ParamControl param={param} value={values[param.key]} onChange={onChange} />
+        </div>
+      ))}
     </div>
   );
 }
@@ -58,7 +45,8 @@ interface ParamControlProps {
   onChange(key: string, value: Value): void;
 }
 
-function ParamControl({ param, value, onChange }: ParamControlProps) {
+/** 값 하나의 조절기. 수업 패널의 "스케치 값"과 3D 화면의 조작 카드가 함께 써요. */
+export function ParamControl({ param, value, onChange }: ParamControlProps) {
   const id = `param-${param.key}`;
 
   if (param.type === 'range') {

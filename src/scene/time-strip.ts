@@ -9,17 +9,19 @@ import { finish } from './util';
 /** 시간 띠가 보여 주는 가장 늦은 시각(ms) */
 export const STRIP_MS = 10_000;
 /** 1초를 그리는 길이 */
-const PER_SECOND = 11;
+const PER_SECOND = 10;
 const LENGTH = (STRIP_MS / 1000) * PER_SECOND;
 /** 띠의 폭과 두께. 눈금 앞에 여백을 두어 시작(0)과 끝의 숫자가 가장자리에 붙지 않아요. */
 const WIDTH = 22;
 const THICK = 1;
 const MARGIN = 8;
 /** 띠 위에 적는 눈금 숫자의 높이와 자리(띠 뒤쪽 가장자리에서의 거리). 숫자는 띠의 앞쪽에 적어서 깃발과 막대에 가려지지 않아요. */
-const NUMBER_H = 5.4;
+const NUMBER_H = 6;
 const NUMBER_AT = WIDTH - 3.6;
 /** 막대와 깃발이 서는 줄(z). 띠의 뒤쪽 절반이에요. */
 const LANE = -4.5;
+/** 점선의 이름을 적는 줄(z): 막대 줄과 눈금 숫자 사이 */
+const DASH_NAME_AT = 1.6;
 /** 띠 앞 바닥에 적는 경과 시간 식의 글자 높이 */
 const EQUATION_H = 6.5;
 /** 경과 시간 막대의 높이 */
@@ -113,7 +115,7 @@ export function createTimeStrip(): TimeStrip {
   // 기다릴 시간이 끝나는 자리: 띠를 가로지르는 점선
   const dash = new THREE.Group();
   // 앞쪽의 눈금 숫자는 덮지 않게, 띠의 뒤쪽에서 막대 앞까지만 그어요.
-  for (let i = 0; i * 2.65 <= WIDTH / 2 + LANE + BAR_W / 2 + 1; i++) {
+  for (let i = 0; i * 2.65 <= WIDTH / 2 + LANE + BAR_W / 2 - 1; i++) {
     const piece = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 1.6), mat.flat('#3a2f22'));
     piece.position.set(0, THICK + 0.15, -WIDTH / 2 + 1.4 + i * 2.65);
     dash.add(piece);
@@ -155,27 +157,36 @@ export function createTimeStrip(): TimeStrip {
     labels.add(sprite);
     dynamic.push(sprite);
   };
-  // 경과 시간의 식: 띠 앞 바닥에 띠와 나란히 눕혀 적어요. 떠 있는 글자는 비스듬한 띠의 가장자리나 설명 카드와 겹쳐요.
-  let equation: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
-  const writeEquation = (text: string, color: string, startX: number) => {
+  // 바닥의 글자: 띠 앞의 경과 시간 식과 불빛, 띠 뒤의 점선 이름. 띠와 나란히 눕혀 적어요.
+  // 떠 있는 글자는 비스듬한 띠의 가장자리나 설명 카드와 겹쳐요.
+  let floor: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
+  /** lines를 바닥에 적어요. 왼쪽 끝이 left, 앞뒤 가운데가 z예요. 돌려받은 너비로 자리를 다시 맞출 수 있어요. */
+  const writeFloor = (lines: { text: string; color: string; size: number }[], left: number, z: number, align: 'left' | 'center' = 'left', y = 0.08) => {
+    const s = 24;
     const measure = document.createElement('canvas').getContext('2d')!;
-    measure.font = `800 ${EQUATION_H * 24}px ${FONT}`;
-    const w = measure.measureText(text).width / 24 + 2;
-    const h = EQUATION_H * 1.5;
-    const map = canvasTexture(w, h, 24, (g, s) => {
-      g.font = `800 ${EQUATION_H * s}px ${FONT}`;
-      g.fillStyle = color;
+    const widths = lines.map(({ text, size }) => {
+      measure.font = `800 ${size * s}px ${FONT}`;
+      return measure.measureText(text).width / s;
+    });
+    const w = Math.max(...widths) + 2;
+    const h = lines.reduce((sum, line) => sum + line.size * 1.3, 0) + 1;
+    const map = canvasTexture(w, h, s, (g) => {
       g.textBaseline = 'middle';
-      g.fillText(text, s, (h / 2) * s);
+      let y = 0.5;
+      lines.forEach(({ text, color, size }, i) => {
+        g.font = `800 ${size * s}px ${FONT}`;
+        g.fillStyle = color;
+        g.fillText(text, align === 'center' ? (w - widths[i]) / 2 * s : s, (y + size * 0.65) * s);
+        y += size * 1.3;
+      });
     });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false }));
     mesh.rotation.x = -Math.PI / 2;
     mesh.layers.set(FX_LAYER); // 바닥의 글자판에는 윤곽선을 그리지 않아요.
-    // 왼쪽 끝을 켠 시각에 맞춰요. 켠 시각이 늦으면 띠 오른쪽 바닥으로 조금 넘어가도 되지만, 멀리 나가지는 않게 해요.
-    const left = Math.min(startX, LENGTH / 2 + MARGIN + 30 - w);
-    mesh.position.set(left + w / 2, 0.08, WIDTH / 2 + h / 2 + 1.5);
+    mesh.position.set(align === 'center' ? left : left + w / 2, y, z);
     group.add(mesh);
-    equation = mesh;
+    floor.push(mesh);
+    return { mesh, w, h };
   };
   const clear = () => {
     for (const sprite of dynamic) {
@@ -184,13 +195,13 @@ export function createTimeStrip(): TimeStrip {
       sprite.material.dispose();
     }
     dynamic = [];
-    if (equation) {
-      group.remove(equation);
-      equation.geometry.dispose();
-      equation.material.map?.dispose();
-      equation.material.dispose();
-      equation = null;
+    for (const mesh of floor) {
+      group.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.material.map?.dispose();
+      mesh.material.dispose();
     }
+    floor = [];
   };
 
   return {
@@ -220,14 +231,24 @@ export function createTimeStrip(): TimeStrip {
       // 적어요. 화면이 작아 글자가 크게 그려져도 서로 덮지 않아요.
       const close = to - from < 45;
       if (close) {
-        say(`changedAt ${changedAt}`, CHANGED_COLOR, new THREE.Vector3(from + 7, THICK + 17, LANE - 2), 3.4, 20, 1);
+        say(`changedAt ${changedAt}`, CHANGED_COLOR, new THREE.Vector3(from + 7, THICK + 18.5, LANE - 2), 3.4, 20, 1);
         say(`now ${now}`, NOW_COLOR, new THREE.Vector3(to + 8.5, THICK + 10.5, LANE + 2), 3.4, 20, 0);
       } else {
-        say(`changedAt ${changedAt}`, CHANGED_COLOR, new THREE.Vector3(from + 3.5, THICK + 17, LANE - 2));
-        say(`now ${now}`, NOW_COLOR, new THREE.Vector3(to + 3.5, THICK + 17, LANE + 2));
+        say(`changedAt ${changedAt}`, CHANGED_COLOR, new THREE.Vector3(from + 3.5, THICK + 18.5, LANE - 2));
+        say(`now ${now}`, NOW_COLOR, new THREE.Vector3(to + 3.5, THICK + 18.5, LANE + 2));
       }
       // 띠 앞 바닥의 식: 지난 시간과 기다릴 시간의 비교 (코드의 if와 같아요)
-      writeEquation(`now − changedAt = ${elapsed}ms ${passed ? '≥' : '<'} ${wait}ms`, passed ? '#5b5147' : '#1f6f68', from - 2);
+      // 띠 앞 바닥: 지난 시간과 기다릴 시간의 비교 (코드의 if와 같아요)
+      const { mesh, w, h } = writeFloor(
+        [{ text: `now − changedAt = ${elapsed}ms ${passed ? '≥' : '<'} ${wait}ms`, color: passed ? '#5b5147' : '#1f6f68', size: EQUATION_H }],
+        0,
+        0,
+      );
+      // 왼쪽 끝을 켠 시각에 맞춰요. 켠 시각이 늦으면 띠 오른쪽 바닥으로 조금 넘어가도 되지만, 멀리 나가지는 않게 해요.
+      const left = Math.min(from - 2, LENGTH / 2 + MARGIN + 30 - w);
+      mesh.position.set(left + w / 2, 0.08, WIDTH / 2 + h / 2 + 1.5);
+      // 점선의 이름: 띠 위, 막대 줄과 눈금 숫자 사이의 빈 줄에 (깃발과 막대는 그 뒤에 있어서 가리지 않아요)
+      if (dash.visible) writeFloor([{ text: `changedAt + ${wait}`, color: '#3a2f22', size: 3.4 }], x(end), DASH_NAME_AT, 'center', THICK + 0.06);
     },
     dispose() {
       clear();

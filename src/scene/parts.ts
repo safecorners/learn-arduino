@@ -244,7 +244,8 @@ export function createLed(color: string): Led {
   group.add(body, anvil, post);
   finish(group);
 
-  const light = new THREE.PointLight(color, 0, 90, 2);
+  // 판 위로 번지는 빛. 멀리까지 닿으면 옆의 꺼진 LED 렌즈를 비춰 켜진 것처럼 보여요.
+  const light = new THREE.PointLight(color, 0, 26, 2);
   light.position.y = lift + 6;
   const glow = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: getGlowTexture(), color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }),
@@ -269,9 +270,10 @@ export function createLed(color: string): Led {
       // 너무 세면 톤 매핑에서 색이 하얗게 바래요. 색이 남을 만큼만 빛나게 해요.
       lens.emissiveIntensity = l * GLOW_GAIN;
       lens.opacity = 0.82 + l * 0.15;
-      light.intensity = l * 2500;
+      light.intensity = l * 1400;
       glow.material.opacity = l * 0.6;
-      glow.scale.setScalar(8 + l * 26);
+      // 번짐이 이웃 LED(신호등 모듈에서 약 11mm 옆)까지 닿으면 그 LED도 켜진 것처럼 물들어요.
+      glow.scale.setScalar(8 + l * 15);
     },
     setColor(c) {
       base.set(c);

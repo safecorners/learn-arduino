@@ -17,8 +17,8 @@
 | 4 | `add-day-04-light-sensor` | `feat/day-04-light-sensor` | [#5](https://github.com/safecorners/learn-arduino/pull/5) | 완료 |
 | 5 | `add-day-05-smart-streetlight` | `feat/day-05-smart-streetlight` | [#6](https://github.com/safecorners/learn-arduino/pull/6) | 완료 |
 | 6 | `add-day-06-button-debounce` | `feat/day-06-button-debounce` | | 보류 (기반과 버튼 장치까지 구현, U2 뒤에 이어감) |
-| U1 | `redesign-paper-layout` | `feat/ui-paper-layout` | [#7](https://github.com/safecorners/learn-arduino/pull/7) | 검토 중 |
-| U2 | `add-scene-cards` | `feat/ui-scene-cards` | | 대기 |
+| U1 | `redesign-paper-layout` | `feat/ui-paper-layout` | [#7](https://github.com/safecorners/learn-arduino/pull/7) | 완료 |
+| U2 | `add-scene-cards` | `feat/ui-scene-cards` | | 진행 중 |
 | 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | | 대기 |
 | 7b | `add-day-07-servo` | `feat/day-07-servo` | | 대기 |
 | 8 | `add-day-08-millis-traffic` | `feat/day-08-millis-traffic` | | 대기 |
@@ -158,12 +158,12 @@ U1, U2는 수업 이관 사이에 끼워 넣은 화면 구성 리팩토링입니
 | 5 | 어두울 때 값이 커지는 센서 | 흉내 내지 않음. 센서는 4일차와 같이 밝을수록 큰 값. `>`를 고르면 반대로 도는 가로등을 볼 수 있음 | 기본안 (검토 전) |
 | 5 | 5일차의 측정 기록 | 수업마다 새로 측정. 4일차의 기록과 기준값은 가져오지 않음 | 기본안 (검토 전) |
 | 5 | 읽는 간격 | 실험 값(기본 100ms, 원본 그대로) | 기본안 (검토 전) |
-| U1 | 종이 톤의 색 값 | 바탕 `#f4eee2`, 카드 `#fbf8f2`, 글자 `#2a2520`, 강조 `#086b69` | 기본안 (검토 전) |
-| U1 | 3D 배경의 모눈 | 화면에 붙은 모눈(24px, 다섯 칸마다 굵은 선). 시점을 돌려도 그대로 | 기본안 (검토 전) |
-| U1 | 접힌 수업 목록 | 52px 레일(지금 묶음의 이름과 수업 번호). 좁은 화면에서는 목록 띠가 사라짐 | 기본안 (검토 전) |
-| U1 | 목록을 접는 단추의 자리 | 위쪽 바 왼쪽(☰) | 기본안 (검토 전) |
-| U1 | 패널을 접는 단추의 자리 | 3D 화면의 오른쪽 가장자리 가운데 (좁은 화면은 아래 가장자리) | 기본안 (검토 전) |
-| U1 | 코드 창 | 어두운 바탕을 유지하되 따뜻한 먹색 | 기본안 (검토 전) |
+| U1 | 종이 톤의 색 값 | 바탕 `#f4eee2`, 카드 `#fbf8f2`, 글자 `#2a2520`, 강조 `#086b69` | 기본안 (PR #7 머지) |
+| U1 | 3D 배경의 모눈 | 화면에 붙은 모눈(24px, 다섯 칸마다 굵은 선). 시점을 돌려도 그대로 | 기본안 (PR #7 머지) |
+| U1 | 접힌 수업 목록 | 52px 레일(지금 묶음의 이름과 수업 번호). 좁은 화면에서는 목록 띠가 사라짐 | 기본안 (PR #7 머지) |
+| U1 | 목록을 접는 단추의 자리 | 위쪽 바 왼쪽(☰) | 기본안 (PR #7 머지) |
+| U1 | 패널을 접는 단추의 자리 | 3D 화면의 오른쪽 가장자리 가운데 (좁은 화면은 아래 가장자리) | 기본안 (PR #7 머지) |
+| U1 | 코드 창 | 어두운 바탕을 유지하되 따뜻한 먹색 | 기본안 (PR #7 머지) |
 | 7 | 5V가 둘 이상 필요한 회로의 모듈 보기 | 브레드보드 전원 레일 사용 | |
 | 7 | 서보 전원 | 원본대로 외부 전원(건전지 팩)과 공통 GND | |
 | 8, 9 | 스케치 없는 `millis-concept`, `door-states` | 설명과 그림 중심 | |

@@ -3,7 +3,7 @@
 import { useEffect, useRef, type CSSProperties, type RefObject } from 'react';
 import * as THREE from 'three';
 import type { IconName } from '@/lessons/types';
-import { hullOf, layoutCallouts, nearestOnRect, type CalloutItem, type Point, type Rect } from '@/lib/callouts';
+import { covered, hullOf, layoutCallouts, nearestOnRect, type CalloutItem, type Point, type Rect } from '@/lib/callouts';
 import type { Stage } from '@/scene/stage';
 import { Icon } from './Icon';
 
@@ -76,6 +76,8 @@ interface Offset {
 const CORNERS = [0, 1, 2, 3, 4, 5, 6, 7];
 /** 점보다 이만큼(mm) 더 앞에서 무언가에 닿아야 가려졌다고 봐요. 점이 찍힌 면 자체는 가림이 아니에요. */
 const OCCLUDE_MM = 1.5;
+/** 보드 부분의 카드가 이만큼 넘게 보드 위에 얹히면 감춰요 (카드 넓이에 대한 비율) */
+const CROWDED = 0.5;
 
 /** 보이는 메시인지 (보이지 않는 자리 상자나 숨긴 부분은 가리지 않아요) */
 function isDrawn(object: THREE.Object3D): boolean {
@@ -129,6 +131,11 @@ export function CalloutLayer({
     const toAnchor = new THREE.Vector3();
     /** 시점에 가려졌거나 3D 화면 밖으로 나간 점의 id */
     const hidden = new Set<string>();
+    /**
+     * 놓을 빈 자리가 없어 보드 위에 얹힌 보드 부분의 카드. 크게 확대해 보드가 3D 화면을 거의 채우면
+     * 카드가 다른 부품 위에 앉아 그 부품의 이름처럼 읽혀서, 카드와 선은 감추고 점만 남겨요(점을 누르면 설명이 나와요).
+     */
+    const crowded = new Set<string>();
     /** 시점이 멈췄을 때 가려진 점을 다시 찾아요. 3D 화면 밖으로 나간 점도 감춰요(크게 확대했을 때). */
     const findHidden = () => {
       hidden.clear();
@@ -184,10 +191,16 @@ export function CalloutLayer({
         return { x: p.x - 16, y: p.y - 16, width: 32, height: 32 };
       });
       const parts = (shun ?? []).map(shapeOf);
+      crowded.clear();
       for (const spot of layoutCallouts(boxes, { width, height, margin: 10, blocked: live.current.blocked(), avoid: keepClear, shun: parts })) {
         const at = seen.get(spot.id)!;
         const toX = spot.x - at.x;
         const toY = spot.y - at.y;
+        const box = boxes.find((b) => b.id === spot.id)!;
+        if (items.find((item) => item.id === spot.id)?.occluder && box.keepOff) {
+          const rect = { x: spot.x, y: spot.y, width: box.width, height: box.height };
+          if (covered(rect, box.keepOff) > rect.width * rect.height * CROWDED) crowded.add(spot.id);
+        }
         const now = offsets.get(spot.id);
         // 처음 놓을 때는 바로, 그 뒤로는 미끄러지듯 옮겨요.
         offsets.set(spot.id, now ? { ...now, toX, toY } : { x: toX, y: toY, toX, toY });
@@ -219,7 +232,8 @@ export function CalloutLayer({
         const { dot, card, line } = nodes.current.get(item.id) ?? {};
         // 가려진 점은 점, 카드, 선을 모두 감춰요. 시점을 돌려 다시 보이면 돌아와요.
         const away = hidden.has(item.id) && item.id !== picked;
-        for (const el of [dot, card, line]) el?.classList.toggle('is-occluded', away);
+        dot?.classList.toggle('is-occluded', away);
+        for (const el of [card, line]) el?.classList.toggle('is-occluded', away || (crowded.has(item.id) && item.id !== picked));
         if (dot) dot.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
         const offset = offsets.get(item.id);
         if (!card || !line || !offset || !shown) continue;

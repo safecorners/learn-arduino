@@ -55,6 +55,7 @@ export interface Placed {
 
 const DOT = 10; // 점이 차지하는 자리의 반지름
 const SPACE = 8; // 이름표와 이름표 사이
+const HUG = 28; // 이만큼 안에 다른 부품이 있으면 그 부품에 붙은 이름표처럼 보여요 (px)
 /** 점에서 이름표까지의 거리. 가까운 자리부터 살펴봐요. */
 const REACH = [18, 44, 76, 114, 160, 214, 276, 346, 424];
 /** 이보다 긴 점선은 더 꺼려요 (px) */
@@ -271,6 +272,8 @@ export function layoutCallouts(items: readonly CalloutItem[], space: CalloutArea
           // 점선이 다른 점을 지나가면 어느 점을 가리키는지 알 수 없어요.
           if (away(other, from, item) < DOT + 6) cost += 900;
           if (other.body) cost += other.backdrop ? rest(rect, other.body, size, 560) : cover(rect, other.body, size);
+          // 다른 부품에 바짝 붙어 있으면(덮지는 않아도) 그 부품의 이름표처럼 읽혀요.
+          if (other.body && !other.backdrop && covered(grow(rect, HUG), other.body) > 1) cost += 320;
           if (other.vital && covered(rect, other.vital) > 1) cost += 2_500;
           // 점선이 다른 부품을 가로지르면 그 부품을 가리키는 것처럼 보여요.
           if (other.body && !other.backdrop && !inside(item, other.body)) cost += through(from, item, other.body) * 600;

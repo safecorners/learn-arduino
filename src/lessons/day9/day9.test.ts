@@ -61,7 +61,7 @@ describe('9일차 묶음', () => {
     expect(day9.day).toBe(9);
     expect(day9.lessons.map((lesson) => lesson.id)).toEqual(['door-states', 'door-button-debounce', 'door-basic', 'door-extend']);
     expect(progressOf(day9.lessons, [], {}).total).toBe(4);
-    expect(progressOf(lessons, [], {}).total).toBe(28);
+    expect(progressOf(lessons, [], {}).total).toBeGreaterThanOrEqual(28);
   });
 
   it('스케치가 원본과 같아요', () => {

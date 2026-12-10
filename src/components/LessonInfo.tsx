@@ -13,10 +13,12 @@ interface LessonInfoProps {
   lesson: Lesson;
   /** 제목 위의 작은 글: 묶음과 순서 (예: "1일차 · 2/3") */
   kicker: string;
+  /** 번호를 붙인 수업 제목 */
+  heading: string;
 }
 
 /** 수업 제목과 설명. 확인 항목이 있으면 "개요 | 확인" 탭으로 나눠 보여 줘요. 배선은 3D 화면의 이름표가 보여 줘요. */
-export function LessonInfo({ lesson, kicker }: LessonInfoProps) {
+export function LessonInfo({ lesson, kicker, heading }: LessonInfoProps) {
   const [picked, setPicked] = useState<TabId>('overview');
   const buttons = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
   const checks = usePersistent(savedChecks);
@@ -55,7 +57,7 @@ export function LessonInfo({ lesson, kicker }: LessonInfoProps) {
         {lesson.tag ? <span className="tag">{lesson.tag}</span> : null}
         {lesson.optional ? <span className="tag is-optional">선택</span> : null}
       </p>
-      <h2 id="lesson-title">{lesson.title}</h2>
+      <h2 id="lesson-title">{heading}</h2>
       {tabs.length > 1 ? (
         <>
           <div className="tabs" role="tablist" aria-label="수업 정보" id="info-tabs" onKeyDown={onKeyDown}>

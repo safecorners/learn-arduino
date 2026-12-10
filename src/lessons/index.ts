@@ -8,14 +8,16 @@ import { day7 } from './day7';
 import { day8 } from './day8';
 import { day9 } from './day9';
 import { extra } from './extra';
+import { start } from './start';
 import type { Lesson, Unit } from './types';
 
 /**
- * 수업 묶음이에요. 일차 묶음을 일차 순서대로 놓고, 이름 붙은 묶음은 그 뒤에 둬요.
+ * 수업 묶음이에요. 맨 앞의 "시작하기"(보드 알아보기) 다음에 일차 묶음을 일차 순서대로 놓고, 나머지 이름 붙은 묶음은 그 뒤에 둬요.
+ * 첫 화면은 첫 번째 수업(보드 알아보기)이에요.
  * 수업을 추가하려면 그 묶음 폴더에 파일을 만들고 묶음의 lessons에 넣으면 돼요.
  * 주소는 묶음과 상관없이 /lessons/<id>예요.
  */
-export const units: Unit[] = [day1, day2, day3, day4, day5, day6, day7, day8, day9, extra];
+export const units: Unit[] = [start, day1, day2, day3, day4, day5, day6, day7, day8, day9, extra];
 
 /** 모든 수업을 묶음 순서대로 */
 export const lessons: Lesson[] = units.flatMap((unit) => unit.lessons);

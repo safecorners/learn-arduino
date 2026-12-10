@@ -75,7 +75,10 @@ export function Lab({ children }: { children: ReactNode }) {
   // 진도는 선택 활동을 뺀 수업으로 세요.
   const progress = progressOf(lessons, done, checks);
   const { unit, number } = locate(lesson);
-  const kicker = `${unitLabel(unit)} · ${number}/${unit.lessons.length}`;
+  // 머리글: 묶음 이름, 그리고 묶음 안의 번호를 붙인 제목 (예: "시작하기" · "1. 보드 알아보기").
+  // "1/1"처럼 쓰면 진도(끝낸 수/전체 수)와 헷갈려서 번호는 제목 앞에 붙여요.
+  const kicker = unitLabel(unit);
+  const heading = `${number}. ${lesson.title}`;
 
   // 회로 보기(모듈, 브레드보드): 고른 보기를 이 수업이 지원하지 않으면 수업의 기본 보기를 써요.
   const views = viewsOf(lesson);
@@ -101,7 +104,10 @@ export function Lab({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!stage) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement) return;
+      // 글을 쓰는 곳과 단축키 조합(새로 고침 ⌘R 등)은 건드리지 않아요. 도구 막대 단추를 누른 뒤에도 R은 들어요.
+      const t = e.target;
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'r' || e.key === 'R') stage.resetView(true);
     };
     window.addEventListener('keydown', onKeyDown);
@@ -142,7 +148,7 @@ export function Lab({ children }: { children: ReactNode }) {
           <Step id="prev-lesson" to={lessons[index - 1]} label="이전" arrow="←" lead />
           <p className="where" id="lesson-where">
             <b>{kicker}</b>
-            <span>{lesson.title}</span>
+            <span>{heading}</span>
           </p>
           <Step id="next-lesson" to={lessons[index + 1]} label="다음" arrow="→" />
         </nav>
@@ -197,6 +203,7 @@ export function Lab({ children }: { children: ReactNode }) {
         key={lesson.id}
         lesson={lesson}
         kicker={kicker}
+        heading={heading}
         view={view}
         stage={stage}
         stageFailed={stageFailed}

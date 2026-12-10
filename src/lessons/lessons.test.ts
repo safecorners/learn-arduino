@@ -126,6 +126,7 @@ describe('수업 목록', () => {
     const extra = units.find((unit) => unit.id === 'extra')!;
     expect(extra.lessons.map((lesson) => [lesson.id, lesson.optional])).toEqual([
       ['knob', true],
+      ['parking-light', true],
     ]);
     // 진도의 전체 수는 "시작하기"와 일차 묶음에 든 필수 수업의 수예요. 일차 묶음 안의 선택 활동(6일차)은 넣지 않아요.
     const required = units

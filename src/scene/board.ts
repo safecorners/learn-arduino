@@ -17,8 +17,6 @@ export interface Board {
   led(name: BoardLed): { setLevel(level: number): void };
   /** 설계 파일의 부품 이름(X2, ZU4, IOH …)으로 부품들을 감싸는 월드 상자를 구해요. */
   bounds(names: string[]): THREE.Box3;
-  /** 기판 윗면의 월드 높이(y) */
-  surface(): number;
 }
 
 export type BoardLed = 'ON' | 'L' | 'TX' | 'RX';
@@ -613,10 +611,6 @@ export function createBoard(): Board {
       return group.localToWorld(new THREE.Vector3(lx(p[0]), T + HEADER_H, lz(p[1])));
     },
     led: (name) => ledControls[name],
-    surface() {
-      group.updateWorldMatrix(true, false);
-      return group.localToWorld(new THREE.Vector3(0, TOP, 0)).y;
-    },
     bounds(names) {
       const box = new THREE.Box3();
       group.updateWorldMatrix(true, true);

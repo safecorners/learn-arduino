@@ -8,7 +8,7 @@ import { planWiring } from '@/circuit/plan';
 import { createRuntime } from '@/circuit/runtime';
 import { recordIO } from '@/circuit/testing';
 import { partsOf, viewsOf, wiringOf } from '@/circuit/views';
-import { isComplete, progressOf } from '@/lib/progress';
+import { progressOf } from '@/lib/progress';
 import { sketchLines, sketchSource, templateValues } from '@/lib/sketch';
 import { isRail } from '@/scene/grid';
 import layout from '@/scene/uno-layout.json';
@@ -77,45 +77,24 @@ describe('수업 목록', () => {
     expect(generateStaticParams()).toEqual(lessons.map(({ id }) => ({ id })));
   });
 
-  it('첫 화면은 "시작하기"의 1번 수업 "보드 알아보기"예요', () => {
-    expect(lessons[0].id).toBe('board');
-    expect(lessons[0].title).toBe('보드 알아보기');
-    expect(units[0].id).toBe('start');
+  it('첫 화면은 1일차의 첫 수업이에요', () => {
+    expect(lessons[0].id).toBe('circuit');
     expect(locate(lessons[0])).toEqual({ unit: units[0], number: 1 });
   });
 
-  it('"보드 알아보기"는 보드만 보여 주고, 보드의 각 부분이 카드예요. 스케치가 없어서 확인 항목을 다 체크하면 끝나요', () => {
-    const board = lessons[0];
-    expect(board.code).toBeUndefined();
-    expect(board.optional).toBeFalsy();
-    expect(board.checks?.length).toBeGreaterThan(0);
-    expect(partsOf(board, undefined).map((part) => part.id)).toEqual([
-      'board-usb',
-      'board-mcu',
-      'board-digital',
-      'board-jack',
-      'board-power',
-      'board-analog',
-    ]);
-    expect(isComplete(board, [], {})).toBe(false);
-    expect(isComplete(board, [], { board: board.checks!.map((check) => check.id) })).toBe(true);
-  });
-
   it('묶음의 짧은 이름: 일차가 있으면 "n일차", 없으면 제목', () => {
-    expect(units.map(unitLabel)).toEqual(['시작하기', '1일차', '2일차', '3일차', '4일차', '5일차', '6일차', '7일차', '8일차', '더 해 보기']);
+    expect(units.map(unitLabel)).toEqual(['1일차', '2일차', '3일차', '4일차', '5일차', '6일차', '7일차', '8일차', '더 해 보기']);
   });
 
-  it('"시작하기" 다음에 일차 묶음이 일차 순서대로 놓이고, 나머지 이름 붙은 묶음은 그 뒤에 와요', () => {
-    expect(units[0]).toMatchObject({ id: 'start', title: '시작하기' });
-    expect(units[0].day).toBeUndefined();
-    const days = units.slice(1).map((unit) => unit.day);
+  it('일차 묶음이 일차 순서대로 놓이고, 이름 붙은 묶음은 그 뒤에 와요', () => {
+    const days = units.map((unit) => unit.day);
     const named = days.indexOf(undefined);
     expect(days.slice(0, named)).toEqual(days.slice(0, named).map((_, i) => i + 1));
     expect(days.slice(named).every((day) => day === undefined)).toBe(true);
   });
 
   it('1일차는 원본의 세 단계 순서대로예요', () => {
-    expect(units.find((unit) => unit.id === 'day-01')!.lessons.map((lesson) => [lesson.id, lesson.source?.step])).toEqual([
+    expect(units[0].lessons.map((lesson) => [lesson.id, lesson.source?.step])).toEqual([
       ['circuit', 'circuit'],
       ['meet', 'upload'],
       ['blink', 'tempo'],
@@ -127,13 +106,13 @@ describe('수업 목록', () => {
     expect(extra.lessons.map((lesson) => [lesson.id, lesson.optional])).toEqual([
       ['knob', true],
     ]);
-    // 진도의 전체 수는 "시작하기"와 일차 묶음에 든 필수 수업의 수예요. 일차 묶음 안의 선택 활동(6일차)은 넣지 않아요.
+    // 진도의 전체 수는 일차 묶음에 든 필수 수업의 수예요. 일차 묶음 안의 선택 활동(6일차)은 넣지 않아요.
     const required = units
-      .filter((unit) => unit.day || unit.id === 'start')
+      .filter((unit) => unit.day)
       .flatMap((unit) => unit.lessons)
       .filter((lesson) => !lesson.optional);
     expect(progressOf(lessons, [], {}).total).toBe(required.length);
-    expect(required).toHaveLength(25);
+    expect(required).toHaveLength(24);
   });
 
   it('확인 항목 id가 모든 수업에 걸쳐 겹치지 않아요', () => {

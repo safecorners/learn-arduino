@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Stage } from '@/scene/stage';
 
-const LABEL = '3D 화면이에요. 드래그로 회전, 오른쪽 드래그로 이동, 스크롤로 확대해요.';
+const LABEL = '3D 회로 화면이에요. 드래그로 회전, 오른쪽 드래그로 이동, 스크롤로 확대해요.';
 
 /**
  * Three.js 장면을 띄우고, 준비되면 onReady로 Stage를 알려 줘요 (치울 때는 null).

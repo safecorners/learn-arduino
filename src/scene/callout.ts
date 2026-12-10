@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { FX_LAYER } from './outlinePass';
 
 /**
  * 3D 화면 위에 덮어 그리는 안내 표시들이에요 (Stage.overlay에 넣어요).
@@ -111,22 +110,10 @@ export interface Frame {
   dispose(): void;
 }
 
-/**
- * 고른 부품을 둘러싸는 테두리. 부품의 크기에 맞춰 모양을 새로 만들어요.
- * hidden: 다른 것에 가려지면 가려진 만큼 감춰요(보드 위의 부분처럼 키 큰 부품의 뒤쪽 테두리가 부품을 가로지르지 않게).
- * 이때는 본 장면에 넣고, 윤곽선이 생기지 않게 효과 레이어(FX_LAYER)에 둬요.
- */
-export function createFrame(color = ACCENT, renderOrder = 10, hidden = false): Frame {
+/** 고른 부품을 둘러싸는 테두리. 부품의 크기에 맞춰 모양을 새로 만들어요. */
+export function createFrame(color = ACCENT, renderOrder = 10): Frame {
   const group = new THREE.Group();
-  const material = overlayMaterial(color, 0.95);
-  if (hidden) {
-    material.depthTest = true;
-    material.polygonOffset = true;
-    material.polygonOffsetFactor = -2;
-    material.polygonOffsetUnits = -2;
-  }
-  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
-  if (hidden) mesh.layers.set(FX_LAYER);
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), overlayMaterial(color, 0.95));
   mesh.rotation.x = -Math.PI / 2;
   mesh.renderOrder = renderOrder;
   group.add(mesh);

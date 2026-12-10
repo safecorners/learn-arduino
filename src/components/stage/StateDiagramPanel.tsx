@@ -117,10 +117,13 @@ function Diagram({ extend, state, fired, next = null, duration }: DiagramState) 
 
 /**
  * 3D 화면 위에 붙인 상태 전이도 판이에요. 수업의 동작이 상태 전이도 장치에 보낸 값을 그대로 그려요.
- * folded: 조작 카드를 연 동안에는 지금 상태와 아랫줄만 한 줄로 보여요.
+ * folded: 조작 카드를 연 동안(또는 좁은 화면에서 실행하는 동안)에는 지금 상태와 아랫줄만 한 줄로 보여요.
+ * onToggle이 있으면 머리에 펴기/접기 단추가 보여요.
  */
-export const StateDiagramPanel = forwardRef<HTMLElement, { folded: boolean; dock: 'top' | 'left'; style?: CSSProperties }>(
-  function StateDiagramPanel({ folded, dock, style }, ref) {
+export const StateDiagramPanel = forwardRef<
+  HTMLElement,
+  { folded: boolean; dock: 'top' | 'left'; onToggle?: () => void; style?: CSSProperties }
+>(function StateDiagramPanel({ folded, dock, onToggle, style }, ref) {
     const diagram = useSyncExternalStore(watchDiagram, diagramSnapshot, diagramSnapshot);
     const { note } = diagram;
     return (
@@ -136,6 +139,11 @@ export const StateDiagramPanel = forwardRef<HTMLElement, { folded: boolean; dock
           <b>상태 전이도</b>
           <span className={diagram.extend ? 'is-extend' : undefined}>{`규칙: ${diagram.extend ? '시간 연장' : '기본'}`}</span>
           {folded ? <em className={`state-chip is-${diagram.state.toLowerCase()}`}>{diagram.state}</em> : null}
+          {onToggle ? (
+            <button type="button" className="state-toggle" aria-expanded={!folded} aria-controls="state-panel" onClick={onToggle}>
+              {folded ? '전이도 펴기' : '접기'}
+            </button>
+          ) : null}
         </header>
         {folded ? null : <Diagram {...diagram} />}
         {note.text ? (
@@ -146,5 +154,4 @@ export const StateDiagramPanel = forwardRef<HTMLElement, { folded: boolean; dock
         ) : null}
       </section>
     );
-  },
-);
+});

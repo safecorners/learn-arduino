@@ -209,6 +209,11 @@ export function StageOverlay({
   /** 상태 전이도 판: 옆으로 넓은 3D 화면에서는 왼쪽에, 그 밖에는 위쪽에 붙여요. 장면은 판을 비켜나요. */
   const panel = useRef<HTMLElement>(null);
   const panelDock: 'top' | 'left' = hostHeight && hostWidth / hostHeight > 1.45 ? 'left' : 'top';
+  // 좁은 화면에서 실행하는 동안에는 핀 표시 아래로 밀린 판이 장면(문)을 덮어요. 그때는 한 줄로 접고, 단추로 펼 수 있어요.
+  // 고른 값은 실행을 시작·멈추거나 화면 폭이 바뀌면 잊어요.
+  const panelKey = `${Boolean(running)}:${compact}`;
+  const [panelChoice, setPanelChoice] = useState<{ key: string; open: boolean } | null>(null);
+  const panelFolded = !(panelChoice?.key === panelKey ? panelChoice.open : !(compact && running));
 
   /** 배선 카드가 되도록 덮지 않을 부품의 자리 (보드와 브레드보드, 보드 위의 부분은 빼요) */
   const partRooms = useMemo(
@@ -347,7 +352,7 @@ export function StageOverlay({
     if (intro.current) observer.observe(intro.current);
     if (showPanel && panel.current) observer.observe(panel.current);
     return () => observer.disconnect();
-  }, [stage, host, shownId, shownWide, compact, wireMode, showPanel, panelDock, running]);
+  }, [stage, host, shownId, shownWide, compact, wireMode, showPanel, panelDock, running, panelFolded]);
   useEffect(() => () => stage.setInset({}, true), [stage]);
 
   // 조작 카드가 3D 화면의 한쪽을 덮어요. 남은 자리에 고른 부품을 크게 보여 주고, 닫으면 보던 시점으로 돌아가요.
@@ -489,7 +494,14 @@ export function StageOverlay({
           avoid={scene.wireAnchors}
         />
       )}
-      {showPanel ? <StateDiagramPanel ref={panel} folded={Boolean(shown)} dock={panelDock} /> : null}
+      {showPanel ? (
+        <StateDiagramPanel
+          ref={panel}
+          folded={Boolean(shown) || panelFolded}
+          dock={panelDock}
+          onToggle={shown || !compact ? undefined : () => setPanelChoice({ key: panelKey, open: panelFolded })}
+        />
+      ) : null}
       {shown ? (
         <Inspector
           key={shown.info.id}

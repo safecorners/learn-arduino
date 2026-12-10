@@ -403,6 +403,8 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .state-panel header span.is-extend { color: #b3611a; }
 .state-panel .state-chip { margin-left: auto; padding: 1px 8px; border-radius: 999px; font-style: normal; font-size: 12px; font-weight: 700; background: var(--bg); color: var(--text); border: 1px solid var(--line); }
 .state-panel .state-chip.is-open { background: #1f7f77; color: #fff; border-color: #1f7f77; }
+.state-panel .state-toggle { margin-left: auto; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); font: inherit; font-size: 12px; font-weight: 600; color: var(--text); cursor: pointer; }
+.state-panel .state-chip + .state-toggle { margin-left: 0; }
 .state-panel svg { display: block; width: 100%; height: auto; margin-top: 4px; font-family: inherit; }
 .state-note { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 700; line-height: 1.45; text-align: center; }
 .state-panel.is-folded .state-note { margin-top: 3px; padding-top: 3px; font-size: 12.5px; text-align: left; }

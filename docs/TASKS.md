@@ -23,11 +23,14 @@
 | 7b | `add-day-07-servo` | `feat/day-07-servo` | [#11](https://github.com/safecorners/learn-arduino/pull/11) | 완료 |
 | 8 | `add-day-08-millis-traffic` | `feat/day-08-millis-traffic` | [#12](https://github.com/safecorners/learn-arduino/pull/12) | 검토 중 |
 | 9 | `add-day-09-door-state-machine` | `feat/day-09-door` | | 대기 |
+| S | `add-board-tour` | `feat/board-tour` | [#14](https://github.com/safecorners/learn-arduino/pull/14) | 검토 중 |
 | 10 | `add-parts-catalog` | `feat/parts-catalog` | | 대기 |
 
 상태: 대기 → 진행 중 → 검토 중(PR 열림) → 완료(머지됨)
 
 U1, U2는 수업 이관 사이에 끼워 넣은 화면 구성 리팩토링입니다(2026-12-09 결정). U1은 종이 톤과 접는 목록 · 패널, U2는 3D 장면 안의 설명 카드와 부품 조작 카드입니다. 6일차는 새 화면 위에서 마무리합니다.
+
+S는 맨 처음 화면을 "보드 알아보기"로 바꾸는 변경입니다(2026-12-10 요청, 참고 앱의 첫 화면 "1. 보드 알아보기"). 1일차 앞에 새 묶음 "시작하기"를 두고 수업 `board` 하나를 넣습니다. 원본에 없는 단계라서 1일차의 순서는 그대로입니다. 자리, 진도 포함 여부, 설명 카드 수의 기본안은 `openspec/changes/add-board-tour/proposal.md`의 "확정할 것"에 있습니다.
 
 ## 기반
 

@@ -214,7 +214,7 @@ export function StageOverlay({
   // ── 부품 카드
   const partItems = useMemo<Callout[]>(
     () =>
-      shapes.map(({ info, box, room, vital, anchor, keepOff }) => ({
+      shapes.map(({ info, box, room, vital, anchor, keepOff, object }) => ({
         id: info.id,
         anchor,
         box: room ?? box,
@@ -224,6 +224,8 @@ export function StageOverlay({
         title: info.name,
         text: info.about,
         icon: info.icon,
+        // 보드 위의 한 부분은 보드의 다른 부분(헤더, 칩) 뒤로 숨을 수 있어요.
+        occluder: info.onBoard ? object : undefined,
       })),
     [shapes],
   );
@@ -286,11 +288,13 @@ export function StageOverlay({
   }, [stage, shapes, onInspect, selectPart]);
 
   // 고른 부품(없으면 카드에 올려 둔 부품)을 테두리로 둘러싸요.
-  const framed = shown?.box ?? (wireMode ? undefined : shapes.find((shape) => shape.info.id === hoveredPart)?.box);
+  const framedShape = shown ?? (wireMode ? undefined : shapes.find((shape) => shape.info.id === hoveredPart));
+  const framed = framedShape?.box;
+  const framedOnBoard = Boolean(framedShape?.info.onBoard);
   useEffect(() => {
-    stage.markPart(framed ?? null);
+    stage.markPart(framed ?? null, framedOnBoard);
     return () => stage.markPart(null);
-  }, [stage, framed]);
+  }, [stage, framed, framedOnBoard]);
 
   // 3D 화면 위에 떠 있는 것(도구 막대, 패널 단추, 조작 카드)이 가린 만큼 장면이 비켜나요.
   // 그래서 고른 부품도, 나머지도 가려지지 않고 계속 보여요.
@@ -332,17 +336,30 @@ export function StageOverlay({
   // 넓은 화면에서는 둘레의 부품도 함께 보이게 조금만 다가가요. 더 크게는 "여기로 확대"로 봐요.
   // 좁은 화면에서는 카드 아래 자리가 작아서, 함께 보여 줄 부품까지 담으면 고른 부품의 글자를 읽을 수 없어요.
   const shownBox = compact ? (shown?.near ?? shown?.box) : (shown?.focus ?? shown?.near ?? shown?.box);
+  // 돌아갈 시점은 처음 카드를 열기 전의 것 하나만 기억해요. 카드를 연 채 다른 부품으로 바꿀 때마다 기억하면,
+  // 앞 카드의 확대가 덜 풀린 시점을 기억해서 닫아도 전체 보기로 돌아오지 않아요.
+  const home = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!shownBox) return;
-    const back = stage.remember();
+    home.current ??= stage.remember();
     // 카드의 높이가 정해진 뒤(가려진 자리를 알린 뒤)에 다가가요.
     const id = requestAnimationFrame(() => stage.focus(shownBox, compact ? 4 : 1.8));
-    return () => {
-      cancelAnimationFrame(id);
-      back();
-    };
+    return () => cancelAnimationFrame(id);
     // 부품이 바뀔 때만 다시 맞춰요. 상자는 값이 바뀔 때마다 새로 만들어져요.
   }, [stage, compact, shownId]);
+  // 카드가 모두 닫히면(또는 3D 화면이 사라지면) 처음 카드를 열기 전의 시점으로 돌아가요.
+  useEffect(() => {
+    if (shownId) return;
+    home.current?.();
+    home.current = null;
+  }, [shownId]);
+  useEffect(
+    () => () => {
+      home.current?.();
+      home.current = null;
+    },
+    [stage],
+  );
 
   // Esc로 닫아요.
   const open = Boolean(shown);
@@ -376,6 +393,8 @@ export function StageOverlay({
             : (host.querySelector<HTMLElement>(`.callout[data-id="${CSS.escape(shownId)}"]`) ??
               host.querySelector<HTMLElement>(`.hotspot[data-id="${CSS.escape(shownId)}"]`));
         target?.focus({ preventScroll: true });
+        // 초점이 돌아온 카드는 "올려 둔" 것이 아니에요. 테두리가 남으면 아직 고른 것처럼 보여서 지워요.
+        setHoveredPart(null);
       });
     };
   }, [shownId, host]);
@@ -480,7 +499,8 @@ export function StageOverlay({
           running={running}
           onChange={onChange}
           onReset={() => onReset(params.map((param) => param.key))}
-          onZoom={() => stage.focus(compact ? (shown.near ?? shown.box) : (shown.focus ?? shown.near ?? shown.box))}
+          // 좁은 화면은 카드를 열 때 이미 남은 자리에 맞춰 크게 다가가서, "여기로 확대"를 눌러도 달라지지 않아요.
+          onZoom={compact ? undefined : () => stage.focus(shown.focus ?? shown.near ?? shown.box)}
           onToggleRun={onToggleRun}
           onClose={close}
           onPointWire={setPointed}

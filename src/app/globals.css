@@ -216,13 +216,16 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 }
 .stage-toolbar button { border: 0; background: var(--bg); padding: 6px 12px; border-radius: 999px; font-size: 12px; color: var(--text); }
 .stage-toolbar button:hover { background: var(--accent-soft); }
-/* 회로 보기 전환(모듈 | 브레드보드)과 카드 표시 선택(부품 | 배선 | 숨김) */
+/* 회로 보기 전환(모듈 | 브레드보드)과 이름표 표시 선택(이름표 [부품 | 배선 | 숨김]) */
 .view-toggle { display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--bg); }
 .stage-toolbar > .view-toggle:first-child { margin-left: -9px; }
+/* 묶음 이름은 알약 밖의 작은 글씨예요. 단추가 아니라는 것이 보이게 글자 뒤에 쌍점을 붙여요. */
+.labels-field { display: flex; align-items: center; gap: 4px; }
+.labels-caption { font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.labels-caption::after { content: ':'; }
 .view-toggle button { background: none; color: var(--muted); }
 .view-toggle button[aria-checked='true'], .view-toggle button[aria-checked='true']:hover { background: var(--accent); color: #fff; font-weight: 600; }
 /* 표시 선택은 고른 것을 잉크색으로 칠해서, 회로 보기 전환과 한눈에 구별돼요. */
-.labels-toggle::before { content: '카드'; align-self: center; padding: 0 4px 0 8px; font-size: 11px; color: var(--muted); }
 .labels-toggle button[aria-checked='true'], .labels-toggle button[aria-checked='true']:hover { background: var(--edge); }
 .stage-toolbar .sound-toggle[aria-pressed='false'] { color: var(--muted); text-decoration: line-through; }
 /* 3D 화면이 좁으면 조작 안내를 빼고 단추만 남겨요. 더 좁으면 두 줄로 접어요. */
@@ -233,7 +236,6 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 }
 @container (max-width: 470px) {
   .stage-toolbar { flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100% - 16px); border-radius: 20px; }
-  .labels-toggle::before { display: none; }
 }
 /* 수업 패널을 접고 펴는 손잡이: 3D 화면의 오른쪽 가장자리에 붙어 있어요. */
 .panel-toggle {
@@ -355,6 +357,7 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .callout.is-wire .callout-head { gap: 7px; font-size: 12.5px; }
 .callout.is-wire .wire-pin { flex: none; }
 .callout.is-wire .wire-line { flex: none; width: 20px; }
+.callouts .is-occluded { visibility: hidden; pointer-events: none; }
 .callout.is-wire .callout-title { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
 .callout.is-wire:hover, .callout.is-wire:focus-visible { z-index: 2; }
 .callout.is-wire[aria-pressed='true'] { background: var(--accent-soft); box-shadow: 0 2px 0 var(--edge), 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }

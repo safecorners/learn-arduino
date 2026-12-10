@@ -26,6 +26,11 @@ export interface Callout {
   icon?: IconName;
   /** 전선의 색과 보드 핀의 이름표. 있으면 "핀 ━ 닿는 곳"만 적는 배선 카드예요 (설명은 배선 안내 자리에 나와요). */
   wire?: { color: string; pin: string };
+  /**
+   * 점을 가릴 수 있는 것 (보드 위의 한 부분이면 보드). 시점을 돌려 점이 이것의 다른 부분 뒤로 숨으면
+   * 점과 카드를 감춰요. 가려진 부분을 엉뚱한 자리에서 가리키지 않게요.
+   */
+  occluder?: THREE.Object3D;
 }
 
 interface CalloutLayerProps {
@@ -69,6 +74,15 @@ interface Offset {
 }
 
 const CORNERS = [0, 1, 2, 3, 4, 5, 6, 7];
+/** 점보다 이만큼(mm) 더 앞에서 무언가에 닿아야 가려졌다고 봐요. 점이 찍힌 면 자체는 가림이 아니에요. */
+const OCCLUDE_MM = 1.5;
+
+/** 보이는 메시인지 (보이지 않는 자리 상자나 숨긴 부분은 가리지 않아요) */
+function isDrawn(object: THREE.Object3D): boolean {
+  if (!(object as THREE.Mesh).isMesh) return false;
+  for (let at: THREE.Object3D | null = object; at; at = at.parent) if (!at.visible) return false;
+  return true;
+}
 /** 시점이 이만큼(ms) 가만히 있으면 카드의 자리를 다시 잡아요. */
 const SETTLE_MS = 140;
 
@@ -110,6 +124,23 @@ export function CalloutLayer({
     const offsets = new Map<string, Offset>();
     const seen = new Map<string, { x: number; y: number }>();
     const corner = new THREE.Vector3();
+    const ray = new THREE.Raycaster();
+    const ndc = new THREE.Vector3();
+    const toAnchor = new THREE.Vector3();
+    /** 시점에 가려진 점의 id */
+    const hidden = new Set<string>();
+    /** 시점이 멈췄을 때 가려진 점을 다시 찾아요. */
+    const findHidden = () => {
+      hidden.clear();
+      for (const item of items) {
+        if (!item.occluder) continue;
+        ndc.copy(item.anchor).project(stage.camera);
+        ray.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), stage.camera);
+        const depth = toAnchor.copy(item.anchor).sub(ray.ray.origin).dot(ray.ray.direction);
+        const first = ray.intersectObject(item.occluder, true).find((hit) => isDrawn(hit.object));
+        if (first && first.distance < depth - OCCLUDE_MM) hidden.add(item.id);
+      }
+    };
     let movedAt = performance.now();
     let settled = false;
     stale.current = true;
@@ -129,7 +160,7 @@ export function CalloutLayer({
       for (const item of items) {
         const card = nodes.current.get(item.id)?.card;
         const at = seen.get(item.id);
-        if (!card || !at) continue;
+        if (!card || !at || hidden.has(item.id)) continue;
         boxes.push({
           id: item.id,
           x: at.x,
@@ -172,6 +203,7 @@ export function CalloutLayer({
       } else if ((!settled && now - movedAt > SETTLE_MS) || stale.current) {
         settled = true;
         stale.current = false;
+        findHidden();
         if (live.current.labels) arrange();
       }
 
@@ -179,6 +211,9 @@ export function CalloutLayer({
       for (const item of items) {
         const at = seen.get(item.id)!;
         const { dot, card, line } = nodes.current.get(item.id) ?? {};
+        // 가려진 점은 점, 카드, 선을 모두 감춰요. 시점을 돌려 다시 보이면 돌아와요.
+        const away = hidden.has(item.id) && item.id !== picked;
+        for (const el of [dot, card, line]) el?.classList.toggle('is-occluded', away);
         if (dot) dot.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
         const offset = offsets.get(item.id);
         if (!card || !line || !offset || !shown) continue;

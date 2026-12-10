@@ -214,7 +214,7 @@ export function StageOverlay({
   // ── 부품 카드
   const partItems = useMemo<Callout[]>(
     () =>
-      shapes.map(({ info, box, room, vital, anchor, keepOff }) => ({
+      shapes.map(({ info, box, room, vital, anchor, keepOff, object }) => ({
         id: info.id,
         anchor,
         box: room ?? box,
@@ -224,6 +224,8 @@ export function StageOverlay({
         title: info.name,
         text: info.about,
         icon: info.icon,
+        // 보드 위의 한 부분은 보드의 다른 부분(헤더, 칩) 뒤로 숨을 수 있어요.
+        occluder: info.onBoard ? object : undefined,
       })),
     [shapes],
   );

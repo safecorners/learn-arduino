@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type CSSProperties, type RefObject } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import * as THREE from 'three';
 import type { IconName } from '@/lessons/types';
 import { covered, hullOf, layoutCallouts, nearestOnRect, type CalloutItem, type Point, type Rect } from '@/lib/callouts';
@@ -109,6 +109,12 @@ export function CalloutLayer({
 }: CalloutLayerProps) {
   const nodes = useRef(new Map<string, Nodes>());
   const tetherLine = useRef<SVGLineElement>(null);
+  // 마우스를 올리거나 초점을 준 이름표예요. 그 선과 점, 카드를 함께 강조해요.
+  const [hot, setHot] = useState<string | null>(null);
+  const hover = (id: string | null) => {
+    setHot(id);
+    onHover?.(id);
+  };
   const live = useRef({ labels, selected, blocked });
   useEffect(() => {
     live.current = { labels, selected, blocked };
@@ -296,6 +302,7 @@ export function CalloutLayer({
         {items.map((item) => (
           <line
             key={item.id}
+            data-hot={item.id === hot || undefined}
             ref={(el) => {
               node(item.id).line = el;
             }}
@@ -303,25 +310,30 @@ export function CalloutLayer({
         ))}
         <line className="tether" ref={tetherLine} style={{ display: 'none' }} />
       </svg>
-      {items.map((item) => (
+      {items.map((item, index) => (
         <button
           key={`dot:${item.id}`}
           type="button"
           className={item.id === selected ? 'hotspot is-on' : 'hotspot'}
           data-id={item.id}
+          data-kind={item.wire ? 'wire' : 'part'}
+          data-hot={item.id === hot || undefined}
           // 카드가 보일 때는 카드가 단추 노릇을 해요. 점은 카드가 없을 때만 초점을 받아요.
           tabIndex={labels ? -1 : 0}
           aria-hidden={labels || undefined}
           aria-label={`${item.title} ${action}`}
           title={labels ? undefined : item.title}
-          style={item.wire ? ({ '--dot': item.wire.color } as CSSProperties) : undefined}
+          // --i는 점마다 맥박 고리가 퍼지는 때를 엇갈리게 해요.
+          style={{ '--i': index, ...(item.wire ? { '--dot': item.wire.color } : {}) } as CSSProperties}
           ref={(el) => {
             node(item.id).dot = el;
           }}
           onClick={() => onSelect(item.id)}
           // 들어올 때(enter)가 아니라 움직일 때 올려 둔 것으로 봐요. 카드가 닫혀 아래 것이 드러나면 가만히 있던 포인터에도 enter가 생겨서 테두리가 다시 그려져요.
-          onPointerMove={() => onHover?.(item.id)}
-          onPointerLeave={() => onHover?.(null)}
+          onPointerMove={() => hover(item.id)}
+          onPointerLeave={() => hover(null)}
+          onFocus={() => hover(item.id)}
+          onBlur={() => hover(null)}
         />
       ))}
       {labels
@@ -331,6 +343,7 @@ export function CalloutLayer({
               type="button"
               className={item.wire ? 'callout is-wire' : 'callout'}
               data-id={item.id}
+              data-hot={item.id === hot || undefined}
               aria-pressed={item.wire ? item.id === selected : undefined}
               aria-label={item.wire ? `${item.wire.pin}, ${item.title}. ${item.text}` : `${item.title} ${action}. ${item.text}`}
               style={item.wire ? ({ '--wire': item.wire.color } as CSSProperties) : undefined}
@@ -338,10 +351,10 @@ export function CalloutLayer({
                 node(item.id).card = el;
               }}
               onClick={() => onSelect(item.id)}
-              onPointerMove={() => onHover?.(item.id)}
-              onPointerLeave={() => onHover?.(null)}
-              onFocus={() => onHover?.(item.id)}
-              onBlur={() => onHover?.(null)}
+              onPointerMove={() => hover(item.id)}
+              onPointerLeave={() => hover(null)}
+              onFocus={() => hover(item.id)}
+              onBlur={() => hover(null)}
             >
               <span className="callout-head">
                 {item.icon ? <Icon name={item.icon} size={16} /> : null}

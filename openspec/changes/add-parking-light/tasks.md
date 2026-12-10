@@ -11,4 +11,4 @@
 - [x] 2.1 `npm run check`, `openspec validate --all`
 - [x] 2.2 브라우저에서 두 보기를 열어 센서가 보드와 LED를 가리지 않는지, 10 · 20 · 40cm에서 빨강 · 노랑 · 초록으로 바뀌는지, "치움"에서 모두 꺼지는지 확인하고 스크린샷을 `docs/screenshots/parking-light/`에 둔다.
 - [x] 2.3 `README.md`의 수업 목록과 `docs/TASKS.md`를 고친다.
-- [ ] 2.4 PR을 열고 미리보기 배포에서 `/lessons/parking-light`가 열리는지 확인한다.
+- [x] 2.4 PR을 열고 미리보기 배포에서 `/lessons/parking-light`가 열리는지 확인한다.

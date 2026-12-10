@@ -65,6 +65,8 @@ export class Stage {
   private readonly pinMarker = createCallout('#086b69', 20);
   /** 고른 부품을 둘러싸는 테두리 */
   private readonly partMarker = createFrame('#086b69', 19);
+  /** 보드 위의 한 부분을 고를 때의 테두리: 기판 윗면에 그리고, 키 큰 부분(USB 단자, 전원 잭)에 가려지면 감춰요. */
+  private readonly boardMarker = createFrame('#086b69', 19, true);
 
   private readonly outline: OutlinePass;
   private readonly resizeObserver: ResizeObserver;
@@ -142,6 +144,8 @@ export class Stage {
     this.scene.add(this.board.group, this.breadboard.group, this.lessonGroup);
     this.pinMarker.group.visible = false;
     this.partMarker.group.visible = false;
+    this.boardMarker.group.visible = false;
+    this.scene.add(this.boardMarker.group);
     this.overlayScene.add(this.overlay, this.partMarker.group, this.pinMarker.group, this.pointer.marker.group);
     this.scene.updateMatrixWorld(true);
 
@@ -192,6 +196,7 @@ export class Stage {
     this.clearLesson();
     this.pinMarker.dispose();
     this.partMarker.dispose();
+    this.boardMarker.dispose();
     this.outline.dispose();
     this.scene.environment?.dispose();
     this.renderer.dispose();
@@ -331,9 +336,15 @@ export class Stage {
   }
 
   /** 고른 부품을 테두리로 둘러싸요. null이면 지워요. */
-  markPart(box: THREE.Box3 | null): void {
-    this.partMarker.group.visible = box !== null;
-    if (box) this.partMarker.show(box);
+  /** onBoard: 보드 위의 한 부분(USB 단자, 칩, 핀 헤더 …)이면 기판 윗면에 테두리를 그려요. */
+  markPart(box: THREE.Box3 | null, onBoard = false): void {
+    this.partMarker.group.visible = box !== null && !onBoard;
+    this.boardMarker.group.visible = box !== null && onBoard;
+    if (!box) return;
+    if (!onBoard) return this.partMarker.show(box);
+    const flat = box.clone();
+    flat.min.y = this.board.surface();
+    this.boardMarker.show(flat);
   }
 
   private pose(): Pose {

@@ -25,7 +25,15 @@
 | 9 | `add-day-09-door-state-machine` | `feat/day-09-door` | [#13](https://github.com/safecorners/learn-arduino/pull/13) | 완료 |
 | S | `add-board-tour` | `feat/board-tour` | [#16](https://github.com/safecorners/learn-arduino/pull/16) (처음 #14, #15로 되돌림) | 완료 |
 | S2 | `add-callout-hover-motion` | `add-callout-hover-motion` | [#17](https://github.com/safecorners/learn-arduino/pull/17) | 완료 |
-| X1 | `add-parking-light` | `feat/parking-light` | [#18](https://github.com/safecorners/learn-arduino/pull/18) | 검토 중 |
+| X1 | `add-parking-light` | `feat/parking-light` | [#18](https://github.com/safecorners/learn-arduino/pull/18) | 완료 |
+| R1 | `add-keyboard-shortcuts` | `feat/keyboard-shortcuts` | | 대기 |
+| R2 | `add-part-card-sketch-values` | `feat/part-card-sketch-values` | | 대기 |
+| R3 | `add-panel-expand` | `feat/panel-expand` | | 대기 |
+| R4 | `add-sonar-obstacle` | `feat/sonar-obstacle` | | 대기 |
+| R5 | `add-board-tour-sketch` | `feat/board-tour-sketch` | | 대기 |
+| R6 | `add-signal-display` | `feat/signal-display` | | 대기 |
+| R7 | `add-part-tooltips` | `feat/part-tooltips` | | 대기 |
+| R8 | `add-schematic-view` | `feat/schematic-view` | | 대기 |
 | 10 | `add-parts-catalog` | `feat/parts-catalog` | | 대기 |
 
 상태: 대기 → 진행 중 → 검토 중(PR 열림) → 완료(머지됨)
@@ -34,9 +42,22 @@ U1, U2는 수업 이관 사이에 끼워 넣은 화면 구성 리팩토링입니
 
 S는 맨 처음 화면을 "보드 알아보기"로 바꾸는 변경입니다(2026-12-10 요청, 참고 앱의 첫 화면 "1. 보드 알아보기"). 1일차 앞에 새 묶음 "시작하기"를 두고 수업 `board` 하나를 넣습니다. 원본에 없는 단계라서 1일차의 순서는 그대로입니다. 자리, 진도 포함 여부, 설명 카드 수의 기본안은 `openspec/changes/add-board-tour/proposal.md`의 "확정할 것"에 있습니다.
 
-S2는 참고 앱의 호버 효과를 들이는 변경입니다(2026-12-10 요청). 카드나 점에 올리면 그 점선이 강조색 실선으로 바뀌고, 부품 점에서 맥박 고리가 퍼집니다. 3D 부품 위의 말풍선은 넣지 않기로 했습니다. 검증은 정지 스크린샷 대신 화면 녹화의 프레임 시트로, 화면만 보는 검토 에이전트가 참고 앱의 같은 동작과 나란히 봅니다.
+S2는 참고 앱의 호버 효과를 들이는 변경입니다(2026-12-10 요청). 카드나 점에 올리면 그 점선이 강조색 실선으로 바뀌고, 부품 점에서 맥박 고리가 퍼집니다. 3D 부품 위의 말풍선은 이때는 넣지 않기로 했고, 2026-12-11에 넣기로 바꿨습니다(R7). 검증은 정지 스크린샷 대신 화면 녹화의 프레임 시트로, 화면만 보는 검토 에이전트가 참고 앱의 같은 동작과 나란히 봅니다.
 
 X1은 참고 앱의 마지막 수업 "16. 프로젝트 만들기"(초음파 센서 + 신호등)와 나란히 놓고 볼 수업을 "더 해 보기"에 넣는 변경입니다(2026-12-10 요청: 참고 앱의 수업 1 · 7 · 12 · 16과 상호작용을 비교하되, 16번은 새 수업을 만들어 비교). 원본 수업에 없는 선택 활동이라 진도(29)는 그대로입니다. 참고 앱의 글과 스케치는 옮기지 않고 7일차 후방감지기를 잇는 스케치로 새로 썼습니다. 자리, 기준 거리, 응답이 없을 때의 처리 같은 기본안은 `openspec/changes/add-parking-light/proposal.md`의 "확정할 것"에 있습니다.
+
+R1~R8은 참고 앱과 수업 네 개(1 · 7 · 12 · 16번)를 나란히 조작해 본 뒤 들이기로 한 것입니다(2026-12-11). 비교와 결정은 [`docs/reference-app-comparison.md`](reference-app-comparison.md)에 있고, 변경마다 `openspec/changes/<변경>/proposal.md`의 "확정할 것"에 기본안과 다른 안을 적었습니다. 요청에 따라 "확정할 것"은 기본안으로 구현하고, 변경 하나가 끝날 때마다 화면과 코드를 따로 보는 검토 에이전트가 사소한 것만 남았다고 할 때까지 고친 뒤 커밋합니다. 뒤 변경이 앞 변경 위에 쌓이므로(R4는 R2 위, R6과 R8은 R1 위) 브랜치도 이 순서로 쌓습니다.
+
+| # | 담는 것 | 결정 |
+|---|---|---|
+| R1 | 키보드 단축키: `[` `]` 수업 옮기기, W A S D · 방향키 · Q E · `+` `−` 시점, R · Home 초기화, Space 실행 | 1, 3, 8 |
+| R2 | 부품과 짝인 스케치 값을 부품의 조작 카드에도 보이기, 서보 각도의 맞물림 | 6, 15 |
+| R3 | 스케치 펼치기, 수업 정보 펼치기, 시리얼 모니터 높이 | 7 |
+| R4 | 초음파 센서의 장애물: 따로 누르는 부품과 카드, 모양, 스스로 오가기 | 11, 12, 13 |
+| R5 | "보드 알아보기"에 L LED를 켜는 스케치, 실행과 확인을 모두 해야 끝냄 | 10 |
+| R6 | 전류 흐름(F), 선마다 신호 꼬리표, 3D 위의 측정값 | 4, 14 |
+| R7 | 부품에 올렸을 때의 이름표, 작은 부품과 점퍼선의 설명 카드 | 5, 5-1 |
+| R8 | 회로 선언에서 자동으로 그리는 회로도(C) | 4 |
 
 ## 기반
 

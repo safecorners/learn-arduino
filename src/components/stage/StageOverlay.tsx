@@ -286,7 +286,9 @@ export function StageOverlay({
   }, [stage, shapes, onInspect, selectPart]);
 
   // 고른 부품(없으면 카드에 올려 둔 부품)을 테두리로 둘러싸요.
-  const framed = shown?.box ?? (wireMode ? undefined : shapes.find((shape) => shape.info.id === hoveredPart)?.box);
+  // userData.noFrame: 테두리를 두르면 오히려 가리는 부품(화면을 향해 세운 상태 전이도 판)은 두르지 않아요.
+  const frameOf = (shape?: Shape) => (shape?.object.userData.noFrame ? undefined : shape?.box);
+  const framed = shown ? frameOf(shown) : wireMode ? undefined : frameOf(shapes.find((shape) => shape.info.id === hoveredPart));
   useEffect(() => {
     stage.markPart(framed ?? null);
     return () => stage.markPart(null);

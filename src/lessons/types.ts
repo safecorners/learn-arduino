@@ -100,6 +100,7 @@ export type IconName =
   | 'buzzer'
   | 'battery'
   | 'clock'
+  | 'states'
   | 'breadboard';
 
 /** 부품 커넥터의 핀 순서 (왼쪽 → 오른쪽) */

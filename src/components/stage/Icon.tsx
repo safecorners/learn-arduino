@@ -111,6 +111,13 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M12 7v5l3.5 2" />
     </>
   ),
+  states: (
+    <>
+      <circle cx="6.500" cy="12" r="3.500" />
+      <circle cx="17.500" cy="12" r="3.500" />
+      <path d="M9 9.200q3-3 6 0M15 14.800q-3 3-6 0M13.300 7.700l1.700 1.500-2 .6M10.700 16.300l-1.700-1.500 2-.6" />
+    </>
+  ),
   breadboard: (
     <>
       <rect x="2.500" y="5" width="19" height="14" rx="1.500" />

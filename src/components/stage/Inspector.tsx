@@ -1,13 +1,13 @@
-'use client';
+"use client";
 
-import { useEffect, useRef, type CSSProperties, type Ref } from 'react';
-import { wireStart } from '@/circuit/pins';
-import type { Param, PartInfo, Value, Values, WireInfo } from '@/lessons/types';
-import { InlineText } from '../InlineText';
-import { ParamControl, revealParam } from '../ParamPanel';
-import { Icon } from './Icon';
+import { useEffect, useRef, type CSSProperties, type Ref } from "react";
+import { wireStart } from "@/circuit/pins";
+import type { Param, PartInfo, Value, Values, WireInfo } from "@/lessons/types";
+import { InlineText } from "../InlineText";
+import { ParamControl, revealParam } from "../ParamPanel";
+import { Icon } from "./Icon";
 
-const wireColor = (color: string) => ({ '--wire': color }) as CSSProperties;
+const wireColor = (color: string) => ({ "--wire": color }) as CSSProperties;
 
 interface InspectorProps {
   part: PartInfo;
@@ -24,7 +24,8 @@ interface InspectorProps {
   ref?: Ref<HTMLElement>;
   onChange(key: string, value: Value): void;
   onReset(): void;
-  onZoom(): void;
+  /** 없으면 "여기로 확대"를 보여 주지 않아요(좁은 화면은 카드를 열 때 이미 그만큼 다가가요). */
+  onZoom?(): void;
   onToggleRun(): void;
   onClose(): void;
   /** 전선에 마우스를 올리거나 초점을 줬을 때. 3D 화면에서 그 핀을 가리켜요. */
@@ -73,7 +74,14 @@ export function Inspector({
           <Icon name={part.icon} size={20} />
         </span>
         <h3 id="inspector-title">{part.name}</h3>
-        <button type="button" className="icon-button" id="close-inspector" aria-label="조작 카드 닫기" title="닫기 (Esc)" onClick={onClose}>
+        <button
+          type="button"
+          className="icon-button"
+          id="close-inspector"
+          aria-label="카드 닫기"
+          title="닫기 (Esc)"
+          onClick={onClose}
+        >
           <span aria-hidden="true">✕</span>
         </button>
       </header>
@@ -89,7 +97,11 @@ export function Inspector({
           <div className="inspector-params" id="part-params">
             {params.map((param) => (
               <div key={param.key} className="param-row" data-param={param.key}>
-                <ParamControl param={param} value={values[param.key]} onChange={onChange} />
+                <ParamControl
+                  param={param}
+                  value={values[param.key]}
+                  onChange={onChange}
+                />
               </div>
             ))}
           </div>
@@ -125,9 +137,17 @@ export function Inspector({
         {connector ? (
           <figure className="connector">
             <figcaption>{connector.title}</figcaption>
-            <div className="plug" role="img" aria-label={`왼쪽부터 ${connector.pins.map((pin) => pin.label).join(', ')}`}>
+            <div
+              className="plug"
+              role="img"
+              aria-label={`왼쪽부터 ${connector.pins.map((pin) => pin.label).join(", ")}`}
+            >
               {connector.pins.map((pin) => (
-                <span key={pin.label} className="plug-pin" style={wireColor(pin.color)}>
+                <span
+                  key={pin.label}
+                  className="plug-pin"
+                  style={wireColor(pin.color)}
+                >
                   <i className="plug-wire" />
                   <i className="plug-hole" />
                   <span className="plug-label">{pin.label}</span>
@@ -138,21 +158,40 @@ export function Inspector({
           </figure>
         ) : null}
       </div>
-      <footer className="inspector-actions">
-        <button type="button" className="ghost" id="zoom-part" onClick={onZoom}>
-          여기로 확대
-        </button>
-        {params.length ? (
-          <button type="button" className="ghost" id="reset-part" onClick={onReset}>
-            기본값
-          </button>
-        ) : null}
-        {running !== null ? (
-          <button type="button" className={running ? 'primary is-running' : 'primary'} id="run-from-part" onClick={onToggleRun}>
-            {running ? '■ 멈춤' : '▶ 실행해서 보기'}
-          </button>
-        ) : null}
-      </footer>
+      {onZoom || params.length || running !== null ? (
+        <footer className="inspector-actions">
+          {onZoom ? (
+            <button
+              type="button"
+              className="ghost"
+              id="zoom-part"
+              onClick={onZoom}
+            >
+              여기로 확대
+            </button>
+          ) : null}
+          {params.length ? (
+            <button
+              type="button"
+              className="ghost"
+              id="reset-part"
+              onClick={onReset}
+            >
+              기본값
+            </button>
+          ) : null}
+          {running !== null ? (
+            <button
+              type="button"
+              className={running ? "primary is-running" : "primary"}
+              id="run-from-part"
+              onClick={onToggleRun}
+            >
+              {running ? "■ 멈춤" : "▶ 실행해서 보기"}
+            </button>
+          ) : null}
+        </footer>
+      ) : null}
     </section>
   );
 }

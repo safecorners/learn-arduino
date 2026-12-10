@@ -104,7 +104,10 @@ export function Lab({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!stage) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement) return;
+      // 글을 쓰는 곳과 단축키 조합(새로 고침 ⌘R 등)은 건드리지 않아요. 도구 막대 단추를 누른 뒤에도 R은 들어요.
+      const t = e.target;
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'r' || e.key === 'R') stage.resetView(true);
     };
     window.addEventListener('keydown', onKeyDown);

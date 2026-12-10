@@ -1,4 +1,4 @@
-import type { DoorStateName, Transition } from '../../scene/state-diagram';
+import type { DoorStateName, Transition } from '../../circuit/devices/state-diagram';
 import { circuitLesson, type Values } from '../types';
 import { doorParts } from './circuit';
 
@@ -35,7 +35,7 @@ export const doorStates = circuitLesson({
   summary:
     '상태머신은 지금 어떤 상태인지에 따라 확인할 조건과 할 일을 정하는 방법이에요. 문이 닫혀 있으면 버튼을 확인하고, 열려 있으면 시간을 확인해요. 코드를 쓰기 전에 규칙을 전이표와 전이도로 먼저 정해요.',
   tips: [
-    '보드 뒤에 세운 상태 전이도 판에서 칠한 원이 지금 상태예요. 아래의 실험 값에서 "지금 상태"와 "일어난 일"을 고르면, 그 일로 지나가는 화살표가 주황으로 밝아지고 다음 상태의 원에 주황 점선 고리가 둘려요. 서보 문도 다음 상태의 각도로 가요.',
+    '3D 화면 위에 붙은 상태 전이도 판에서 칠한 원이 지금 상태예요. 실험 값에서 "지금 상태"와 "일어난 일"을 고르면, 그 일로 지나가는 화살표가 주황으로 밝아지고 다음 상태의 원에 주황 점선 고리가 둘려요. 서보 문도 다음 상태의 각도로 가요.',
     '자동문의 상태는 닫힘 `CLOSED`와 열림 `OPEN` 둘이에요. "버튼 눌림"은 상태가 아니라 상태를 바꾸는 사건이에요. 전원을 켜면 문이 닫혀 있도록 검은 점(시작)에서 `CLOSED`로 화살표가 들어가요.',
     '전이표는 "현재 상태 | 조건 / 사건 | 할 일 | 다음 상태"를 한 행에 적어요. 첫 행: `CLOSED` | 새 버튼 눌림 | 문 열기, 시작 시각 기록 | `OPEN`. 둘째 행: `OPEN` | 3초 경과 | 문 닫기 | `CLOSED`.',
     '화살표 옆의 "조건 / 할 일"에서 `/`는 조건과 동작을 나누는 표시예요. 화살표는 프로그램이 도는 순서가 아니라, 적힌 조건이 맞을 때만 상태를 옮긴다는 뜻이에요. 맞는 화살표가 없으면 지금 상태 그대로 다음 `loop()`를 실행해요.',
@@ -57,7 +57,6 @@ export const doorStates = circuitLesson({
       label: '규칙',
       type: 'choice',
       value: 'basic',
-      on: 'diagram',
       options: [
         { value: 'basic', label: '기본', note: '열린 동안의 새 눌림은 무시해요.' },
         { value: 'extend', label: '시간 연장', note: '열린 동안 새로 누르면 그 순간부터 3초를 다시 세요(자기 전이).' },
@@ -68,7 +67,6 @@ export const doorStates = circuitLesson({
       label: '지금 상태',
       type: 'choice',
       value: 'CLOSED',
-      on: 'diagram',
       options: [
         { value: 'CLOSED', label: 'CLOSED 닫힘' },
         { value: 'OPEN', label: 'OPEN 열림' },
@@ -79,7 +77,6 @@ export const doorStates = circuitLesson({
       label: '일어난 일',
       type: 'choice',
       value: 'press',
-      on: 'diagram',
       options: [
         { value: 'none', label: '아무 일 없음' },
         { value: 'press', label: '새 버튼 눌림' },

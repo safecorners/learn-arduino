@@ -137,6 +137,8 @@ export interface DeviceSpec<H = unknown> {
   footprint(view: CircuitView): Footprint;
   /** 소리를 내는 장치예요. 이 장치가 있는 수업은 3D 화면의 도구 막대에 소리 단추가 보여요. */
   sound?: boolean;
+  /** 3D 화면 위에 붙이는 판. state-diagram: 상태 전이도 (9일차) */
+  panel?: 'state-diagram';
   create(env: DeviceEnv): Device<H>;
 }
 

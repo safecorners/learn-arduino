@@ -1,4 +1,4 @@
-import type { DoorStateName, Transition } from '../../scene/state-diagram';
+import type { DoorStateName, Transition } from '../../circuit/devices/state-diagram';
 import { createProgram } from '../../sim/program';
 import type { Behaviour, CircuitContext } from '../../circuit/types';
 import { type DoorCircuit, diagramFeed, FIRED_MS, liveDiagram, pressedLevel, writeDoor } from './circuit';

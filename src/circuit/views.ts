@@ -31,6 +31,11 @@ export function hasSound(lesson: Lesson): boolean {
   return isCircuitLesson(lesson) && Object.values(lesson.circuit).some((spec) => spec.sound);
 }
 
+/** 회로에 상태 전이도가 있는지. 있으면 3D 화면 위에 전이도 판을 붙여요. */
+export function hasStateDiagram(lesson: Lesson): boolean {
+  return isCircuitLesson(lesson) && Object.values(lesson.circuit).some((spec) => spec.panel === 'state-diagram');
+}
+
 /** 보기 전환 단추의 이름. 모듈 보기에 꽂을 부품이 없는 수업은 "보드만"이에요. */
 export function viewLabel(lesson: Lesson, view: CircuitView): string {
   if (view === 'breadboard') return '브레드보드';

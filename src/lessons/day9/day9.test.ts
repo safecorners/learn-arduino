@@ -7,7 +7,7 @@ import { planWiring } from '@/circuit/plan';
 import { createRuntime } from '@/circuit/runtime';
 import { recordIO } from '@/circuit/testing';
 import type { CircuitView } from '@/circuit/types';
-import { viewsOf } from '@/circuit/views';
+import { hasStateDiagram, partsOf, viewsOf } from '@/circuit/views';
 import { progressOf } from '@/lib/progress';
 import { serialBaud, sketchSource } from '@/lib/sketch';
 import { lessons } from '../index';
@@ -82,8 +82,11 @@ describe('9일차 묶음', () => {
     for (const lesson of day9.lessons) expect(viewsOf(lesson), lesson.id).toEqual(['module', 'breadboard']);
   });
 
-  it('상태 전이도는 선이 없고, 두 보기에서 같은 자리에 놓여요', () => {
+  it('상태 전이도는 선이 없고, 3D 화면 위에 붙은 판으로 보여요', () => {
+    expect(hasStateDiagram(doorButtonDebounce)).toBe(false);
     for (const lesson of [doorStates, doorBasic, doorExtend]) {
+      expect(hasStateDiagram(lesson)).toBe(true);
+      for (const view of ['module', 'breadboard'] as const) expect(partsOf(lesson, view).some((part) => part.id === 'diagram')).toBe(false);
       for (const view of ['module', 'breadboard'] as const) {
         const wires = planWiring(lesson.circuit, view).wires;
         expect(wires.some((wire) => wire.part === 'diagram')).toBe(false);

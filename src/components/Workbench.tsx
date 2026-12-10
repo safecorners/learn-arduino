@@ -4,7 +4,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { createPortal } from 'react-dom';
 import { mountCircuit } from '@/circuit/assemble';
 import type { CircuitView } from '@/circuit/types';
-import { partsOf, stageViewOf, wiringOf } from '@/circuit/views';
+import { hasStateDiagram, partsOf, stageViewOf, wiringOf } from '@/circuit/views';
 import {
   defaults,
   holdKeys,
@@ -362,6 +362,7 @@ export function Workbench({ lesson, kicker, view, stage, stageFailed, overlay, l
               controls={controls.byPart}
               inspecting={inspecting}
               running={hasSketch ? running : null}
+              diagram={hasStateDiagram(lesson)}
               onInspect={inspect}
               onChange={handleChange}
               onReset={handleReset}

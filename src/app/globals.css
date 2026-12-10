@@ -380,6 +380,32 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
   font-size: 12.5px;
   line-height: 1.55;
 }
+/* 상태 전이도 판 (9일차): 3D 화면 위에 붙여요. 글자 크기는 3D 화면의 크기와 상관없어요. */
+.state-panel {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  left: 14px;
+  width: min(400px, calc(100% - 28px));
+  padding: 8px 12px 9px;
+  background: var(--surface);
+  border: 1.5px solid var(--edge);
+  border-radius: 12px;
+  box-shadow: 0 2px 0 var(--edge);
+  pointer-events: auto;
+  font-family: inherit;
+}
+.state-panel.is-left { width: min(360px, 40%); }
+.state-panel.is-folded { width: min(296px, calc(100% - 28px)); padding: 6px 11px 7px; }
+.state-panel header { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.state-panel header b { color: var(--text); }
+.state-panel header span { color: var(--muted); font-weight: 600; }
+.state-panel header span.is-extend { color: #b3611a; }
+.state-panel .state-chip { margin-left: auto; padding: 1px 8px; border-radius: 999px; font-style: normal; font-size: 12px; font-weight: 700; background: var(--bg); color: var(--text); border: 1px solid var(--line); }
+.state-panel .state-chip.is-open { background: #1f7f77; color: #fff; border-color: #1f7f77; }
+.state-panel svg { display: block; width: 100%; height: auto; margin-top: 4px; font-family: inherit; }
+.state-note { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 700; line-height: 1.45; text-align: center; }
+.state-panel.is-folded .state-note { margin-top: 3px; padding-top: 3px; font-size: 12.5px; text-align: left; }
 .wire-intro-title { display: block; margin-bottom: 2px; font-size: 12px; color: var(--accent); }
 .wire-intro-hint { margin-top: 4px; font-size: 12px; color: var(--muted); }
 .wire-intro .is-folded { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
@@ -389,11 +415,12 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 /* 조작 카드: 고른 부품의 설명, 값, 선. 3D 화면을 막지 않고 왼쪽 위에 떠 있어요. */
 .inspector {
   position: absolute;
-  top: 14px;
+  /* 상태 전이도 판이 있으면 판 아래에서 시작해요 (--card-top). */
+  top: var(--card-top, 14px);
   left: 14px;
   width: 296px;
   max-width: calc(100% - 28px);
-  max-height: calc(100% - 92px);
+  max-height: calc(100% - var(--card-top, 14px) - 78px);
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -660,7 +687,8 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 }
 /* 3D 화면이 좁으면 조작 카드를 위쪽에 가로로 길게 띄워요. 장면은 그 아래로 비켜나요. */
 @container (max-width: 559px) {
-  .inspector { top: 8px; left: 8px; width: auto; right: 8px; max-width: none; max-height: 50%; }
+  .inspector { top: var(--card-top, 8px); left: 8px; width: auto; right: 8px; max-width: none; max-height: 50%; }
+  .state-panel, .state-panel.is-folded { top: 8px; left: 8px; width: auto; right: 8px; }
   /* 자리가 좁으니 한 줄 설명 바로 아래에 조작이 오게 해요. 자세한 글은 넓은 화면에서 읽어요. */
   .inspector-detail { display: none; }
   /* 이어진 선은 이름만 줄지어 보여서 한눈에 몇 개인지 알게 해요. 설명은 그 줄을 누르면 펼쳐져요. */

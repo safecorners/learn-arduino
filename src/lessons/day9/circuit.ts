@@ -2,7 +2,7 @@ import { button } from '../../circuit/devices/button';
 import type { ServoMotor } from '../../circuit/devices/servo';
 import { stateDiagram } from '../../circuit/devices/state-diagram';
 import type { Arduino } from '../../sim/program';
-import type { DiagramState, DoorStateName, Transition } from '../../scene/state-diagram';
+import type { DiagramState, DoorStateName, Transition } from '../../circuit/devices/state-diagram';
 import type { StateDiagramHandle } from '../../circuit/devices/state-diagram';
 import type { Param, RangeParam } from '../types';
 import { angleParam, pulseMs, servoParts } from '../day7/servo-circuit';
@@ -43,7 +43,7 @@ export const OPEN_ANGLE: Param = angleParam('openAngle', '열림 각도 openAngl
 /** 버튼 하나 (둘째 수업) */
 export const buttonOnly = () => ({ button: button({ s: BUTTON_PIN }) });
 
-/** 서보 문(D9, 건전지 팩, 공통 GND)과 상태 전이도 판. 스케치 없는 첫 수업의 회로예요. */
+/** 서보 문(D9, 건전지 팩, 공통 GND)과 3D 화면 위에 붙은 상태 전이도 판. 스케치 없는 첫 수업의 회로예요. */
 export const doorParts = () => ({
   ...servoParts(['closedAngle', 'openAngle']),
   diagram: stateDiagram(),

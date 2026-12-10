@@ -21,8 +21,8 @@
 | U2 | `add-scene-cards` | `feat/ui-scene-cards` | [#8](https://github.com/safecorners/learn-arduino/pull/8) | 완료 |
 | 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | [#10](https://github.com/safecorners/learn-arduino/pull/10) | 완료 |
 | 7b | `add-day-07-servo` | `feat/day-07-servo` | [#11](https://github.com/safecorners/learn-arduino/pull/11) | 완료 |
-| 8 | `add-day-08-millis-traffic` | `feat/day-08-millis-traffic` | [#12](https://github.com/safecorners/learn-arduino/pull/12) | 검토 중 |
-| 9 | `add-day-09-door-state-machine` | `feat/day-09-door` | | 대기 |
+| 8 | `add-day-08-millis-traffic` | `feat/day-08-millis-traffic` | [#12](https://github.com/safecorners/learn-arduino/pull/12) | 완료 |
+| 9 | `add-day-09-door-state-machine` | `feat/day-09-door` | | 진행 중 |
 | 10 | `add-parts-catalog` | `feat/parts-catalog` | | 대기 |
 
 상태: 대기 → 진행 중 → 검토 중(PR 열림) → 완료(머지됨)
@@ -113,10 +113,10 @@ U2 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 조작
 - [x] `millis-traffic-independent` 세 불빛을 각자의 간격으로 깜빡이기 (millis_traffic_independent)
 
 ### 9일차 · 상태머신과 버튼 자동문
-- [ ] `door-states` 상태 전이표와 전이도 그리기 (스케치 없음)
-- [ ] `door-button-debounce` 버튼 디바운싱만 확인하기 (door_button_debounce)
-- [ ] `door-basic` 3초 뒤 자동으로 닫기 (door_basic)
-- [ ] `door-extend` 다시 누르면 시간 연장 (door_extend)
+- [x] `door-states` 상태 전이표와 전이도 그리기 (스케치 없음)
+- [x] `door-button-debounce` 버튼 디바운싱만 확인하기 (door_button_debounce)
+- [x] `door-basic` 3초 뒤 자동으로 닫기 (door_basic)
+- [x] `door-extend` 다시 누르면 시간 연장 (door_extend)
 
 ### 더 해 보기
 - [x] `knob` 노브로 밝기 조절 · 기존 수업 (일차 구조로 옮기기만 함) · 선택
@@ -198,11 +198,14 @@ U2 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 조작
 | 7 | 서보 선택 수업의 제목 | "조도센서로 서보 각도 바꾸기", "거리로 서보 차단기 움직이기" | 기본안 (PR #11 머지) |
 | 7 | `servo-gate`의 부등호 | 스케치 값 `<`, `<=`(기본 `<`) | 기본안 (PR #11 머지) |
 | 7 | 멈췄을 때 서보 | 팔은 그 자리에 남음 | 기본안 (PR #11 머지) |
-| 8 | 스케치 없는 `millis-concept` | 글만이 아니라 신호등 앞의 시간 띠(0~10초)에서 켠 시각과 지금 시각을 움직이고(지금 시각은 띠의 조작 카드와 깃발 끌기, 켠 시각과 기다릴 시간은 실험 값), 띠 앞에 비교식(`<`, `≥`), 보라 점선 옆에 `changedAt + 3000`을 적음. 눈금 숫자와 글자는 화면을 보는 글자라 작은 화면에서도 읽힘. 경과 시간이 기다릴 시간을 넘으면 빨간불이 꺼지고 막대는 회색 | 기본안 (PR #12 검토 중) |
-| 8 | 신호등 핀 | 원본대로 R-D13, Y-D12, G-D11 (2일차와 빨강·초록이 반대). 설명에 적음 | 기본안 (PR #12 검토 중) |
-| 8 | 바꿀 수 있는 값 | 스케치의 간격(`interval`, 세 색의 간격). 확인용 시간 띠는 켠 시각, 지금 시각, 기다릴 시간 | 기본안 (PR #12 검토 중) |
-| 8 | 브레드보드 보기 | LED와 220Ω 저항(셋째 수업은 셋씩). 불빛 사이 간격을 4칸에서 6칸으로 넓힘(2일차에도 적용) | 기본안 (PR #12 검토 중) |
-| 8 | 시리얼이 없는 `millis-traffic-independent` | 모니터 자리에 핀이 바뀐 기록(`redPin(13) → HIGH`) | 기본안 (PR #12 검토 중) |
-| 8 | 화면 공통 | 꺼진 LED는 흐리게, 켜진 LED는 색이 바래지 않게, 빛 번짐은 옆 LED에 묻지 않게. 나란한 점퍼선의 배선 카드 점은 선을 따라 벌림. 조작 카드를 열 때 장면이 작아지지 않고, 긴 부품은 양 끝이 보일 만큼만 물러남. 옆으로 긴 부품(시간 띠)은 넓은 화면에서 카드 아래 자리에 함께 바뀌는 부품(신호등)과 같이 보이고, 좁은 화면에서는 그 부품만 크게 보임 | 기본안 (PR #12 검토 중) |
-| 9 | 스케치 없는 `door-states` | 설명과 그림 중심 | |
+| 8 | 스케치 없는 `millis-concept` | 글만이 아니라 신호등 앞의 시간 띠(0~10초)에서 켠 시각과 지금 시각을 움직이고(지금 시각은 띠의 조작 카드와 깃발 끌기, 켠 시각과 기다릴 시간은 실험 값), 띠 앞에 비교식(`<`, `≥`), 보라 점선 옆에 `changedAt + 3000`을 적음. 눈금 숫자와 글자는 화면을 보는 글자라 작은 화면에서도 읽힘. 경과 시간이 기다릴 시간을 넘으면 빨간불이 꺼지고 막대는 회색 | 기본안 (PR #12 머지) |
+| 8 | 신호등 핀 | 원본대로 R-D13, Y-D12, G-D11 (2일차와 빨강·초록이 반대). 설명에 적음 | 기본안 (PR #12 머지) |
+| 8 | 바꿀 수 있는 값 | 스케치의 간격(`interval`, 세 색의 간격). 확인용 시간 띠는 켠 시각, 지금 시각, 기다릴 시간 | 기본안 (PR #12 머지) |
+| 8 | 브레드보드 보기 | LED와 220Ω 저항(셋째 수업은 셋씩). 불빛 사이 간격을 4칸에서 6칸으로 넓힘(2일차에도 적용) | 기본안 (PR #12 머지) |
+| 8 | 시리얼이 없는 `millis-traffic-independent` | 모니터 자리에 핀이 바뀐 기록(`redPin(13) → HIGH`) | 기본안 (PR #12 머지) |
+| 8 | 화면 공통 | 꺼진 LED는 흐리게, 켜진 LED는 색이 바래지 않게, 빛 번짐은 옆 LED에 묻지 않게. 나란한 점퍼선의 배선 카드 점은 선을 따라 벌림. 조작 카드를 열 때 장면이 작아지지 않고, 긴 부품은 양 끝이 보일 만큼만 물러남. 옆으로 긴 부품(시간 띠)은 넓은 화면에서 카드 아래 자리에 함께 바뀌는 부품(신호등)과 같이 보이고, 좁은 화면에서는 그 부품만 크게 보임 | 기본안 (PR #12 머지) |
+| 9 | 스케치 없는 `door-states` | 보드 뒤에 화면을 향해 세운 상태 전이도 판. 조작 카드(또는 실험 값)에서 규칙(기본·시간 연장), 지금 상태, 일어난 일을 고르면 지나가는 화살표가 주황으로 밝아지고 다음 상태에 주황 점선 고리, 서보 문은 다음 상태의 각도. 원본의 전이표는 안내에 | 기본안 (PR #PR 검토 중) |
+| 9 | 스케치 수업의 상태 전이도 | `door-basic`, `door-extend`에 같은 판을 두고 `doorState`를 칠함. 상태가 바뀌면 지나간 화살표를 1.2초 밝히고, 열린 동안 판 아랫줄에 `now − openedAt = …ms < 3000ms`. 버튼만 쓰는 `door-button-debounce`에는 두지 않음 | 기본안 (PR #PR 검토 중) |
+| 9 | 서보 전원 | 7일차처럼 건전지 팩(AA 4개, 6V), 공통 GND | 기본안 (PR #PR 검토 중) |
+| 9 | 바꿀 수 있는 값 | 스케치의 `PRESSED`, `closedAngle`, `openAngle`, `openDuration`, `debounceTime`. 버튼은 누르고 있기와 접점이 튀는 시간(조작 카드) | 기본안 (PR #PR 검토 중) |
 | 도감 | 3D로 보여 줄 부품 | 수업에서 만든 6종만 3D, 나머지는 설명과 아이콘 | |

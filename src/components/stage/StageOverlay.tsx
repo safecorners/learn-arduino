@@ -288,11 +288,13 @@ export function StageOverlay({
   }, [stage, shapes, onInspect, selectPart]);
 
   // 고른 부품(없으면 카드에 올려 둔 부품)을 테두리로 둘러싸요.
-  const framed = shown?.box ?? (wireMode ? undefined : shapes.find((shape) => shape.info.id === hoveredPart)?.box);
+  const framedShape = shown ?? (wireMode ? undefined : shapes.find((shape) => shape.info.id === hoveredPart));
+  const framed = framedShape?.box;
+  const framedOnBoard = Boolean(framedShape?.info.onBoard);
   useEffect(() => {
-    stage.markPart(framed ?? null);
+    stage.markPart(framed ?? null, framedOnBoard);
     return () => stage.markPart(null);
-  }, [stage, framed]);
+  }, [stage, framed, framedOnBoard]);
 
   // 3D 화면 위에 떠 있는 것(도구 막대, 패널 단추, 조작 카드)이 가린 만큼 장면이 비켜나요.
   // 그래서 고른 부품도, 나머지도 가려지지 않고 계속 보여요.
@@ -378,6 +380,8 @@ export function StageOverlay({
             : (host.querySelector<HTMLElement>(`.callout[data-id="${CSS.escape(shownId)}"]`) ??
               host.querySelector<HTMLElement>(`.hotspot[data-id="${CSS.escape(shownId)}"]`));
         target?.focus({ preventScroll: true });
+        // 초점이 돌아온 카드는 "올려 둔" 것이 아니에요. 테두리가 남으면 아직 고른 것처럼 보여서 지워요.
+        setHoveredPart(null);
       });
     };
   }, [shownId, host]);

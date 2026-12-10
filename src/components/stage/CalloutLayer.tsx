@@ -127,12 +127,18 @@ export function CalloutLayer({
     const ray = new THREE.Raycaster();
     const ndc = new THREE.Vector3();
     const toAnchor = new THREE.Vector3();
-    /** 시점에 가려진 점의 id */
+    /** 시점에 가려졌거나 3D 화면 밖으로 나간 점의 id */
     const hidden = new Set<string>();
-    /** 시점이 멈췄을 때 가려진 점을 다시 찾아요. */
+    /** 시점이 멈췄을 때 가려진 점을 다시 찾아요. 3D 화면 밖으로 나간 점도 감춰요(크게 확대했을 때). */
     const findHidden = () => {
       hidden.clear();
+      const { width, height } = stage.size;
       for (const item of items) {
+        const at = stage.toScreen(item.anchor);
+        if (at.x < 0 || at.y < 0 || at.x > width || at.y > height) {
+          hidden.add(item.id);
+          continue;
+        }
         if (!item.occluder) continue;
         ndc.copy(item.anchor).project(stage.camera);
         ray.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), stage.camera);
@@ -299,7 +305,8 @@ export function CalloutLayer({
             node(item.id).dot = el;
           }}
           onClick={() => onSelect(item.id)}
-          onPointerEnter={() => onHover?.(item.id)}
+          // 들어올 때(enter)가 아니라 움직일 때 올려 둔 것으로 봐요. 카드가 닫혀 아래 것이 드러나면 가만히 있던 포인터에도 enter가 생겨서 테두리가 다시 그려져요.
+          onPointerMove={() => onHover?.(item.id)}
           onPointerLeave={() => onHover?.(null)}
         />
       ))}
@@ -317,7 +324,7 @@ export function CalloutLayer({
                 node(item.id).card = el;
               }}
               onClick={() => onSelect(item.id)}
-              onPointerEnter={() => onHover?.(item.id)}
+              onPointerMove={() => onHover?.(item.id)}
               onPointerLeave={() => onHover?.(null)}
               onFocus={() => onHover?.(item.id)}
               onBlur={() => onHover?.(null)}

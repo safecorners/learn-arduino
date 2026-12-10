@@ -302,8 +302,71 @@ export function layoutCallouts(items: readonly CalloutItem[], space: CalloutArea
       );
     });
   }
+  untangle(order, placed, space);
   return items.map((item) => {
     const { rect } = placed.find((p) => p.id === item.id)!;
     return { id: item.id, x: rect.x, y: rect.y };
   });
+}
+
+/**
+ * 점선이 서로 엇갈린 두 이름표의 자리를 맞바꿔요. 엇갈리면 이름표 바로 옆 부품을 그 이름으로 읽기 쉬워요.
+ * 자리를 하나씩 고를 때는 엇갈림을 다른 비용과 견주다 보니 남을 수 있어서, 다 놓은 뒤에 한 번 더 풀어요.
+ * 바꾼 자리가 다른 이름표나 막힌 자리, 다른 점을 덮거나 엇갈림이 줄지 않으면 바꾸지 않아요.
+ */
+export function untangle(
+  order: readonly CalloutItem[],
+  placed: { id: string; rect: Rect; from: Point; to: Point }[],
+  space: CalloutArea,
+): void {
+  const { width, height, margin } = space;
+  const tangles = (spots: readonly { from: Point; to: Point }[]) => {
+    let count = 0;
+    for (let i = 0; i < spots.length; i++)
+      for (let j = i + 1; j < spots.length; j++) if (crosses(spots[i].from, spots[i].to, spots[j].from, spots[j].to)) count++;
+    return count;
+  };
+  const moveTo = (item: CalloutItem, at: Rect) => {
+    const rect = {
+      x: clamp(at.x, margin, width - margin - item.width),
+      y: clamp(at.y, margin, height - margin - item.height),
+      width: item.width,
+      height: item.height,
+    };
+    return { id: item.id, rect, from: nearestOnRect(rect, item.x, item.y), to: { x: item.x, y: item.y } };
+  };
+  const clear = (index: number, spots: readonly { rect: Rect; from: Point; to: Point }[], skip: number) => {
+    const { rect, from, to } = spots[index];
+    if (Math.hypot(from.x - to.x, from.y - to.y) < DOT) return false;
+    const spaced = grow(rect, SPACE / 2);
+    if (space.blocked.some((block) => overlap(spaced, block))) return false;
+    for (let k = 0; k < spots.length; k++) {
+      if (k === index) continue;
+      const dot = { x: spots[k].to.x - DOT, y: spots[k].to.y - DOT, width: DOT * 2, height: DOT * 2 };
+      if (overlap(rect, dot)) return false;
+      if (k !== skip && overlap(spaced, grow(spots[k].rect, SPACE / 2))) return false;
+    }
+    return true;
+  };
+
+  for (let round = 0; round < order.length; round++) {
+    let changed = false;
+    for (let i = 0; i < placed.length; i++) {
+      for (let j = i + 1; j < placed.length; j++) {
+        const a = placed[i];
+        const b = placed[j];
+        if (!crosses(a.from, a.to, b.from, b.to)) continue;
+        const next = [...placed];
+        next[i] = moveTo(order[i], b.rect);
+        next[j] = moveTo(order[j], a.rect);
+        if (overlap(grow(next[i].rect, SPACE / 2), grow(next[j].rect, SPACE / 2))) continue;
+        if (!clear(i, next, -1) || !clear(j, next, -1)) continue;
+        if (tangles(next) >= tangles(placed)) continue;
+        placed[i] = next[i];
+        placed[j] = next[j];
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
 }

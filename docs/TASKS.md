@@ -25,6 +25,7 @@
 | 9 | `add-day-09-door-state-machine` | `feat/day-09-door` | [#13](https://github.com/safecorners/learn-arduino/pull/13) | 완료 |
 | S | `add-board-tour` | `feat/board-tour` | [#16](https://github.com/safecorners/learn-arduino/pull/16) (처음 #14, #15로 되돌림) | 완료 |
 | S2 | `add-callout-hover-motion` | `add-callout-hover-motion` | [#17](https://github.com/safecorners/learn-arduino/pull/17) | 완료 |
+| X1 | `add-parking-light` | `feat/parking-light` | [#18](https://github.com/safecorners/learn-arduino/pull/18) | 검토 중 |
 | 10 | `add-parts-catalog` | `feat/parts-catalog` | | 대기 |
 
 상태: 대기 → 진행 중 → 검토 중(PR 열림) → 완료(머지됨)
@@ -34,6 +35,8 @@ U1, U2는 수업 이관 사이에 끼워 넣은 화면 구성 리팩토링입니
 S는 맨 처음 화면을 "보드 알아보기"로 바꾸는 변경입니다(2026-12-10 요청, 참고 앱의 첫 화면 "1. 보드 알아보기"). 1일차 앞에 새 묶음 "시작하기"를 두고 수업 `board` 하나를 넣습니다. 원본에 없는 단계라서 1일차의 순서는 그대로입니다. 자리, 진도 포함 여부, 설명 카드 수의 기본안은 `openspec/changes/add-board-tour/proposal.md`의 "확정할 것"에 있습니다.
 
 S2는 참고 앱의 호버 효과를 들이는 변경입니다(2026-12-10 요청). 카드나 점에 올리면 그 점선이 강조색 실선으로 바뀌고, 부품 점에서 맥박 고리가 퍼집니다. 3D 부품 위의 말풍선은 넣지 않기로 했습니다. 검증은 정지 스크린샷 대신 화면 녹화의 프레임 시트로, 화면만 보는 검토 에이전트가 참고 앱의 같은 동작과 나란히 봅니다.
+
+X1은 참고 앱의 마지막 수업 "16. 프로젝트 만들기"(초음파 센서 + 신호등)와 나란히 놓고 볼 수업을 "더 해 보기"에 넣는 변경입니다(2026-12-10 요청: 참고 앱의 수업 1 · 7 · 12 · 16과 상호작용을 비교하되, 16번은 새 수업을 만들어 비교). 원본 수업에 없는 선택 활동이라 진도(29)는 그대로입니다. 참고 앱의 글과 스케치는 옮기지 않고 7일차 후방감지기를 잇는 스케치로 새로 썼습니다. 자리, 기준 거리, 응답이 없을 때의 처리 같은 기본안은 `openspec/changes/add-parking-light/proposal.md`의 "확정할 것"에 있습니다.
 
 ## 기반
 
@@ -126,6 +129,7 @@ U2 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 조작
 
 ### 더 해 보기
 - [x] `knob` 노브로 밝기 조절 · 기존 수업 (일차 구조로 옮기기만 함) · 선택
+- [x] `parking-light` 거리에 따라 바뀌는 주차 신호등 · 선택 · 원본에 없는 새 수업 (X1)
 
 ### 부품 도감
 - [ ] 부품 20종 목록과 설명

@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { hasSound, hasStateDiagram, resolveView, viewsOf, wiringOf } from '@/circuit/views';
 import { lessons, locate, unitLabel } from '@/lessons';
 import type { Lesson } from '@/lessons/types';
@@ -11,6 +11,7 @@ import { layoutOf, type Layout } from '@/lib/layout';
 import { doneLessons, savedChecks, savedLabels, savedLayout, savedSound, savedView, usePersistent } from '@/lib/persist';
 import { progressOf } from '@/lib/progress';
 import { lessonHref } from '@/lib/routes';
+import { onShortcut, steerOf, type SteerAxis } from '@/lib/shortcuts';
 import { speaker } from '@/lib/sound';
 import { createStore } from '@/lib/store';
 import type { Stage } from '@/scene/stage';
@@ -22,6 +23,15 @@ import { SoundToggle } from './stage/SoundToggle';
 import { ViewToggle } from './ViewToggle';
 import { Workbench } from './Workbench';
 
+/** 도구 막대의 안내 글에 올리면 보이는 시점 키 목록 */
+const KEY_HINT = [
+  '이동: W A S D, 방향키',
+  '회전: Q, E',
+  '확대와 축소: +, −',
+  '처음 시점: R, Home',
+  '페이지가 위아래로 스크롤되는 좁은 화면에서는 방향키와 Home이 페이지를 움직여요.',
+].join('\n');
+
 interface StepProps {
   id: string;
   /** 옮겨 갈 수업. 처음과 끝에서는 없어요. */
@@ -30,10 +40,12 @@ interface StepProps {
   arrow: string;
   /** 화살표를 글자 앞에 둬요 (이전). */
   lead?: boolean;
+  /** 같은 일을 하는 키 ([ 또는 ]) */
+  shortcut: string;
 }
 
 /** 위쪽 바의 "이전"과 "다음". 더 갈 곳이 없으면 누를 수 없는 글자로 남아요. */
-function Step({ id, to, label, arrow, lead = false }: StepProps) {
+function Step({ id, to, label, arrow, lead = false, shortcut }: StepProps) {
   const mark = <span aria-hidden="true">{arrow}</span>;
   const text = (
     <>
@@ -44,7 +56,14 @@ function Step({ id, to, label, arrow, lead = false }: StepProps) {
   );
   return to ? (
     // scroll={false}: 좁은 화면에서 수업을 바꿔도 보던 위치를 그대로 둬요.
-    <Link id={id} href={lessonHref(to)} scroll={false} aria-label={`${label} 수업: ${to.title}`} title={to.title}>
+    <Link
+      id={id}
+      href={lessonHref(to)}
+      scroll={false}
+      aria-label={`${label} 수업: ${to.title}`}
+      aria-keyshortcuts={shortcut}
+      title={`${to.title} · ${shortcut} 키`}
+    >
       {text}
     </Link>
   ) : (
@@ -100,19 +119,97 @@ export function Lab({ children }: { children: ReactNode }) {
     if (!list.includes(lessonId)) doneLessons.set([...list, lessonId]);
   }, []);
 
-  // R 키: 3D 화면을 처음 시점으로 되돌려요.
+  // 3D 시점의 키: W A S D와 방향키로 옮기고, Q E로 돌리고, + −로 확대하고, R과 Home으로 처음 시점으로 돌아가요.
+  // 누르고 있는 키를 모아 두고, 화면을 그릴 때마다 Stage가 그 방향으로 움직여요.
+  /** 누르고 있던 시점 키를 모두 놓아요. 수업을 옮길 때 불러요. */
+  const releaseKeys = useRef<() => void>(() => {});
   useEffect(() => {
     if (!stage) return;
+    /** 누르고 있는 시점 키: 자판의 자리 → 움직이는 방향 */
+    const held = new Map<string, { axis: SteerAxis; sign: number }>();
+    const apply = () => stage.steer(steerOf(held.values()));
+    const release = () => {
+      if (!held.size) return;
+      held.clear();
+      apply();
+    };
+    const stops = [
+      onShortcut('steer', (shortcut, e) => {
+        // 되풀이되는 키는 넣지 않아요. 놓은 것으로 친 키(수업을 옮김, ⌘를 누름)가 누른 채라고 다시 살아나지 않게요.
+        if (e.repeat) return;
+        held.set(e.code || e.key, shortcut);
+        apply();
+      }),
+      onShortcut('reset', (_, e) => {
+        if (!e.repeat) stage.resetView(true);
+      }),
+    ];
+    releaseKeys.current = release;
     const onKeyDown = (e: KeyboardEvent) => {
-      // 글을 쓰는 곳과 단축키 조합(새로 고침 ⌘R 등)은 건드리지 않아요. 도구 막대 단추를 누른 뒤에도 R은 들어요.
-      const t = e.target;
-      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === 'r' || e.key === 'R') stage.resetView(true);
+      // ⌘를 누르고 있는 동안에는 다른 키를 뗀 것을 브라우저가 알려 주지 않아요. 흐르지 않게 모두 놓아요.
+      if (e.metaKey) release();
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (held.delete(e.code || e.key)) apply();
+    };
+    const onHidden = () => {
+      if (document.hidden) release();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    // 키를 누른 채 다른 창으로 가면 뗀 것을 알 수 없어요.
+    window.addEventListener('blur', release);
+    document.addEventListener('visibilitychange', onHidden);
+    return () => {
+      for (const stop of stops) stop();
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', release);
+      document.removeEventListener('visibilitychange', onHidden);
+      releaseKeys.current = () => {};
+      stage.steer(null);
+    };
   }, [stage]);
+
+  // [ 와 ]: 이전, 다음 수업으로 가요. 처음과 끝에서는 아무 일도 없어요.
+  const router = useRouter();
+  /**
+   * 키로 옮겨 가는 중인 자리. 주소가 바뀌기 전에 잇달아 누른 키는 여기서부터 세요.
+   * 그래야 ]를 세 번 누르면 세 수업 뒤로 가고, ] 다음의 [는 제자리로 돌아와요.
+   */
+  const bound = useRef<{ from: number; to: number } | null>(null);
+  useEffect(() => {
+    const going = bound.current;
+    // 닿았거나, 가는 길이 아닌 곳으로 왔으면 잊어요.
+    if (going && !(Math.min(going.from, going.to) < index && index < Math.max(going.from, going.to))) bound.current = null;
+  }, [index]);
+  useEffect(() => {
+    // 그사이 다른 길로 옮기면(링크를 누름, 뒤로 · 앞으로 가기) 키로 가던 자리는 잊어요. 다음 키는 닿은 곳에서부터 세요.
+    const forget = () => {
+      bound.current = null;
+    };
+    document.addEventListener('click', forget, true);
+    window.addEventListener('popstate', forget);
+    return () => {
+      document.removeEventListener('click', forget, true);
+      window.removeEventListener('popstate', forget);
+    };
+  }, []);
+  useEffect(
+    () =>
+      onShortcut('lesson', (shortcut, e) => {
+        if (e.repeat) return;
+        const from = bound.current?.to ?? index;
+        const to = lessons[from + shortcut.step];
+        if (!to) return;
+        bound.current = { from: bound.current?.from ?? index, to: from + shortcut.step };
+        // 수업을 옮기면 누르던 시점 키를 놓아요. 새 수업이 처음 시점에서 열리고, 뗐다가 다시 눌러야 움직여요.
+        releaseKeys.current();
+        // scroll: false는 위쪽 바의 "이전", "다음"과 같아요. 좁은 화면에서 보던 위치를 그대로 둬요.
+        router.push(lessonHref(to), { scroll: false });
+      }),
+    [index, router],
+  );
 
   const navLabel = layout.nav ? '수업 목록 접기' : '수업 목록 펴기';
   const panelLabel = layout.panel ? '수업 패널 접기' : '수업 패널 펴기';
@@ -145,12 +242,12 @@ export function Lab({ children }: { children: ReactNode }) {
         </div>
         {/* 지금 수업과 이전/다음: 목록과 패널을 접어도, 좁은 화면에서도 여기서 옮겨 가요. */}
         <nav className="lesson-switch" aria-label="수업 이동">
-          <Step id="prev-lesson" to={lessons[index - 1]} label="이전" arrow="←" lead />
+          <Step id="prev-lesson" to={lessons[index - 1]} label="이전" arrow="←" lead shortcut="[" />
           <p className="where" id="lesson-where">
             <b>{kicker}</b>
             <span>{heading}</span>
           </p>
-          <Step id="next-lesson" to={lessons[index + 1]} label="다음" arrow="→" />
+          <Step id="next-lesson" to={lessons[index + 1]} label="다음" arrow="→" shortcut="]" />
         </nav>
         <div className="progress" role="region" aria-label="진도">
           <div
@@ -178,8 +275,16 @@ export function Lab({ children }: { children: ReactNode }) {
           ) : null}
           {stage ? <LabelsToggle mode={labels} hasWires={hasWires} onChange={(next) => savedLabels.set(next)} /> : null}
           {hasSound(lesson) ? <SoundToggle on={sound} onChange={(next) => savedSound.set(next)} /> : null}
-          <span className="hint">드래그 회전 · 스크롤 확대</span>
-          <button type="button" id="reset-view" title="화면 초기화 (R)" onClick={() => stage?.resetView(true)}>
+          <span className="hint" id="stage-hint" title={KEY_HINT}>
+            드래그 회전 · 스크롤 확대 · 키보드
+          </span>
+          <button
+            type="button"
+            id="reset-view"
+            title="화면 초기화 (R · Home)"
+            aria-keyshortcuts="R Home"
+            onClick={() => stage?.resetView(true)}
+          >
             화면 초기화
           </button>
         </div>

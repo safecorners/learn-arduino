@@ -26,7 +26,7 @@
 | S | `add-board-tour` | `feat/board-tour` | [#16](https://github.com/safecorners/learn-arduino/pull/16) (처음 #14, #15로 되돌림) | 완료 |
 | S2 | `add-callout-hover-motion` | `add-callout-hover-motion` | [#17](https://github.com/safecorners/learn-arduino/pull/17) | 완료 |
 | X1 | `add-parking-light` | `feat/parking-light` | [#18](https://github.com/safecorners/learn-arduino/pull/18) | 완료 |
-| R1 | `add-keyboard-shortcuts` | `feat/keyboard-shortcuts` | | 대기 |
+| R1 | `add-keyboard-shortcuts` | `feat/keyboard-shortcuts` | | 커밋 (PR 전) |
 | R2 | `add-part-card-sketch-values` | `feat/part-card-sketch-values` | | 대기 |
 | R3 | `add-panel-expand` | `feat/panel-expand` | | 대기 |
 | R4 | `add-sonar-obstacle` | `feat/sonar-obstacle` | | 대기 |
@@ -58,6 +58,16 @@ R1~R8은 참고 앱과 수업 네 개(1 · 7 · 12 · 16번)를 나란히 조작
 | R6 | 전류 흐름(F), 선마다 신호 꼬리표, 3D 위의 측정값 | 4, 14 |
 | R7 | 부품에 올렸을 때의 이름표, 작은 부품과 점퍼선의 설명 카드 | 5, 5-1 |
 | R8 | 회로 선언에서 자동으로 그리는 회로도(C) | 4 |
+
+변경마다 기본안으로 정한 것과 검토에서 남은 의견을 적어 둡니다. 수업을 둘러보고 바꿀 수 있습니다.
+
+**R1 키보드 단축키** (기본안, 검토 전)
+
+- `W`와 `↑`는 보는 자리를 위로 옮깁니다(장면이 화면 아래로 내려옴). `Q`는 3D 화면을 왼쪽으로 끌 때와 같은 방향으로 돌립니다.
+- 방향키, `Space`, `Home`은 브라우저가 조절기와 스크롤에 쓰는 키라서 조절기, 스크롤되는 영역(마지막으로 누른 곳이 수업 패널이나 시리얼 모니터일 때 포함), 좁은 배치, `Shift` 조합에서 양보합니다. 수업 패널을 누른 뒤의 `Space`는 실행이 아니라 패널 스크롤입니다. 3D 화면을 누르면 다시 실행에 듣습니다.
+- 글자 키는 자판의 자리로 알아봅니다(한글 입력 상태에서도 들음). AZERTY나 드보락에서는 QWERTY의 `W` `A` `S` `D` 자리가 듣습니다. `[`와 `]`는 `AltGr`이나 `Option`과 함께 쳐야 하는 자판이 있어서 `Alt`와 함께 찍혀도 받습니다(`Alt` 없이 치는 자판의 `Alt+]`도 수업을 옮김).
+- 검토(2차에서 사소한 것만 남음)에서 확인하지 못한 것: 배포판에서의 연타, Firefox · Safari에서 "초점이 없을 때 마지막으로 누른 곳을 스크롤"하는 규칙이 Chromium과 같은지, 실제 `⌘R`과 macOS의 `⌘` 누른 동안의 키 뗌, 실제 한글 입력기와 AltGr 자판, 실제 읽기 도구.
+- 검토에서 남은 의견(넣지 않음): 키 안내가 마우스를 올려야 보이는 설명뿐이라 키보드만 쓰거나 터치로 쓰면 목록을 볼 수 없음("?" 단추와 단축키 창, 또는 3D 화면에 초점을 줄 수 있게 하는 안). 글자 하나짜리 단축키를 끄거나 바꿀 수 없음(WCAG 2.1.4). `door-states`에서 전이도 판의 고르기 칸에 초점이 남으면 글자 키도 듣지 않음.
 
 ## 기반
 
@@ -91,6 +101,7 @@ R1~R8은 참고 앱과 수업 네 개(1 · 7 · 12 · 16번)를 나란히 조작
 - [x] 장면을 빈 자리에 맞추는 시점, 여기로 확대, 좁은 화면의 카드 (U2)
 - [x] 화면만 보는 검토자의 확인: 2차에서 사소한 문제만 남음 (U2)
 - [x] 1~5일차 스크린샷을 새 화면으로 다시 찍기 (U2)
+- [x] 키보드 단축키: `[` `]` 수업 옮기기, 시점 키(`W` `A` `S` `D` · 방향키 · `Q` `E` · `+` `−` · `R` · `Home`), `Space` 실행, 양보 규칙 (R1)
 
 U2 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 조작 카드를 열면 장면이 작아짐, 부품 카드가 점퍼선의 일부를 가림, 조작 카드의 점선이 보드를 가로지름, "UNO 보드" 점이 전원 잭 위에 있음, 도구 막대의 "카드" 이름표와 안내 글, 배선 카드가 한곳에 몰림, 좁은 화면에서 출처 표기의 자리, 작은 글자.
 

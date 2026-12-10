@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ease, fitScale, fitZoom, insetShift, ndcToScreen } from './camera';
+import { ease, fitScale, fitZoom, insetShift, ndcToScreen, orbitY, steerZoom } from './camera';
 
 describe('확대 배율 (정사영 카메라)', () => {
   it('공이 화면의 짧은 쪽에서 정한 만큼을 차지해요', () => {
@@ -95,5 +95,43 @@ describe('가려진 쪽의 반대로 밀기', () => {
     // 600px이 가려졌지만 남은 자리의 아래 한계 때문에 300px만 뺐을 때
     expect(insetShift(600, 0, 300)).toBe(150);
     expect(insetShift(400, 200, 300)).toBe(50);
+  });
+});
+
+describe('키보드로 움직이는 시점', () => {
+  it('세로축 둘레로 돌려도 축까지의 거리는 그대로예요', () => {
+    const turned = orbitY(30, 40, 1.1);
+    expect(Math.hypot(turned.x, turned.z)).toBeCloseTo(50);
+  });
+
+  it('양수 각도는 z축을 x축 쪽으로 돌려요 (OrbitControls에서 화면을 왼쪽으로 끌 때와 같은 방향)', () => {
+    const quarter = orbitY(0, 10, Math.PI / 2);
+    expect(quarter.x).toBeCloseTo(10);
+    expect(quarter.z).toBeCloseTo(0);
+  });
+
+  it('같은 만큼 반대로 돌리면 제자리로 돌아와요', () => {
+    const there = orbitY(12, -7, 0.8);
+    const back = orbitY(there.x, there.z, -0.8);
+    expect(back.x).toBeCloseTo(12);
+    expect(back.z).toBeCloseTo(-7);
+  });
+
+  it('확대는 1초에 정한 배수만큼 커지고, 축소는 그만큼 작아져요', () => {
+    expect(steerZoom(1, 1, 1000, 2, 0.6, 5)).toBeCloseTo(2);
+    expect(steerZoom(2, -1, 1000, 2, 0.6, 5)).toBeCloseTo(1);
+    // 프레임을 잘게 나눠도 같은 곳에 닿아요.
+    let zoom = 1;
+    for (let i = 0; i < 60; i++) zoom = steerZoom(zoom, 1, 1000 / 60, 2, 0.6, 5);
+    expect(zoom).toBeCloseTo(2);
+  });
+
+  it('확대와 축소는 마우스 휠과 같은 범위 안에 머물러요', () => {
+    expect(steerZoom(4.9, 1, 1000, 2, 0.6, 5)).toBe(5);
+    expect(steerZoom(0.7, -1, 1000, 2, 0.6, 5)).toBe(0.6);
+  });
+
+  it('누르지 않으면 그대로예요', () => {
+    expect(steerZoom(1.7, 0, 16, 2, 0.6, 5)).toBeCloseTo(1.7);
   });
 });

@@ -414,6 +414,15 @@ export function StageOverlay({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, close]);
 
+  // 이 층이 화면에 있는지. 수업을 옮기면 이 층이 통째로 내려가고 새 수업의 층이 올라와요.
+  const alive = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
   // 열리면 조작 카드로 초점을 옮기고, 닫히면 열기 전에 있던 곳(없어졌으면 그 부품의 카드나 점)으로 돌려줘요.
   const focusKey = inspecting?.focus;
   useEffect(() => {
@@ -427,6 +436,12 @@ export function StageOverlay({
       // 다른 부품으로 바꿔 보는 동안에는 초점을 옮기지 않아요.
       queueMicrotask(() => {
         if (document.getElementById('inspector')) return;
+        // 카드를 연 채 수업을 옮겼으면 초점을 건드리지 않아요. 새 수업에 이름이 같은 부품이 있어도
+        // 그 카드로 초점을 보내지 않아야, 옮긴 뒤의 Space가 그 카드를 여는 대신 스케치를 실행해요.
+        if (!alive.current) return;
+        // 닫히는 사이에 초점을 다른 곳에 뒀으면(보기 단추를 눌러 닫힘) 빼앗지 않아요.
+        const now = document.activeElement;
+        if (now && now !== document.body) return;
         const back = opener.current;
         const target =
           back instanceof HTMLElement && back.isConnected && back !== document.body

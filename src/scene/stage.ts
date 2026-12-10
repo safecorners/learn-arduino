@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createBoard, type Board } from './board';
 import { createCallout, createFrame } from './callout';
-import { ease, fitScale, fitZoom, insetShift, ndcToScreen } from './camera';
+import { ease, fitScale, fitZoom, insetShift, ndcToScreen, orbitY, steerZoom } from './camera';
 import { FX_LAYER, OutlinePass, type Backdrop } from './outlinePass';
 import { createBreadboard, type Breadboard } from './parts';
 import { Pointer } from './pointer';
@@ -29,6 +29,24 @@ const HOME_UP = HOME_DIRECTION.clone().cross(HOME_RIGHT).normalize();
 const CAMERA_DISTANCE = 800;
 /** 시점이 옮겨 가는 데 걸리는 시간(ms) */
 const FLIGHT_MS = 420;
+
+/**
+ * 키보드로 시점을 움직이는 빠르기. 누르고 있는 동안 화면을 그릴 때마다 흐른 시간만큼 움직여요.
+ * pan: 1초에 화면의 짧은 쪽의 몇 배를 옮기는지, turn: 1초에 도는 각도(라디안), zoom: 1초에 커지는 배수
+ */
+const STEER = { pan: 0.55, turn: Math.PI / 2, zoom: 2 } as const;
+
+/** 키보드로 시점을 움직이는 방향. 값은 -1, 0, 1이에요. */
+export interface Steer {
+  /** 보는 자리를 오른쪽(+), 왼쪽(−)으로 */
+  x: number;
+  /** 보는 자리를 위(+), 아래(−)로 */
+  y: number;
+  /** 화면을 왼쪽으로 끌 때의 방향(+), 오른쪽으로 끌 때의 방향(−)으로 돌려요. */
+  turn: number;
+  /** 확대(+), 축소(−) */
+  zoom: number;
+}
 
 /** 3D 화면에서 카드나 도구 막대, 패널 단추에 가려진 자리(px). 가장자리에서부터 잰 길이예요. */
 export interface Inset {
@@ -78,6 +96,8 @@ export class Stage {
   private view: StageView = 'bench';
   /** 옮겨 가는 중인 시점 */
   private flight: { from: Pose; to: Pose; start: number } | null = null;
+  /** 키보드로 움직이는 중인 방향. 누르고 있는 키가 없으면 null이에요. */
+  private steering: Steer | null = null;
   /** 카드에 가려진 자리(px). inset은 지금 값이고, insetGoal을 향해 조금씩 옮겨 가요. */
   private readonly inset = { left: 0, right: 0, top: 0, bottom: 0 };
   private readonly insetGoal = { left: 0, right: 0, top: 0, bottom: 0 };
@@ -298,6 +318,49 @@ export class Stage {
     this.fly({ target: box.getCenter(new THREE.Vector3()), direction, zoom }, true);
   }
 
+  /**
+   * 키보드로 시점을 움직여요. 방향을 주면 다시 부를 때까지 화면을 그릴 때마다 그쪽으로 움직이고, null이면 멈춰요.
+   * 마우스로 시점을 잡을 때처럼, 옮겨 가던 것(화면 초기화, 여기로 확대)은 멈춰요.
+   */
+  steer(input: Steer | null): void {
+    const moving = input !== null && (input.x !== 0 || input.y !== 0 || input.turn !== 0 || input.zoom !== 0);
+    this.steering = moving ? { ...input } : null;
+    if (moving) this.flight = null;
+  }
+
+  /** 키를 누르고 있으면 흐른 시간(ms)만큼 시점을 움직여요. */
+  private stepSteer(dt: number): void {
+    const steer = this.steering;
+    if (!steer || dt <= 0) return;
+    // 누르고 있는 동안에는 옮겨 가던 것(화면 초기화, 여기로 확대)보다 키가 먼저예요.
+    this.flight = null;
+    const { camera, controls } = this;
+    const seconds = dt / 1000;
+
+    if (steer.zoom) {
+      camera.zoom = steerZoom(camera.zoom, steer.zoom, dt, STEER.zoom, controls.minZoom, controls.maxZoom);
+      camera.updateProjectionMatrix();
+    }
+    if (steer.turn) {
+      // 보는 점을 지나는 세로축 둘레로 카메라를 돌려요. 내려다보는 각도는 그대로예요.
+      const offset = camera.position.clone().sub(controls.target);
+      const turned = orbitY(offset.x, offset.z, steer.turn * STEER.turn * seconds);
+      camera.position.set(controls.target.x + turned.x, camera.position.y, controls.target.z + turned.z);
+      camera.lookAt(controls.target);
+    }
+    if (steer.x || steer.y) {
+      // 화면에서 같은 빠르기로 보이게, 확대한 만큼 세계에서는 덜 옮겨요.
+      camera.updateMatrixWorld();
+      const perPx = (camera.right - camera.left) / this.width / camera.zoom;
+      const step = STEER.pan * Math.min(this.width, this.height) * perPx * seconds;
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+      const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+      const move = right.multiplyScalar(steer.x * step).addScaledVector(up, steer.y * step);
+      controls.target.add(move);
+      camera.position.add(move);
+    }
+  }
+
   /** 상자를 direction 쪽에서 볼 때 화면에 비치는 너비와 높이 (월드 단위) */
   private extent(box: THREE.Box3, direction: THREE.Vector3): { width: number; height: number } {
     const back = direction.clone().normalize();
@@ -468,6 +531,7 @@ export class Stage {
     this.last = now;
     this.onTick?.(now, dt);
     this.stepFlight(performance.now());
+    this.stepSteer(dt);
     this.stepInset();
     this.controls.update();
     // 그리기 전에 카메라 행렬을 맞춰 둬야 toScreen()이 이번 그림과 같은 자리를 돌려줘요.

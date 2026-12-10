@@ -45,3 +45,22 @@ export function insetShift(before: number, after: number, hidden: number): numbe
   if (sum <= 0) return 0;
   return ((before - after) * Math.min(1, hidden / sum)) / 2;
 }
+
+/**
+ * 세로축(y) 둘레로 돌려요. angle(라디안)이 양수면 위에서 볼 때 시계 반대 방향이에요
+ * (z축이 x축 쪽으로 가요). 높이(y)와 축까지의 거리는 그대로예요.
+ */
+export function orbitY(x: number, z: number, angle: number): { x: number; z: number } {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return { x: x * cos + z * sin, z: z * cos - x * sin };
+}
+
+/**
+ * 키를 누르고 있는 동안의 확대 배율: 1초에 rate배씩 커지고(direction이 음수면 작아지고), min~max를 벗어나지 않아요.
+ * dt: 흐른 시간(ms)
+ */
+export function steerZoom(zoom: number, direction: number, dt: number, rate: number, min: number, max: number): number {
+  const next = zoom * Math.pow(rate, (direction * dt) / 1000);
+  return Math.min(max, Math.max(min, next));
+}

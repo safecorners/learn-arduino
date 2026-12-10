@@ -1,13 +1,13 @@
-"use client";
+'use client';
 
-import { useEffect, useRef, type CSSProperties, type Ref } from "react";
-import { wireStart } from "@/circuit/pins";
-import type { Param, PartInfo, Value, Values, WireInfo } from "@/lessons/types";
-import { InlineText } from "../InlineText";
-import { ParamControl, revealParam } from "../ParamPanel";
-import { Icon } from "./Icon";
+import { useEffect, useRef, type CSSProperties, type Ref } from 'react';
+import { wireStart } from '@/circuit/pins';
+import type { Param, PartInfo, Value, Values, WireInfo } from '@/lessons/types';
+import { InlineText } from '../InlineText';
+import { ParamControl, revealParam } from '../ParamPanel';
+import { Icon } from './Icon';
 
-const wireColor = (color: string) => ({ "--wire": color }) as CSSProperties;
+const wireColor = (color: string) => ({ '--wire': color }) as CSSProperties;
 
 interface InspectorProps {
   part: PartInfo;
@@ -74,14 +74,7 @@ export function Inspector({
           <Icon name={part.icon} size={20} />
         </span>
         <h3 id="inspector-title">{part.name}</h3>
-        <button
-          type="button"
-          className="icon-button"
-          id="close-inspector"
-          aria-label="카드 닫기"
-          title="닫기 (Esc)"
-          onClick={onClose}
-        >
+        <button type="button" className="icon-button" id="close-inspector" aria-label="카드 닫기" title="닫기 (Esc)" onClick={onClose}>
           <span aria-hidden="true">✕</span>
         </button>
       </header>
@@ -97,11 +90,7 @@ export function Inspector({
           <div className="inspector-params" id="part-params">
             {params.map((param) => (
               <div key={param.key} className="param-row" data-param={param.key}>
-                <ParamControl
-                  param={param}
-                  value={values[param.key]}
-                  onChange={onChange}
-                />
+                <ParamControl param={param} value={values[param.key]} onChange={onChange} />
               </div>
             ))}
           </div>
@@ -137,17 +126,9 @@ export function Inspector({
         {connector ? (
           <figure className="connector">
             <figcaption>{connector.title}</figcaption>
-            <div
-              className="plug"
-              role="img"
-              aria-label={`왼쪽부터 ${connector.pins.map((pin) => pin.label).join(", ")}`}
-            >
+            <div className="plug" role="img" aria-label={`왼쪽부터 ${connector.pins.map((pin) => pin.label).join(', ')}`}>
               {connector.pins.map((pin) => (
-                <span
-                  key={pin.label}
-                  className="plug-pin"
-                  style={wireColor(pin.color)}
-                >
+                <span key={pin.label} className="plug-pin" style={wireColor(pin.color)}>
                   <i className="plug-wire" />
                   <i className="plug-hole" />
                   <span className="plug-label">{pin.label}</span>
@@ -161,33 +142,18 @@ export function Inspector({
       {onZoom || params.length || running !== null ? (
         <footer className="inspector-actions">
           {onZoom ? (
-            <button
-              type="button"
-              className="ghost"
-              id="zoom-part"
-              onClick={onZoom}
-            >
+            <button type="button" className="ghost" id="zoom-part" onClick={onZoom}>
               여기로 확대
             </button>
           ) : null}
           {params.length ? (
-            <button
-              type="button"
-              className="ghost"
-              id="reset-part"
-              onClick={onReset}
-            >
+            <button type="button" className="ghost" id="reset-part" onClick={onReset}>
               기본값
             </button>
           ) : null}
           {running !== null ? (
-            <button
-              type="button"
-              className={running ? "primary is-running" : "primary"}
-              id="run-from-part"
-              onClick={onToggleRun}
-            >
-              {running ? "■ 멈춤" : "▶ 실행해서 보기"}
+            <button type="button" className={running ? 'primary is-running' : 'primary'} id="run-from-part" onClick={onToggleRun}>
+              {running ? '■ 멈춤' : '▶ 실행해서 보기'}
             </button>
           ) : null}
         </footer>

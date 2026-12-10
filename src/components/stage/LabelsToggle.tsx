@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import { LABEL_MODES, type LabelMode } from "@/lib/labels";
+import { LABEL_MODES, type LabelMode } from '@/lib/labels';
 
 interface LabelsToggleProps {
   mode: LabelMode;
@@ -19,15 +19,8 @@ export function LabelsToggle({ mode, hasWires, onChange }: LabelsToggleProps) {
       <span className="labels-caption" id="labels-caption" aria-hidden="true">
         이름표
       </span>
-      <div
-        className="view-toggle labels-toggle"
-        role="radiogroup"
-        aria-labelledby="labels-caption"
-        id="labels-toggle"
-      >
-        {LABEL_MODES.filter(
-          (option) => hasWires || option.mode !== "wires",
-        ).map((option) => (
+      <div className="view-toggle labels-toggle" role="radiogroup" aria-labelledby="labels-caption" id="labels-toggle">
+        {LABEL_MODES.filter((option) => hasWires || option.mode !== 'wires').map((option) => (
           <button
             key={option.mode}
             type="button"

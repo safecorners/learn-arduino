@@ -26,8 +26,8 @@ export const pwmBreathe = circuitLesson({
   ],
   source: { day: 3, step: 'breathe', file: 'pwm_breathe.ino' },
   params: [
-    { key: 'upMs', label: '밝아질 때 기다리는 시간', type: 'range', min: 5, max: 100, step: 5, value: 20, unit: 'ms' },
-    { key: 'downMs', label: '어두워질 때 기다리는 시간', type: 'range', min: 5, max: 100, step: 5, value: 20, unit: 'ms' },
+    { key: 'upMs', label: '밝아질 때 기다리는 시간', pair: 'lamp', type: 'range', min: 5, max: 100, step: 5, value: 20, unit: 'ms' },
+    { key: 'downMs', label: '어두워질 때 기다리는 시간', pair: 'lamp', type: 'range', min: 5, max: 100, step: 5, value: 20, unit: 'ms' },
   ],
   code: `// 3일차: 서서히 밝아졌다 어두워지는 LED
 // 신호등 모듈 R-D11, GND-GND

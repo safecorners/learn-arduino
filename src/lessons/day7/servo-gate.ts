@@ -7,6 +7,7 @@ import { angleParam, servoParts, writeServo } from './servo-circuit';
 /** 차단기를 여는 기준 거리. 원본은 30cm를 시작용 예시로 둬요. */
 const THRESHOLD: Param = {
   key: 'thresholdDistance',
+  pair: 'servo',
   label: '기준 거리 thresholdDistance',
   type: 'range',
   min: 5,
@@ -19,6 +20,7 @@ const THRESHOLD: Param = {
 /** 조건식의 부등호. 원본은 `<`를 `<=`로 바꾸면 경계에서 어떻게 달라질지 물어요. */
 const GATE_COMPARE: Param = {
   key: 'compare',
+  pair: 'servo',
   label: '조건식의 부등호',
   type: 'choice',
   value: 'lt',

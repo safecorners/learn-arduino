@@ -17,6 +17,12 @@ interface ParamBase {
    * 없으면 스케치를 바꾸는 값이라 수업 패널의 "스케치 값"에 놓여요.
    */
   on?: string;
+  /**
+   * 이 스케치 값과 짝인 부품의 id (예: 깜빡이는 간격 → lamp). 값은 "스케치 값"에 그대로 있고,
+   * 그 부품의 조작 카드에도 같은 조절기가 보여요. 보기에 따라 부품이 달라지면 여럿을 적고, 화면에 있는 첫 부품에 놓여요.
+   * on과 함께 적지 않아요.
+   */
+  pair?: string | readonly string[];
 }
 
 export interface RangeParam extends ParamBase {

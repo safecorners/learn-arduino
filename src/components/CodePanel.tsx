@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import type { Lesson, Values } from '@/lessons/types';
+import { followsChange, type ChangedFrom } from '@/lib/controls';
 import { fill, parseSketch, resolveChoices, templateValues } from '@/lib/sketch';
 import { useStore, type Store } from '@/lib/store';
 
@@ -17,6 +18,17 @@ export interface Flash {
   seq: number;
   /** 값이 바뀌면서 내용이 달라진 줄 번호(0부터) */
   newLines: number[];
+  /** 바꾼 곳: 수업 패널의 조절기(panel), 3D 화면 위 조작 카드의 조절기(card) */
+  from: ChangedFrom;
+}
+
+/** el이나 그 조상 가운데 페이지와 따로 스크롤되는 영역(넓은 배치의 수업 패널)이 있는지 */
+function hasOwnScroller(el: Element | null): boolean {
+  for (let node = el; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) return true;
+  }
+  return false;
 }
 
 interface CodePanelProps {
@@ -49,7 +61,10 @@ export function CodePanel({ lesson, values, flash, active, onParamClick }: CodeP
     if (!flash) return;
     const el = root.current;
     const target = el?.querySelector('.code-param.is-flash') ?? el?.querySelector('.line.is-new');
-    target?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (!el || !target) return;
+    // 조작 카드에서 바꿨는데 코드가 페이지와 함께 스크롤되는 배치(좁은 화면)라면 옮기지 않아요. 코드의 줄은 강조만 돼요.
+    if (!followsChange(flash.from, hasOwnScroller(el))) return;
+    target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [flash]);
 
   let flashed = false; // 같은 값이 여러 번 나오면 첫 번째 버튼만 깜빡여요.

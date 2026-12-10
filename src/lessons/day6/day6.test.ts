@@ -105,8 +105,12 @@ describe('6일차 묶음', () => {
       for (const view of viewsOf(lesson)) {
         const ids = partsOf(lesson, view).map((part) => part.id);
         const controls = routeParams(lesson, defaults(lesson), view, ids);
-        expect(controls.byPart.button.map((p) => p.key)).toEqual(['pressed', 'bounceMs']);
+        // 버튼만 조작하는 값이 먼저, 버튼과 짝인 스케치 값(눌림값, 디바운싱 시간)이 뒤에 와요.
+        const card = controls.byPart.button.map((p) => p.key);
+        expect(card.slice(0, 2)).toEqual(['pressed', 'bounceMs']);
+        expect(card.slice(2)).toEqual(lesson === buttonToggleEdge ? ['pressedLevel'] : ['pressedLevel', 'debounceMs']);
         expect(controls.sketch.map((p) => p.key)).not.toContain('pressed');
+        expect(controls.sketch.map((p) => p.key)).toEqual(card.slice(2));
       }
     }
     // 첫 수업의 버튼은 튀지 않아요.

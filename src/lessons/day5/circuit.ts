@@ -27,6 +27,7 @@ export const streetlightCircuit = (): StreetlightCircuit => ({
 /** 어둠을 판단하는 기준값. 스케치의 `const int threshold`가 돼요. */
 export const THRESHOLD: Param = {
   key: 'threshold',
+  pair: 'lamp',
   label: '기준값 threshold',
   type: 'range',
   min: 0,
@@ -38,6 +39,7 @@ export const THRESHOLD: Param = {
 /** 조건식의 부등호. 고른 기호가 스케치의 `if (lightValue ? threshold)`에 들어가요. */
 export const COMPARE: Param = {
   key: 'compare',
+  pair: 'lamp',
   label: '조건식의 부등호',
   type: 'choice',
   value: 'lt',
@@ -60,6 +62,7 @@ export const COMPARE: Param = {
 /** 원본 스케치는 0.1초마다 읽어요. 늘리면 실행 줄을 따라가기 쉬워요. */
 export const INTERVAL: Param = {
   key: 'intervalMs',
+  pair: 'sensor',
   label: '읽는 간격',
   type: 'range',
   min: 100,

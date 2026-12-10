@@ -41,7 +41,7 @@ function planOf(values: Values): Values {
 }
 
 const time = (key: string, label: string, value: number) =>
-  ({ key, label, type: 'range', min: 500, max: 5000, step: 500, value, unit: 'ms' }) as const;
+  ({ key, label, pair: 'lamp', type: 'range', min: 500, max: 5000, step: 500, value, unit: 'ms' }) as const;
 
 /**
  * 2일차 셋째 단계: 순서와 시간을 먼저 정하고 그대로 스케치를 만들어요.
@@ -90,6 +90,7 @@ export const trafficPattern = circuitLesson({
     },
     {
       key: 'restMs',
+      pair: 'lamp',
       label: '쉬는 시간',
       type: 'range',
       min: 500,

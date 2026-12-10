@@ -183,14 +183,15 @@ describe('parking-light: 거리에 따라 바뀌는 주차 신호등', () => {
     expect(checkBreadboard(parkingLight.circuit)).toEqual([]);
   });
 
-  it('부품 카드는 보드, 신호등, 센서이고, 기준 거리는 스케치 값에, 책과 온도는 센서의 조작 카드에 놓여요', () => {
+  it('부품 카드는 보드, 신호등, 센서이고, 기준 거리는 스케치 값과 신호등의 카드에, 책과 온도는 센서의 조작 카드에 놓여요', () => {
     expect(stageViewOf(parkingLight, 'module')).toBe('direct');
     expect(stageViewOf(parkingLight, 'breadboard')).toBe('bench');
     expect(partsOf(parkingLight, 'module').map((part) => part.id)).toEqual(['board', 'lamp', 'sonar']);
     expect(partsOf(parkingLight, 'breadboard').map((part) => part.id)).toEqual(['board', 'breadboard', 'lamp', 'sonar']);
     const routed = routeParams(parkingLight, defaults(parkingLight), 'module', ['board', 'lamp', 'sonar']);
     expect(routed.sketch.map((param) => param.key)).toEqual(['nearDistance', 'farDistance', 'intervalMs']);
-    expect(routed.byPart.sonar.map((param) => param.key)).toEqual(['distance', 'target', 'temperature']);
-    expect(routed.byPart.lamp ?? []).toEqual([]);
+    // 측정 간격은 재는 부품(센서)에, 두 기준 거리는 반응하는 부품(신호등)에 함께 보여요.
+    expect(routed.byPart.sonar.map((param) => param.key)).toEqual(['distance', 'target', 'temperature', 'intervalMs']);
+    expect(routed.byPart.lamp.map((param) => param.key)).toEqual(['nearDistance', 'farDistance']);
   });
 });

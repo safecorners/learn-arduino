@@ -28,7 +28,7 @@ export const buttonToggleDebounce = circuitLesson({
   source: { day: 6, step: 'debounce', file: 'button_toggle_debounce.ino' },
   params: [
     PRESSED_LEVEL,
-    { key: 'debounceMs', label: '디바운싱 시간 debounceTime', type: 'range', min: 0, max: 100, step: 5, value: 30, unit: 'ms' },
+    { key: 'debounceMs', label: '디바운싱 시간 debounceTime', pair: 'button', type: 'range', min: 0, max: 100, step: 5, value: 30, unit: 'ms' },
     PRESS,
     BOUNCE,
   ],

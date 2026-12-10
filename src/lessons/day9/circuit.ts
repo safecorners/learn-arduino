@@ -15,6 +15,7 @@ export const BUTTON_PIN = 'D7';
 /** 같은 값이 이 시간 동안 유지되어야 버튼의 상태로 확정해요 (스케치의 debounceTime) */
 export const DEBOUNCE: RangeParam = {
   key: 'debounceMs',
+  pair: 'button',
   label: '디바운싱 시간 debounceTime',
   type: 'range',
   min: 0,
@@ -27,6 +28,7 @@ export const DEBOUNCE: RangeParam = {
 /** 문이 열려 있는 시간 (스케치의 openDuration) */
 export const OPEN_DURATION: RangeParam = {
   key: 'openDuration',
+  pair: 'servo',
   label: '열려 있는 시간 openDuration',
   type: 'range',
   min: 1000,

@@ -44,8 +44,8 @@ export const blink = circuitLesson({
   ],
   source: { day: 1, step: 'tempo', file: 'blink_timing.ino' },
   params: [
-    { key: 'onMs', label: '켜져 있는 시간', type: 'range', min: 50, max: 2000, step: 50, value: 200, unit: 'ms' },
-    { key: 'offMs', label: '꺼져 있는 시간', type: 'range', min: 50, max: 2000, step: 50, value: 800, unit: 'ms' },
+    { key: 'onMs', label: '켜져 있는 시간', pair: ['led', 'board-led'], type: 'range', min: 50, max: 2000, step: 50, value: 200, unit: 'ms' },
+    { key: 'offMs', label: '꺼져 있는 시간', pair: ['led', 'board-led'], type: 'range', min: 50, max: 2000, step: 50, value: 800, unit: 'ms' },
     color,
   ],
   // 주석에 적는 초 단위 시간은 값에서 만들어요.

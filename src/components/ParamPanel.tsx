@@ -39,15 +39,25 @@ export function ParamPanel({ params, values, onChange }: ParamPanelProps) {
   );
 }
 
+/** 조절기가 놓인 자리: 수업 패널(스케치 값, 측정 기록, 전이도 판)이나 부품의 조작 카드 */
+type ParamScope = 'panel' | 'card';
+
+/**
+ * 조절기의 DOM id. 부품과 짝인 스케치 값은 수업 패널과 조작 카드에 함께 보여서 자리에 따라 나눠요.
+ * 수업 패널은 `param-<key>`, 조작 카드는 `card-param-<key>`예요.
+ */
+const paramId = (key: string, scope: ParamScope = 'panel') => (scope === 'card' ? `card-param-${key}` : `param-${key}`);
+
 interface ParamControlProps {
   param: Param;
   value: Value;
   onChange(key: string, value: Value): void;
+  scope?: ParamScope;
 }
 
 /** 값 하나의 조절기. 수업 패널의 "스케치 값"과 3D 화면의 조작 카드가 함께 써요. */
-export function ParamControl({ param, value, onChange }: ParamControlProps) {
-  const id = `param-${param.key}`;
+export function ParamControl({ param, value, onChange, scope }: ParamControlProps) {
+  const id = paramId(param.key, scope);
 
   if (param.type === 'range') {
     return (
@@ -76,7 +86,7 @@ export function ParamControl({ param, value, onChange }: ParamControlProps) {
     );
   }
 
-  if (param.type === 'hold') return <HoldControl param={param} held={Boolean(value)} onChange={onChange} />;
+  if (param.type === 'hold') return <HoldControl id={id} param={param} held={Boolean(value)} onChange={onChange} />;
 
   const note = param.options.find((o) => o.value === value)?.note;
   return (
@@ -104,6 +114,7 @@ export function ParamControl({ param, value, onChange }: ParamControlProps) {
 }
 
 interface HoldControlProps {
+  id: string;
   param: HoldParam;
   held: boolean;
   onChange(key: string, value: Value): void;
@@ -113,8 +124,7 @@ interface HoldControlProps {
  * 누르고 있는 동안만 눌리는 단추예요 (버튼 부품).
  * 포인터는 누른 채 단추 밖으로 나가도 떼기 전까지 눌려 있고, 키보드는 스페이스나 엔터를 누르고 있는 동안이에요.
  */
-function HoldControl({ param, held, onChange }: HoldControlProps) {
-  const id = `param-${param.key}`;
+function HoldControl({ id, param, held, onChange }: HoldControlProps) {
   const press = () => onChange(param.key, true);
   const release = () => onChange(param.key, false);
   const isPressKey = (key: string) => key === ' ' || key === 'Enter';

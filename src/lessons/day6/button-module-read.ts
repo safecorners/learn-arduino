@@ -28,7 +28,7 @@ export const buttonModuleRead = circuitLesson({
   params: [
     // 접점 튐(bounceMs)은 넣지 않아서 이 수업의 버튼은 튀지 않아요. 접점 튐은 다음 수업에서 만나요.
     PRESS,
-    { key: 'intervalMs', label: '읽는 간격', type: 'range', min: 100, max: 1000, step: 50, value: 100, unit: 'ms' },
+    { key: 'intervalMs', label: '읽는 간격', pair: 'button', type: 'range', min: 100, max: 1000, step: 50, value: 100, unit: 'ms' },
   ],
   code: `// 실제 6일차 1단계: 버튼 모듈의 평상시 값과 눌림값 확인
 // 회로: 버튼 모듈 S-D7, VCC-5V, GND-GND

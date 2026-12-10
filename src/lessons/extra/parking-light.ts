@@ -18,6 +18,7 @@ import { circuitLesson, type Param, type Values } from '../types';
 /** 빨간불의 기준 거리. 측정값이 이보다 작으면 빨강이에요. */
 const NEAR: Param = {
   key: 'nearDistance',
+  pair: 'lamp',
   label: '빨강 기준 nearDistance',
   type: 'range',
   min: 5,
@@ -30,6 +31,7 @@ const NEAR: Param = {
 /** 노란불의 기준 거리. 측정값이 이보다 작으면 노랑, 아니면 초록이에요. */
 const FAR: Param = {
   key: 'farDistance',
+  pair: 'lamp',
   label: '노랑 기준 farDistance',
   type: 'range',
   min: 10,

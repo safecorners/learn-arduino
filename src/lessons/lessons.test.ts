@@ -8,6 +8,7 @@ import { planWiring } from '@/circuit/plan';
 import { createRuntime } from '@/circuit/runtime';
 import { recordIO } from '@/circuit/testing';
 import { panelsOf, partsOf, viewsOf, wiringOf } from '@/circuit/views';
+import { panelKeys, resetValues, routeParams } from '@/lib/controls';
 import { isComplete, progressOf } from '@/lib/progress';
 import { sketchLines, sketchSource, templateValues } from '@/lib/sketch';
 import { isRail } from '@/scene/grid';
@@ -363,5 +364,194 @@ describe('실행', () => {
   it.each(each(runnable))('%s: 스케치가 다루는 핀만 화면에 나와요', (_id, lesson) => {
     const used = new Set(viewsOf(lesson).flatMap((view) => planWiring(lesson.circuit, view).wires.map((wire) => wire.pin)));
     for (const { name } of run(lesson, 5_000).pins) expect(used, name).toContain(name);
+  });
+});
+
+/**
+ * 부품과 짝인 스케치 값: 수업 → 부품 → 값. 그 부품의 조작 카드에도 보여요.
+ * 부품이 하는 일을 정하는 값과 그 신호의 상수는 그 부품에, 읽는 간격은 재는 부품에, 기준값과 부등호는 반응하는 부품에 둬요.
+ */
+const PAIRS: Record<string, Record<string, string[]>> = {
+  meet: { 'board-led': ['interval'] },
+  // 모듈 보기에서는 L LED, 브레드보드 보기에서는 꽂은 LED
+  blink: { 'board-led': ['onMs', 'offMs'], led: ['onMs', 'offMs'] },
+  'traffic-red-blink': { lamp: ['onMs', 'offMs'] },
+  'traffic-sequence': { lamp: ['redMs', 'greenMs', 'yellowMs'] },
+  'traffic-pattern': { lamp: ['redMs', 'greenMs', 'yellowMs', 'restMs'] },
+  'pwm-brightness': { lamp: ['brightness'] },
+  'pwm-fade-up': { lamp: ['stepMs', 'pauseMs'] },
+  'pwm-breathe': { lamp: ['upMs', 'downMs'] },
+  'light-sensor-read': { sensor: ['intervalMs'] },
+  'light-measure': { sensor: ['intervalMs'] },
+  'smart-light-measure': { sensor: ['intervalMs'] },
+  'smart-light-condition': { lamp: ['threshold', 'compare'], sensor: ['intervalMs'] },
+  'smart-streetlight': { lamp: ['threshold', 'compare'], sensor: ['intervalMs'] },
+  'button-module-read': { button: ['intervalMs'] },
+  'button-toggle-edge': { button: ['pressedLevel'] },
+  'button-toggle-debounce': { button: ['pressedLevel', 'debounceMs'] },
+  'millis-interval-blink': { lamp: ['interval'] },
+  sonar: { sonar: ['intervalMs'] },
+  'active-buzzer': { buzzer: ['buzzerOn', 'soundTime', 'pauseTime'] },
+  'parking-alarm': { buzzer: ['alarmDistance', 'compare', 'buzzerOn'], sonar: ['intervalMs'] },
+  servo: { servo: ['minAngle', 'centerAngle', 'maxAngle', 'holdMs'] },
+  'light-servo-map': { sensor: ['lightMin', 'lightMax', 'intervalMs'], servo: ['minAngle', 'maxAngle'] },
+  'servo-gate': { servo: ['thresholdDistance', 'compare', 'closedAngle', 'openAngle'], sonar: ['intervalMs'] },
+  'millis-concept': { clock: ['changedAt', 'wait'] },
+  'millis-traffic-red': { lamp: ['interval'] },
+  'millis-traffic-independent': { lamp: ['redInterval', 'yellowInterval', 'greenInterval'] },
+  'door-button-debounce': { button: ['pressedLevel', 'debounceMs'] },
+  'door-basic': { button: ['pressedLevel', 'debounceMs'], servo: ['closedAngle', 'openAngle', 'openDuration'] },
+  'door-extend': { button: ['pressedLevel', 'debounceMs'], servo: ['closedAngle', 'openAngle', 'openDuration'] },
+  knob: { led: ['threshold'] },
+  'parking-light': { lamp: ['nearDistance', 'farDistance'], sonar: ['intervalMs'] },
+};
+
+/** 조작 카드에 두지 않는 스케치 값: 코드의 짜임을 고르는 값, 짝인 부품이 화면에 없는 값 */
+const PANEL_ONLY: Record<string, string[]> = {
+  'traffic-sequence': ['greenOff'],
+  'traffic-pattern': ['order', 'rest'],
+  'light-servo-map': ['mapTo'],
+  knob: ['mode'],
+  'millis-elapsed-time': ['interval', 'printMs'],
+  'door-states': ['rule', 'state', 'event'],
+};
+
+describe('부품과 짝인 스케치 값', () => {
+  const viewsFor = (lesson: Lesson) => (viewsOf(lesson).length ? viewsOf(lesson) : [undefined]);
+  const idsOf = (lesson: Lesson, view: ReturnType<typeof viewsFor>[number]) => [...partsOf(lesson, view).map((part) => part.id), ...panelsOf(lesson)];
+  /** 조건이 붙은 값(showIf)도 모두 보이게 한 값 */
+  const allShown = (lesson: Lesson) => ({
+    ...defaults(lesson),
+    ...Object.fromEntries(lesson.params.flatMap((param) => (param.showIf ? [[param.showIf.key, param.showIf.value]] : []))),
+  });
+  const pairsOf = (param: Lesson['params'][number]) => (param.pair === undefined ? [] : typeof param.pair === 'string' ? [param.pair] : param.pair);
+
+  it('짝으로 적은 부품은 그 수업의 어느 보기에든 있어요', () => {
+    for (const lesson of lessons) {
+      const everywhere = new Set(viewsFor(lesson).flatMap((view) => idsOf(lesson, view)));
+      for (const param of lesson.params) {
+        for (const part of pairsOf(param)) expect(everywhere.has(part), `${lesson.id}.${param.key} → ${part}`).toBe(true);
+      }
+    }
+  });
+
+  it('부품만 조작하는 값(on)에는 짝을 적지 않아요', () => {
+    for (const lesson of lessons) {
+      for (const param of lesson.params) expect(param.on !== undefined && param.pair !== undefined, `${lesson.id}.${param.key}`).toBe(false);
+    }
+  });
+
+  it('짝인 값은 보기마다 그 부품의 조작 카드와 "스케치 값"에 함께 놓여요', () => {
+    for (const lesson of lessons) {
+      const wanted = PAIRS[lesson.id] ?? {};
+      for (const view of viewsFor(lesson)) {
+        const ids = idsOf(lesson, view);
+        const placed = routeParams(lesson, allShown(lesson), view, ids);
+        const sketch = new Set([...placed.sketch, ...placed.measure].map((param) => param.key));
+        const actual = Object.fromEntries(
+          Object.entries(placed.byPart)
+            .map(([part, list]) => [part, list.filter((param) => param.pair !== undefined).map((param) => param.key)] as const)
+            .filter(([, list]) => list.length),
+        );
+        const expected = Object.fromEntries(Object.entries(wanted).filter(([part]) => ids.includes(part)));
+        expect(actual, `${lesson.id} (${view ?? '보기 없음'})`).toEqual(expected);
+        for (const list of Object.values(actual)) for (const key of list) expect(sketch.has(key), `${lesson.id}.${key}`).toBe(true);
+        // 한 값의 조절기는 조작 카드 한 곳에만 있어요.
+        const inCards = Object.values(placed.byPart).flatMap((list) => list.map((param) => param.key));
+        expect(new Set(inCards).size, lesson.id).toBe(inCards.length);
+      }
+    }
+  });
+
+  it('표에 적은 부품은 모두 어느 보기에서든 쓰여요', () => {
+    for (const [id, parts] of Object.entries(PAIRS)) {
+      const lesson = lessons.find((one) => one.id === id);
+      expect(lesson, id).toBeDefined();
+      const everywhere = new Set(viewsFor(lesson!).flatMap((view) => idsOf(lesson!, view)));
+      for (const part of Object.keys(parts)) expect(everywhere.has(part), `${id} → ${part}`).toBe(true);
+    }
+  });
+
+  it('코드의 짜임을 고르는 값과 보드만 있는 수업의 값은 조작 카드에 두지 않아요', () => {
+    for (const [id, keys] of Object.entries(PANEL_ONLY)) {
+      const lesson = lessons.find((one) => one.id === id)!;
+      for (const view of viewsFor(lesson)) {
+        const placed = routeParams(lesson, allShown(lesson), view, idsOf(lesson, view));
+        const inCards = Object.entries(placed.byPart)
+          .filter(([part]) => !panelsOf(lesson).includes(part))
+          .flatMap(([, list]) => list.map((param) => param.key));
+        for (const key of keys) {
+          expect(lesson.params.some((param) => param.key === key), `${id}.${key}`).toBe(true);
+          expect(inCards, `${id}.${key}`).not.toContain(key);
+        }
+      }
+    }
+  });
+
+  it('3D 화면을 쓸 수 없으면 모든 값이 수업 패널에 한 번씩만 나와요', () => {
+    for (const lesson of lessons) {
+      for (const view of viewsFor(lesson)) {
+        const placed = routeParams(lesson, allShown(lesson), view, null);
+        expect(placed.byPart, lesson.id).toEqual({});
+        const shown = [...placed.sketch, ...placed.measure].map((param) => param.key);
+        expect(new Set(shown).size, lesson.id).toBe(shown.length);
+      }
+    }
+  });
+
+  it('맞물린 값(constrain)은 기본값끼리 어긋나지 않아요', () => {
+    for (const lesson of lessons) {
+      if (!lesson.constrain) continue;
+      for (const param of lesson.params) {
+        const next = defaults(lesson);
+        lesson.constrain(next, param.key);
+        expect(next, `${lesson.id}: ${param.key}`).toEqual(defaults(lesson));
+      }
+    }
+  });
+
+  it('값이 맞물린 수업에서도 "기본값"은 어떤 상태에서든 그 자리의 값을 모두 기본값으로 되돌려요', () => {
+    // 늘 같은 순서로 나오는 난수 (실패하면 다시 돌려도 같은 경우가 나와요)
+    let seed = 20261211;
+    const random = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+    const pick = <T,>(list: readonly T[]) => list[Math.floor(random() * list.length)];
+    /** 사용자가 조절기를 이리저리 움직인 뒤의 값: 값마다 아무 값이나 고르고, 바꿀 때마다 맞물림을 거쳐요. */
+    const anyState = (lesson: Lesson) => {
+      const state = defaults(lesson);
+      for (let turn = 0; turn < 12; turn++) {
+        const param = pick(lesson.params);
+        if (param.type === 'range') state[param.key] = param.min + Math.round((random() * (param.max - param.min)) / param.step) * param.step;
+        else if (param.type === 'choice') state[param.key] = pick(param.options).value;
+        else continue;
+        lesson.constrain?.(state, param.key);
+      }
+      return state;
+    };
+    let tried = 0;
+    for (const lesson of lessons) {
+      if (!lesson.constrain) continue;
+      const base = defaults(lesson);
+      for (const view of viewsFor(lesson)) {
+        const placed = routeParams(lesson, allShown(lesson), view, idsOf(lesson, view));
+        // 조작 카드마다의 "기본값"과 "스케치 값"의 "기본값"
+        const spots = [...Object.entries(placed.byPart).map(([part, list]) => [part, list.map((param) => param.key)] as const), ['스케치 값', panelKeys(lesson, placed)] as const];
+        for (const [spot, keys] of spots) {
+          for (let round = 0; round < 40; round++) {
+            const from = anyState(lesson);
+            const next = resetValues(lesson, from, keys);
+            for (const key of keys) expect(next[key], `${lesson.id} [${view}] ${spot}의 ${key}, 시작 ${JSON.stringify(from)}`).toBe(base[key]);
+            // 되돌리지 않은 값과도 어긋나지 않아요: 어느 값으로 맞물림을 다시 걸어도 그대로예요.
+            for (const param of lesson.params) {
+              const again = { ...next };
+              lesson.constrain(again, param.key);
+              expect(again, `${lesson.id} [${view}] ${spot}을 되돌린 뒤 ${param.key}, 시작 ${JSON.stringify(from)}`).toEqual(next);
+            }
+            tried++;
+          }
+        }
+      }
+    }
+    // millis-concept, light-servo-map, servo, parking-light가 들어 있어요.
+    expect(tried).toBeGreaterThan(400);
   });
 });

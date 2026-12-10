@@ -28,8 +28,8 @@ export const activeBuzzer = circuitLesson({
   source: { day: 7, step: 'sound', file: 'active_buzzer.ino' },
   params: [
     BUZZER_ON,
-    { key: 'soundTime', label: '울리는 시간 soundTime', type: 'range', min: 50, max: 1000, step: 50, value: 300, unit: 'ms' },
-    { key: 'pauseTime', label: '쉬는 시간 pauseTime', type: 'range', min: 100, max: 2000, step: 100, value: 700, unit: 'ms' },
+    { key: 'soundTime', label: '울리는 시간 soundTime', pair: 'buzzer', type: 'range', min: 50, max: 1000, step: 50, value: 300, unit: 'ms' },
+    { key: 'pauseTime', label: '쉬는 시간 pauseTime', pair: 'buzzer', type: 'range', min: 100, max: 2000, step: 100, value: 700, unit: 'ms' },
     BUZZER_ACTIVE,
   ],
   derive: (v) => ({ buzzerOff: buzzerOff(v) }),

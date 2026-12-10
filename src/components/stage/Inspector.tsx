@@ -11,7 +11,7 @@ const wireColor = (color: string) => ({ '--wire': color }) as CSSProperties;
 
 interface InspectorProps {
   part: PartInfo;
-  /** 이 부품을 조작하는 값 */
+  /** 이 부품을 조작하는 값과, 이 부품과 짝인 스케치 값 */
   params: readonly Param[];
   values: Values;
   /** 이 부품에 닿는 전선 */
@@ -33,7 +33,7 @@ interface InspectorProps {
 }
 
 /**
- * 조작 카드: 3D 화면에서 고른 부품의 설명, 그 부품을 조작하는 값, 그 부품에 닿는 전선을 보여 줘요.
+ * 조작 카드: 3D 화면에서 고른 부품의 설명, 그 부품을 조작하는 값과 그 부품과 짝인 스케치 값, 그 부품에 닿는 전선을 보여 줘요.
  * 화면을 막지 않는 대화상자라서, 떠 있는 동안에도 3D 화면과 수업 패널을 쓸 수 있어요.
  */
 export function Inspector({
@@ -90,7 +90,7 @@ export function Inspector({
           <div className="inspector-params" id="part-params">
             {params.map((param) => (
               <div key={param.key} className="param-row" data-param={param.key}>
-                <ParamControl param={param} value={values[param.key]} onChange={onChange} />
+                <ParamControl param={param} value={values[param.key]} onChange={onChange} scope="card" />
               </div>
             ))}
           </div>

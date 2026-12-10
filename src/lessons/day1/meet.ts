@@ -38,7 +38,7 @@ export const meet: SceneLesson = {
     BOARD_PARTS.reset,
   ],
   params: [
-    { key: 'interval', label: '깜빡임 간격', type: 'range', min: 100, max: 2000, step: 100, value: 1000, unit: 'ms' },
+    { key: 'interval', label: '깜빡임 간격', pair: 'board-led', type: 'range', min: 100, max: 2000, step: 100, value: 1000, unit: 'ms' },
   ],
   code: `// 1일차: 보드에 내장된 L 표시 LED 깜빡이기
 void setup() {

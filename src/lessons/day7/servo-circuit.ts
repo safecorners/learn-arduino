@@ -13,10 +13,11 @@ export const servoParts = (range: [string, string]): { battery: DeviceSpec<null>
   servo: servo({ sig: SERVO_PIN }, { range }),
 });
 
-/** 각도를 담는 스케치 값 (0~180°, 5°씩) */
+/** 각도를 담는 스케치 값 (0~180°, 5°씩). 서보가 가는 각도라서 서보의 조작 카드에도 보여요. */
 export const angleParam = (key: string, label: string, value: number, { min = 0, max = 180 } = {}): Param => ({
   key,
   label,
+  pair: 'servo',
   type: 'range',
   min,
   max,

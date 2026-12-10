@@ -16,7 +16,7 @@ import {
   type Value,
   type Values,
 } from '@/lessons/types';
-import { routeParams } from '@/lib/controls';
+import { panelKeys, resetValues, routeParams } from '@/lib/controls';
 import type { LabelMode } from '@/lib/labels';
 import { addSample, NO_RECORD, type MeasureRecord } from '@/lib/measure';
 import { savedValues, usePersistent } from '@/lib/persist';
@@ -72,12 +72,7 @@ function useLessonValues(lesson: Lesson) {
 
   /** 적어 준 값만 기본값으로 되돌려요. 조작 카드와 스케치 값이 각자 자기 값을 되돌려요. */
   function reset(keys: readonly string[]): void {
-    const base = defaults(lesson);
-    const next = { ...values };
-    for (const key of keys) {
-      next[key] = base[key];
-      lesson.constrain?.(next, key);
-    }
+    const next = resetValues(lesson, values, keys);
     savedValues.set({
       ...savedValues.get(),
       [lesson.id]: Object.fromEntries(Object.entries(next).filter(([name]) => !holds.has(name))),
@@ -243,14 +238,14 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
     current.rig.setValues(values, key);
   }, [values]);
 
-  function handleChange(key: string, value: Value) {
+  function handleChange(key: string, value: Value, from: Flash['from'] = 'panel') {
     changed.current = key;
     // 누르는 값(버튼)은 스케치를 바꾸지 않아요.
     if (isHold(key)) return hold(key, value);
     const before = new Set(sketchLines(lesson, values));
     const after = sketchLines(lesson, setValue(key, value));
     const newLines = after.flatMap((text, i) => (before.has(text) ? [] : [i]));
-    setFlash((now) => ({ key, seq: (now?.seq ?? 0) + 1, newLines }));
+    setFlash((now) => ({ key, seq: (now?.seq ?? 0) + 1, newLines, from }));
   }
 
   function handleReset(keys: readonly string[]) {
@@ -258,9 +253,13 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
     setFlash(null);
   }
 
-  /** 코드의 값 단추를 누르면 그 값의 조절기가 있는 곳(조작 카드, 스케치 값, 측정 기록)으로 가요. */
+  /**
+   * 코드의 값 단추를 누르면 그 값의 조절기로 가요. 수업 패널(스케치 값, 측정 기록)에 있으면 그리로 가고,
+   * 조작 카드에만 있는 값이면 그 부품의 카드를 열어요.
+   */
   function showControl(key: string) {
-    const part = Object.keys(controls.byPart).find((id) => controls.byPart[id].some((param) => param.key === key));
+    const inPanel = [...controls.sketch, ...controls.measure].some((param) => param.key === key);
+    const part = inPanel ? undefined : Object.keys(controls.byPart).find((id) => controls.byPart[id].some((param) => param.key === key));
     if (part && stage) setPicked({ part, focus: key, nonce: (picked?.nonce ?? 0) + 1, view });
     else revealParam(panel.current, key);
   }
@@ -305,9 +304,8 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
   }, [hasSketch]);
   // 통신 속도는 스케치의 Serial.begin()에서 읽어요. 값을 바꿔도 달라지지 않아서 기본값으로 한 번만 구해요.
   const baud = useMemo(() => serialBaud(sketchSource(lesson, defaults(lesson))), [lesson]);
-  // 조작 카드에 놓이지 않은 값은 모두 여기서 기본값으로 되돌려요 (지금 보이지 않는 값도 함께).
-  const partKeys = new Set(Object.values(controls.byPart).flatMap((list) => list.map((param) => param.key)));
-  const otherKeys = lesson.params.filter((param) => !partKeys.has(param.key)).map((param) => param.key);
+  // 조작 카드에만 있는 값을 뺀 모두를 여기서 기본값으로 되돌려요 (부품과 짝인 스케치 값, 지금 보이지 않는 값도 함께).
+  const otherKeys = panelKeys(lesson, controls);
   const valuesBlock = controls.sketch.length ? (
     <div className="sketch-values" id="params" role="group" aria-labelledby="params-title">
       <div className="sub-head">
@@ -379,7 +377,7 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
               running={hasSketch ? running : null}
               diagram={hasStateDiagram(lesson)}
               onInspect={inspect}
-              onChange={handleChange}
+              onChange={(key, value) => handleChange(key, value, 'card')}
               onReset={handleReset}
               onToggleRun={toggleRun}
             />,

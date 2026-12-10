@@ -24,7 +24,7 @@ export const millisTrafficRed = circuitLesson({
     { id: 'red-blink-2', label: 'interval을 500과 2000으로 바꿔 간격을 비교했어요.' },
   ],
   source: { day: 8, step: 'red-blink', file: 'millis_traffic_red.ino' },
-  params: [{ key: 'interval', label: '간격 interval', type: 'range', min: 100, max: 3000, step: 100, value: 1000, unit: 'ms' }],
+  params: [{ key: 'interval', label: '간격 interval', pair: 'lamp', type: 'range', min: 100, max: 3000, step: 100, value: 1000, unit: 'ms' }],
   code: `// millis() 기본: 신호등 모듈의 빨간불을 1초마다 켜고 끄기
 const int redPin = 13;
 const unsigned long interval = {{interval}};

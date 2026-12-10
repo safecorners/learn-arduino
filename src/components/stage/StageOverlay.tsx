@@ -34,6 +34,10 @@ interface Shape {
   room?: THREE.Box3;
   /** 어느 카드도 덮지 말아야 할 자리 (서보의 각도판) */
   vital?: THREE.Box3;
+  /** 조작 카드를 열 때 담을 부품의 자리 (보이지 않게 딸린 글자 자리까지). 없으면 box예요. */
+  near?: THREE.Box3;
+  /** 넓은 화면에서 조작 카드를 열 때 함께 보여 줄 자리 (그 부품을 움직이면 바뀌는 다른 부품까지). 없으면 near예요. */
+  focus?: THREE.Box3;
   /** 점을 찍을 자리 */
   anchor: THREE.Vector3;
   /** 보드 위의 한 부분이면, 닿은 점이 이 상자 안일 때만 골라요. */
@@ -106,7 +110,20 @@ function shapesOf(stage: Stage, scene: SimScene, parts: readonly PartInfo[]): Sh
               box,
             )
           : ((object.userData.anchor as THREE.Vector3 | undefined)?.clone() ?? new THREE.Vector3(centre.x, box.max.y, centre.z));
-    return [{ info, object, box, room, vital, anchor }];
+    // 움직이면 다른 부품이 바뀌는 부품(시간 띠 → 신호등)은 카드를 열 때 그 부품도 화면에 남겨요.
+    let near: THREE.Box3 | undefined;
+    const reach = object.userData.reach as THREE.Mesh | undefined;
+    if (reach) {
+      reach.updateWorldMatrix(true, false);
+      reach.geometry.computeBoundingBox();
+      near = box.clone().union(reach.geometry.boundingBox!.clone().applyMatrix4(reach.matrixWorld));
+    }
+    let focus: THREE.Box3 | undefined;
+    for (const id of (object.userData.focusWith as string[] | undefined) ?? []) {
+      const other = scene.parts[id];
+      if (other?.visible) (focus ??= (near ?? box).clone()).union(new THREE.Box3().setFromObject(other));
+    }
+    return [{ info, object, box, room, vital, near, focus, anchor }];
   });
 }
 
@@ -278,6 +295,8 @@ export function StageOverlay({
   // 3D 화면 위에 떠 있는 것(도구 막대, 패널 단추, 조작 카드)이 가린 만큼 장면이 비켜나요.
   // 그래서 고른 부품도, 나머지도 가려지지 않고 계속 보여요.
   const shownId = shown?.info.id;
+  /** 옆으로 긴 부품(시간 띠)은 넓은 화면에서도 카드 아래의 자리에 보여요. 카드 오른쪽의 좁은 세로 자리보다 커요. */
+  const shownWide = Boolean(shown?.object.userData.wide);
   const settled = useRef(false);
   /** 배선 안내. 배선 카드를 볼 때 왼쪽 위를 덮어서, 장면이 그 아래로 비켜나요. */
   const intro = useRef<HTMLDivElement>(null);
@@ -292,7 +311,7 @@ export function StageOverlay({
         // 패널 단추는 넓은 화면에서 오른쪽 가장자리에 세로로 서 있어요. 좁은 화면에서는 도구 막대 아래에 있어요.
         right: toggle && toggle.offsetHeight > toggle.offsetWidth ? host.clientWidth - toggle.offsetLeft + 4 : 0,
       };
-      if (el && compact) inset.top = el.offsetTop + el.offsetHeight + 6;
+      if (el && (compact || shownWide)) inset.top = el.offsetTop + el.offsetHeight + 6;
       else if (el) inset.left = el.offsetLeft + el.offsetWidth + 6;
       else if (intro.current) inset.top = intro.current.offsetTop + intro.current.offsetHeight + 6;
       // 처음 한 번은 바로 맞추고, 그 뒤에 카드가 뜨고 닫힐 때는 부드럽게 옮겨요.
@@ -306,12 +325,13 @@ export function StageOverlay({
     if (shownId && card.current) observer.observe(card.current);
     if (intro.current) observer.observe(intro.current);
     return () => observer.disconnect();
-  }, [stage, host, shownId, compact, wireMode]);
+  }, [stage, host, shownId, shownWide, compact, wireMode]);
   useEffect(() => () => stage.setInset({}, true), [stage]);
 
   // 조작 카드가 3D 화면의 한쪽을 덮어요. 남은 자리에 고른 부품을 크게 보여 주고, 닫으면 보던 시점으로 돌아가요.
   // 넓은 화면에서는 둘레의 부품도 함께 보이게 조금만 다가가요. 더 크게는 "여기로 확대"로 봐요.
-  const shownBox = shown?.box;
+  // 좁은 화면에서는 카드 아래 자리가 작아서, 함께 보여 줄 부품까지 담으면 고른 부품의 글자를 읽을 수 없어요.
+  const shownBox = compact ? (shown?.near ?? shown?.box) : (shown?.focus ?? shown?.near ?? shown?.box);
   useEffect(() => {
     if (!shownBox) return;
     const back = stage.remember();
@@ -460,7 +480,7 @@ export function StageOverlay({
           running={running}
           onChange={onChange}
           onReset={() => onReset(params.map((param) => param.key))}
-          onZoom={() => stage.focus(shown.box)}
+          onZoom={() => stage.focus(compact ? (shown.near ?? shown.box) : (shown.focus ?? shown.near ?? shown.box))}
           onToggleRun={onToggleRun}
           onClose={close}
           onPointWire={setPointed}

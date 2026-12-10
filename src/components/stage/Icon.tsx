@@ -105,6 +105,12 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M19 10.500h2v3h-2M7 12h3M8.500 10.500v3M13 12h3" />
     </>
   ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7v5l3.5 2" />
+    </>
+  ),
   breadboard: (
     <>
       <rect x="2.500" y="5" width="19" height="14" rx="1.500" />

@@ -10,6 +10,10 @@ const SLOTS: Record<Lane, THREE.Vector3Tuple> = { back: [12, 0, -14], front: [12
 /** 레일에 꽂힌 점퍼선 끝에서 점을 찍는 높이 (점퍼선 머리쯤) */
 const RAIL_DOT = 7;
 const LIFTS = [18, 24, 30, 36];
+/** 점퍼선의 점이 이만큼보다 가까우면 선을 따라 벌려 놓아요. */
+const DOT_CLOSE = 9;
+/** 벌려 놓을 때 이웃한 점 사이의 간격 (선 길이에 대한 비율) */
+const DOT_STEP = 0.13;
 
 /**
  * 회로 수업을 3D 장면에 올려요: 선언한 장치의 부품을 만들고, 배선 계획대로 점퍼선을 꽂아요.
@@ -61,6 +65,8 @@ export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, 
     return wire.from ? from.clone().add(new THREE.Vector3(0, RAIL_DOT, 0)) : wireApex(from, end, lift);
   });
 
+  spreadDots(runtime.plan.wires.map((wire) => (wire.from ? undefined : wires.get(wire.lead))), wireAnchors);
+
   hooks.wire = (lead, plugged) => {
     const mesh = wires.get(lead);
     if (mesh) mesh.visible = plugged;
@@ -85,4 +91,25 @@ export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, 
       board.led('ON').setLevel(1);
     },
   };
+}
+
+/**
+ * 나란히 가는 점퍼선(이웃한 핀에서 이웃한 핀으로)은 가장 높은 점이 거의 한자리에 모여요.
+ * 그러면 배선 카드의 점이 겹쳐 어느 선을 가리키는지 알 수 없어요. 모인 점은 저마다의 선을 따라 앞뒤로 벌려요.
+ */
+function spreadDots(meshes: (THREE.Object3D | undefined)[], anchors: THREE.Vector3[]): void {
+  const done = new Set<number>();
+  for (let i = 0; i < anchors.length; i++) {
+    if (done.has(i) || !meshes[i]) continue;
+    const group = [i];
+    for (let j = i + 1; j < anchors.length; j++) {
+      if (!done.has(j) && meshes[j] && group.some((k) => anchors[k].distanceTo(anchors[j]) < DOT_CLOSE)) group.push(j);
+    }
+    if (group.length < 2) continue;
+    group.forEach((k, n) => {
+      done.add(k);
+      const curve = meshes[k]?.userData.curve as THREE.Curve<THREE.Vector3> | undefined;
+      if (curve) anchors[k] = curve.getPointAt(0.5 + (n - (group.length - 1) / 2) * DOT_STEP);
+    });
+  }
 }

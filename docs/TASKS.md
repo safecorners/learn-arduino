@@ -20,8 +20,8 @@
 | U1 | `redesign-paper-layout` | `feat/ui-paper-layout` | [#7](https://github.com/safecorners/learn-arduino/pull/7) | 완료 |
 | U2 | `add-scene-cards` | `feat/ui-scene-cards` | [#8](https://github.com/safecorners/learn-arduino/pull/8) | 완료 |
 | 7a | `add-day-07-sonar-buzzer` | `feat/day-07-sonar-buzzer` | [#10](https://github.com/safecorners/learn-arduino/pull/10) | 완료 |
-| 7b | `add-day-07-servo` | `feat/day-07-servo` | [#11](https://github.com/safecorners/learn-arduino/pull/11) | 검토 중 |
-| 8 | `add-day-08-millis-traffic` | `feat/day-08-millis-traffic` | | 대기 |
+| 7b | `add-day-07-servo` | `feat/day-07-servo` | [#11](https://github.com/safecorners/learn-arduino/pull/11) | 완료 |
+| 8 | `add-day-08-millis-traffic` | `feat/day-08-millis-traffic` | [#12](https://github.com/safecorners/learn-arduino/pull/12) | 검토 중 |
 | 9 | `add-day-09-door-state-machine` | `feat/day-09-door` | | 대기 |
 | 10 | `add-parts-catalog` | `feat/parts-catalog` | | 대기 |
 
@@ -108,9 +108,9 @@ U2 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 조작
 - [x] `servo-gate` 거리로 서보 차단기 움직이기 (servo_gate) · 선택
 
 ### 8일차 · millis()와 신호등
-- [ ] `millis-concept` millis()와 경과 시간 이해하기 (스케치 없음)
-- [ ] `millis-traffic-red` 빨간불을 1초마다 바꾸기 (millis_traffic_red)
-- [ ] `millis-traffic-independent` 세 불빛을 각자의 간격으로 (millis_traffic_independent)
+- [x] `millis-concept` millis()와 경과 시간 이해하기 (스케치 없음)
+- [x] `millis-traffic-red` 기본 · 빨간불을 1초마다 바꾸기 (millis_traffic_red)
+- [x] `millis-traffic-independent` 세 불빛을 각자의 간격으로 깜빡이기 (millis_traffic_independent)
 
 ### 9일차 · 상태머신과 버튼 자동문
 - [ ] `door-states` 상태 전이표와 전이도 그리기 (스케치 없음)
@@ -192,11 +192,17 @@ U2 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 조작
 | 7 | 부저의 켜짐 신호 | 모듈의 조작 카드에서 고름(기본 HIGH일 때 울림). `BUZZER_ON`은 스케치 값, `BUZZER_OFF`는 그 반대 | 기본안 (PR #10 머지) |
 | 7 | 소리 | 처음에는 켜짐. 도구 막대의 단추로 끄고 그 선택을 저장. 작은 음량 | 기본안 (PR #10 머지) |
 | 7 | 후방감지기의 부등호 | 스케치 값 `<`, `<=`(기본 `<`) | 기본안 (PR #10 머지) |
-| 7 | 서보 전원 | 원본대로 건전지 팩(AA 4개, 6V)을 브레드보드 뒤쪽 레일에 꽂고 보드 GND를 − 레일에 이음(공통 GND) | 기본안 (PR #11 검토 중) |
-| 7 | 예전 Sweep 수업(`servo`) | 원본의 단독 테스트로 바꾸고 7일차로 옮김. 주소는 그대로 | 기본안 (PR #11 검토 중) |
-| 7 | `attach()` 직후의 각도 | 라이브러리의 기본 펄스(1.5ms)대로 90°쯤 | 기본안 (PR #11 검토 중) |
-| 7 | 서보 선택 수업의 제목 | "조도센서로 서보 각도 바꾸기", "거리로 서보 차단기 움직이기" | 기본안 (PR #11 검토 중) |
-| 7 | `servo-gate`의 부등호 | 스케치 값 `<`, `<=`(기본 `<`) | 기본안 (PR #11 검토 중) |
-| 7 | 멈췄을 때 서보 | 팔은 그 자리에 남음 | 기본안 (PR #11 검토 중) |
-| 8, 9 | 스케치 없는 `millis-concept`, `door-states` | 설명과 그림 중심 | |
+| 7 | 서보 전원 | 원본대로 건전지 팩(AA 4개, 6V)을 브레드보드 뒤쪽 레일에 꽂고 보드 GND를 − 레일에 이음(공통 GND) | 기본안 (PR #11 머지) |
+| 7 | 예전 Sweep 수업(`servo`) | 원본의 단독 테스트로 바꾸고 7일차로 옮김. 주소는 그대로 | 기본안 (PR #11 머지) |
+| 7 | `attach()` 직후의 각도 | 라이브러리의 기본 펄스(1.5ms)대로 90°쯤 | 기본안 (PR #11 머지) |
+| 7 | 서보 선택 수업의 제목 | "조도센서로 서보 각도 바꾸기", "거리로 서보 차단기 움직이기" | 기본안 (PR #11 머지) |
+| 7 | `servo-gate`의 부등호 | 스케치 값 `<`, `<=`(기본 `<`) | 기본안 (PR #11 머지) |
+| 7 | 멈췄을 때 서보 | 팔은 그 자리에 남음 | 기본안 (PR #11 머지) |
+| 8 | 스케치 없는 `millis-concept` | 글만이 아니라 신호등 앞의 시간 띠(0~10초)에서 켠 시각과 지금 시각을 움직이고(지금 시각은 띠의 조작 카드와 깃발 끌기, 켠 시각과 기다릴 시간은 실험 값), 띠 앞에 비교식(`<`, `≥`), 보라 점선 옆에 `changedAt + 3000`을 적음. 눈금 숫자와 글자는 화면을 보는 글자라 작은 화면에서도 읽힘. 경과 시간이 기다릴 시간을 넘으면 빨간불이 꺼지고 막대는 회색 | 기본안 (PR #12 검토 중) |
+| 8 | 신호등 핀 | 원본대로 R-D13, Y-D12, G-D11 (2일차와 빨강·초록이 반대). 설명에 적음 | 기본안 (PR #12 검토 중) |
+| 8 | 바꿀 수 있는 값 | 스케치의 간격(`interval`, 세 색의 간격). 확인용 시간 띠는 켠 시각, 지금 시각, 기다릴 시간 | 기본안 (PR #12 검토 중) |
+| 8 | 브레드보드 보기 | LED와 220Ω 저항(셋째 수업은 셋씩). 불빛 사이 간격을 4칸에서 6칸으로 넓힘(2일차에도 적용) | 기본안 (PR #12 검토 중) |
+| 8 | 시리얼이 없는 `millis-traffic-independent` | 모니터 자리에 핀이 바뀐 기록(`redPin(13) → HIGH`) | 기본안 (PR #12 검토 중) |
+| 8 | 화면 공통 | 꺼진 LED는 흐리게, 켜진 LED는 색이 바래지 않게, 빛 번짐은 옆 LED에 묻지 않게. 나란한 점퍼선의 배선 카드 점은 선을 따라 벌림. 조작 카드를 열 때 장면이 작아지지 않고, 긴 부품은 양 끝이 보일 만큼만 물러남. 옆으로 긴 부품(시간 띠)은 넓은 화면에서 카드 아래 자리에 함께 바뀌는 부품(신호등)과 같이 보이고, 좁은 화면에서는 그 부품만 크게 보임 | 기본안 (PR #12 검토 중) |
+| 9 | 스케치 없는 `door-states` | 설명과 그림 중심 | |
 | 도감 | 3D로 보여 줄 부품 | 수업에서 만든 6종만 3D, 나머지는 설명과 아이콘 | |

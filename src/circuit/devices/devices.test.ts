@@ -153,8 +153,9 @@ describe('레일 배치의 자리', () => {
     });
   });
 
-  it('자리는 네 칸씩 떨어져 있고, GND 선은 첫 자리의 왼쪽 레일에 꽂아요', () => {
-    expect([0, 1, 2].map((slot) => railLamp(10, slot).feed.col)).toEqual([10, 14, 18]);
+  it('자리는 여섯 칸씩 떨어져 있고, GND 선은 첫 자리의 왼쪽 레일에 꽂아요', () => {
+    // 레일의 구멍 묶음(5칸과 빈칸 하나)과 같은 간격이라, 첫 자리가 맞으면 나머지 자리도 레일에 맞아요.
+    expect([0, 1, 2].map((slot) => railLamp(10, slot).feed.col)).toEqual([10, 16, 22]);
     expect(railGround(10)).toEqual({ col: 9, row: 'top-' });
   });
 
@@ -261,8 +262,8 @@ describe('trafficLight: 브레드보드의 공통 GND 레일', () => {
     ]);
     // 왼쪽부터 초록, 노랑, 빨강이고 GND 선은 그 왼쪽의 레일에 꽂아요.
     expect(plan.wires.map((w) => w.hole)).toEqual([
-      { col: 18, row: 'c' },
-      { col: 14, row: 'c' },
+      { col: 22, row: 'c' },
+      { col: 16, row: 'c' },
       { col: 10, row: 'c' },
       { col: 9, row: 'top-' },
     ]);
@@ -326,6 +327,6 @@ describe('trafficLight: 브레드보드의 공통 GND 레일', () => {
 
   it('시작하는 칸을 옮겨도 올바른 회로이고, 레일의 빈칸에 걸리면 오류예요', () => {
     expect(checkBreadboard({ lamp: trafficLight({ r: 'D11', y: 'D12', g: 'D13' }, { at: 2 }) })).toEqual([]);
-    expect(() => trafficLight({ r: 'D11', y: 'D12', g: 'D13' }, { at: 5 })).toThrow('GND 레일의 6칸');
+    expect(() => trafficLight({ r: 'D11', y: 'D12', g: 'D13' }, { at: 5 })).toThrow(/GND 레일의 \d+칸에는 구멍이 없어요/);
   });
 });

@@ -222,7 +222,8 @@ export class Stage {
       max.set(Math.max(max.x, seen.x + halfX), Math.max(max.y, seen.y + halfY), Math.max(max.z, seen.z));
     };
     const visit = (obj: THREE.Object3D) => {
-      if (!obj.visible) return;
+      // userData.fit: 그리지 않지만 화면에 담아야 할 자리 (화면을 보는 글자가 매달리는 자리)
+      if (!obj.visible && !obj.userData.fit) return;
       if (obj instanceof THREE.Sprite) {
         // 이름표는 늘 화면을 보고 있어요.
         obj.getWorldPosition(point);
@@ -278,8 +279,37 @@ export class Stage {
     const sphere = box.getBoundingSphere(new THREE.Sphere());
     // 카드가 막 뜨는 중이어도, 다 뜬 뒤에 남을 자리에 맞춰요.
     const { freeW, freeH, perPx } = this.area(this.insetGoal);
-    const zoom = fitZoom(sphere.radius, freeW * perPx, freeH * perPx, 0.7, 1, Math.min(most, this.controls.maxZoom));
-    this.fly({ target: sphere.center, direction: this.pose().direction, zoom }, true);
+    const cap = Math.min(most, this.controls.maxZoom);
+    // 카드가 덮은 만큼 장면 전체가 작게 맞춰지므로, 카드를 열기 전의 크기(keep)를 기준으로 해요.
+    const before = this.area({ top: 0, right: 0, bottom: 0, left: 0 }).perPx;
+    const keep = Math.min(cap, (this.camera.zoom * perPx) / before);
+    const { direction } = this.pose();
+    let zoom = fitZoom(sphere.radius, freeW * perPx, freeH * perPx, 0.7, keep, cap);
+    // 긴 부품(시간 띠)은 그 크기로는 남은 자리에 다 들어오지 않아요. 화면에 비친 너비와 높이로 맞춰,
+    // 양 끝이 카드 밑이나 화면 밖으로 나가지 않을 만큼만 물러나요.
+    const { width, height } = this.extent(box, direction);
+    const fits = Math.min((freeW * perPx * 0.94) / width, (freeH * perPx * 0.94) / height);
+    if (fits < zoom) zoom = Math.max(fits, keep * 0.55);
+    this.fly({ target: box.getCenter(new THREE.Vector3()), direction, zoom }, true);
+  }
+
+  /** 상자를 direction 쪽에서 볼 때 화면에 비치는 너비와 높이 (월드 단위) */
+  private extent(box: THREE.Box3, direction: THREE.Vector3): { width: number; height: number } {
+    const back = direction.clone().normalize();
+    const right = new THREE.Vector3(0, 1, 0).cross(back).normalize();
+    const up = back.clone().cross(right).normalize();
+    const lo = [Infinity, Infinity];
+    const hi = [-Infinity, -Infinity];
+    const corner = new THREE.Vector3();
+    for (let i = 0; i < 8; i++) {
+      corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+      const along = [corner.dot(right), corner.dot(up)];
+      for (const k of [0, 1]) {
+        lo[k] = Math.min(lo[k], along[k]);
+        hi[k] = Math.max(hi[k], along[k]);
+      }
+    }
+    return { width: hi[0] - lo[0], height: hi[1] - lo[1] };
   }
 
   /** 지금 시점을 기억해 둬요. 돌려받은 함수를 부르면 그 시점으로 부드럽게 돌아가요. */

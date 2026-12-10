@@ -11,4 +11,4 @@
 
 - [x] 2.1 `npm run check`, `openspec validate --all`
 - [x] 2.2 영상 녹화와 프레임 시트로 참고 앱과 비교하고, 화면만 보는 검토 에이전트의 PASS를 받는다.
-- [ ] 2.3 `docs/TASKS.md`에 변경을 적고 PR을 연다. 미리보기 배포를 확인한다.
+- [x] 2.3 `docs/TASKS.md`에 변경을 적고 PR을 연다. 미리보기 배포를 확인한다.

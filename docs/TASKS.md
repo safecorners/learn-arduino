@@ -23,7 +23,7 @@
 | 7b | `add-day-07-servo` | `feat/day-07-servo` | [#11](https://github.com/safecorners/learn-arduino/pull/11) | 완료 |
 | 8 | `add-day-08-millis-traffic` | `feat/day-08-millis-traffic` | [#12](https://github.com/safecorners/learn-arduino/pull/12) | 검토 중 |
 | 9 | `add-day-09-door-state-machine` | `feat/day-09-door` | | 대기 |
-| S | `add-board-tour` | `feat/board-tour` | | 진행 중 |
+| S | `add-board-tour` | `feat/board-tour` | [#14](https://github.com/safecorners/learn-arduino/pull/14) | 검토 중 |
 | 10 | `add-parts-catalog` | `feat/parts-catalog` | | 대기 |
 
 상태: 대기 → 진행 중 → 검토 중(PR 열림) → 완료(머지됨)

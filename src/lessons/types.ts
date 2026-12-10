@@ -141,6 +141,8 @@ export interface Rig {
   setValues(values: Values, changed?: string): void;
   start(io: SimIO): void;
   update(now: number, dt: number): void;
+  /** 실행하지 않는 동안 화면을 그릴 때마다 불려요. 스케치 없이 실험 값으로 움직이는 부품(서보의 팔)이 따라가요. */
+  idle?(dt: number): void;
   stop(): void;
   dispose(): void;
 }

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { hasSound, resolveView, viewsOf, wiringOf } from '@/circuit/views';
+import { hasSound, hasStateDiagram, resolveView, viewsOf, wiringOf } from '@/circuit/views';
 import { lessons, locate, unitLabel } from '@/lessons';
 import type { Lesson } from '@/lessons/types';
 import { labelsOf } from '@/lib/labels';
@@ -111,7 +111,13 @@ export function Lab({ children }: { children: ReactNode }) {
   const navLabel = layout.nav ? '수업 목록 접기' : '수업 목록 펴기';
   const panelLabel = layout.panel ? '수업 패널 접기' : '수업 패널 펴기';
   return (
-    <div className="app" data-nav={layout.nav ? 'open' : 'closed'} data-panel={layout.panel ? 'open' : 'closed'}>
+    <div
+      className="app"
+      data-nav={layout.nav ? 'open' : 'closed'}
+      data-panel={layout.panel ? 'open' : 'closed'}
+      // 상태 전이도 판이 붙는 수업은 좁은 화면에서 3D 화면을 더 높게 써요. 판 아래에 장면이 남아요.
+      data-tall={hasStateDiagram(lesson) || undefined}
+    >
       <header className="topbar">
         <div className="brand">
           <button

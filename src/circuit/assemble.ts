@@ -84,6 +84,9 @@ export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, 
       runtime.update(now, dt);
       for (const built of builds.values()) built.tick?.(dt);
     },
+    idle(dt) {
+      for (const built of builds.values()) if (built.idle) built.tick?.(dt);
+    },
     stop: runtime.stop,
     dispose() {
       runtime.stop();

@@ -690,6 +690,11 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
   .where { flex-direction: column; gap: 0; font-size: 13px; line-height: 1.25; }
   .where b { font-size: 11px; }
   .where span { max-width: 100%; }
+  /* 상태 전이도 판이 3D 화면의 위쪽을 차지해서, 판 아래에 장면이 보이도록 3D 화면을 더 높게 써요. */
+  .app[data-tall] { grid-template-rows: 56px auto 74vh auto; }
+  .app[data-tall][data-nav='closed'] { grid-template-rows: 56px 74vh auto; }
+  .app[data-tall][data-panel='closed'] { grid-template-rows: 56px auto minmax(74vh, 1fr); }
+  .app[data-tall][data-nav='closed'][data-panel='closed'] { grid-template-rows: 56px minmax(74vh, 1fr); }
 }
 /* 3D 화면이 좁으면 조작 카드를 위쪽에 가로로 길게 띄워요. 장면은 그 아래로 비켜나요. */
 @container (max-width: 559px) {

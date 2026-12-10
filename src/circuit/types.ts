@@ -116,6 +116,8 @@ export interface Built {
   socketDir?(leadId: string): THREE.Vector3;
   /** 스케치가 실행되는 동안 화면을 그릴 때마다 불려요 (초음파, 소리 물결처럼 움직이는 표시). dt: 흐른 시간(ms) */
   tick?(dt: number): void;
+  /** 실행하지 않는 동안에도 tick을 불러요. 스케치 없는 수업에서 실험 값이 보낸 각도로 서보의 팔이 가요. */
+  idle?: boolean;
 }
 
 /** 수업 하나에 놓인 장치. 3D 부품 없이도 동작해서 테스트할 수 있어요. */

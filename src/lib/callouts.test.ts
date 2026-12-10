@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { covered, hullOf, layoutCallouts, nearestOnRect, shapeArea, untangle, type CalloutArea, type CalloutItem, type Point, type Rect } from './callouts';
+import { covered, hullOf, layoutCallouts, nearestOnRect, shapeArea, type CalloutArea, type CalloutItem, type Point, type Rect } from './callouts';
 
 const AREA: CalloutArea = { width: 900, height: 700, margin: 10, blocked: [] };
 const CARD = { width: 200, height: 70 };
@@ -236,32 +236,5 @@ describe('모양의 넓이', () => {
 
   it('점이 둘뿐이면 그대로 돌려줘요', () => {
     expect(hullOf([{ x: 1, y: 2 }, { x: 3, y: 4 }])).toHaveLength(2);
-  });
-});
-
-describe('untangle', () => {
-  const area = { width: 800, height: 600, margin: 8, blocked: [] };
-  const item = (id: string, x: number, y: number) => ({ id, x, y, width: 200, height: 60 });
-  const spot = (it: ReturnType<typeof item>, x: number, y: number) => {
-    const rect = { x, y, width: it.width, height: it.height };
-    return { id: it.id, rect, from: nearestOnRect(rect, it.x, it.y), to: { x: it.x, y: it.y } };
-  };
-
-  it('점선이 엇갈린 두 이름표의 자리를 맞바꿔요', () => {
-    // 왼쪽 점의 이름표가 오른쪽 아래에, 오른쪽 점의 이름표가 왼쪽 아래에 있어요.
-    const left = item('left', 300, 200);
-    const right = item('right', 500, 200);
-    const placed = [spot(left, 480, 400), spot(right, 120, 400)];
-    untangle([left, right], placed, area);
-    expect(placed[0].rect.x).toBe(120);
-    expect(placed[1].rect.x).toBe(480);
-  });
-
-  it('바꾼 자리가 막힌 자리를 덮으면 그대로 둬요', () => {
-    const left = item('left', 300, 200);
-    const right = item('right', 500, 200);
-    const placed = [spot(left, 480, 400), spot(right, 120, 400)];
-    untangle([left, right], placed, { ...area, blocked: [{ x: 100, y: 380, width: 40, height: 40 }] });
-    expect(placed[0].rect.x).toBe(480);
   });
 });

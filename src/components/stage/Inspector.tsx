@@ -24,8 +24,7 @@ interface InspectorProps {
   ref?: Ref<HTMLElement>;
   onChange(key: string, value: Value): void;
   onReset(): void;
-  /** 없으면 "여기로 확대"를 보여 주지 않아요(좁은 화면은 카드를 열 때 이미 그만큼 다가가요). */
-  onZoom?(): void;
+  onZoom(): void;
   onToggleRun(): void;
   onClose(): void;
   /** 전선에 마우스를 올리거나 초점을 줬을 때. 3D 화면에서 그 핀을 가리켜요. */
@@ -74,7 +73,7 @@ export function Inspector({
           <Icon name={part.icon} size={20} />
         </span>
         <h3 id="inspector-title">{part.name}</h3>
-        <button type="button" className="icon-button" id="close-inspector" aria-label="카드 닫기" title="닫기 (Esc)" onClick={onClose}>
+        <button type="button" className="icon-button" id="close-inspector" aria-label="조작 카드 닫기" title="닫기 (Esc)" onClick={onClose}>
           <span aria-hidden="true">✕</span>
         </button>
       </header>
@@ -139,25 +138,21 @@ export function Inspector({
           </figure>
         ) : null}
       </div>
-      {onZoom || params.length || running !== null ? (
-        <footer className="inspector-actions">
-          {onZoom ? (
-            <button type="button" className="ghost" id="zoom-part" onClick={onZoom}>
-              여기로 확대
-            </button>
-          ) : null}
-          {params.length ? (
-            <button type="button" className="ghost" id="reset-part" onClick={onReset}>
-              기본값
-            </button>
-          ) : null}
-          {running !== null ? (
-            <button type="button" className={running ? 'primary is-running' : 'primary'} id="run-from-part" onClick={onToggleRun}>
-              {running ? '■ 멈춤' : '▶ 실행해서 보기'}
-            </button>
-          ) : null}
-        </footer>
-      ) : null}
+      <footer className="inspector-actions">
+        <button type="button" className="ghost" id="zoom-part" onClick={onZoom}>
+          여기로 확대
+        </button>
+        {params.length ? (
+          <button type="button" className="ghost" id="reset-part" onClick={onReset}>
+            기본값
+          </button>
+        ) : null}
+        {running !== null ? (
+          <button type="button" className={running ? 'primary is-running' : 'primary'} id="run-from-part" onClick={onToggleRun}>
+            {running ? '■ 멈춤' : '▶ 실행해서 보기'}
+          </button>
+        ) : null}
+      </footer>
     </section>
   );
 }

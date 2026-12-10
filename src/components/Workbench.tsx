@@ -91,8 +91,6 @@ interface WorkbenchProps {
   lesson: Lesson;
   /** 제목 위의 작은 글: 묶음과 순서 (예: "1일차 · 2/3") */
   kicker: string;
-  /** 번호를 붙인 수업 제목 (예: "1. 보드 알아보기") */
-  heading: string;
   /** 회로 보기(모듈, 브레드보드). 회로를 선언하지 않은 수업은 없어요. */
   view: CircuitView | undefined;
   /** 3D 장면. 준비되기 전에는 null이에요. */
@@ -114,7 +112,7 @@ interface WorkbenchProps {
  * 수업 하나의 오른쪽 패널(설명, 측정 기록, 스케치), 3D 화면 위의 카드, 그리고 시뮬레이션이에요.
  * 수업마다 key를 달리해서 새로 만들기 때문에, 탭이나 실행 상태 같은 것은 수업을 옮기면 처음으로 돌아가요.
  */
-export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, overlay, labels, pins, open, onStarted }: WorkbenchProps) {
+export function Workbench({ lesson, kicker, view, stage, stageFailed, overlay, labels, pins, open, onStarted }: WorkbenchProps) {
   const { values, setValue, hold, isHold, reset } = useLessonValues(lesson);
   const [runState, setRunState] = useState<RunState>('idle');
   const [flash, setFlash] = useState<Flash | null>(null);
@@ -311,7 +309,7 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
   return (
     <>
       <aside className="panel" id="panel" ref={panel} hidden={!open}>
-        <LessonInfo lesson={lesson} kicker={kicker} heading={heading} />
+        <LessonInfo lesson={lesson} kicker={kicker} />
 
         {lesson.measure ? (
           <MeasureLog

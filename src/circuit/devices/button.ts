@@ -120,7 +120,7 @@ export function button(
     const rail =
       ground === 'own'
         ? '저항의 반대쪽 다리는 GND 레일(−)에 꽂고, 레일을 점퍼선으로 보드의 GND에 이어요.'
-        : '저항의 반대쪽 다리는 LED의 저항과 같은 GND 레일(−)에 꽂아요. 레일이 이미 GND에 이어져 있어서 GND 선을 더 꽂지 않아요.';
+        : '저항의 반대쪽 다리는 다른 부품과 같은 GND 레일(−)에 꽂아요. 레일이 이미 GND에 이어져 있어서 GND 선을 더 꽂지 않아요.';
     return {
       leads,
       legs: [

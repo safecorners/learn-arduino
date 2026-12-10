@@ -31,6 +31,11 @@ export function hasSound(lesson: Lesson): boolean {
   return isCircuitLesson(lesson) && Object.values(lesson.circuit).some((spec) => spec.sound);
 }
 
+/** 3D 화면 위에 붙이는 판(상태 전이도)의 이름. 실험 값의 on이 이 이름이면 그 판 안에서 골라요. */
+export function panelsOf(lesson: Lesson): string[] {
+  return isCircuitLesson(lesson) ? Object.keys(lesson.circuit).filter((name) => lesson.circuit[name].panel) : [];
+}
+
 /** 회로에 상태 전이도가 있는지. 있으면 3D 화면 위에 전이도 판을 붙여요. */
 export function hasStateDiagram(lesson: Lesson): boolean {
   return isCircuitLesson(lesson) && Object.values(lesson.circuit).some((spec) => spec.panel === 'state-diagram');

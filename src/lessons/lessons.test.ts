@@ -7,7 +7,7 @@ import { isSignal } from '@/circuit/pins';
 import { planWiring } from '@/circuit/plan';
 import { createRuntime } from '@/circuit/runtime';
 import { recordIO } from '@/circuit/testing';
-import { partsOf, viewsOf, wiringOf } from '@/circuit/views';
+import { panelsOf, partsOf, viewsOf, wiringOf } from '@/circuit/views';
 import { progressOf } from '@/lib/progress';
 import { sketchLines, sketchSource, templateValues } from '@/lib/sketch';
 import { isRail } from '@/scene/grid';
@@ -255,8 +255,8 @@ describe('부품 카드와 값의 자리', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it.each(screens)('%s (%s): 부품을 조작하는 값(on)은 그 화면에 있는 부품을 가리켜요', (_id, _view, lesson, view) => {
-    const ids = partsOf(lesson, view).map((part) => part.id);
+  it.each(screens)('%s (%s): 부품을 조작하는 값(on)은 그 화면에 있는 부품이나 판을 가리켜요', (_id, _view, lesson, view) => {
+    const ids = [...partsOf(lesson, view).map((part) => part.id), ...panelsOf(lesson)];
     const shown = lesson.params.filter((param) => isVisible(param, defaults(lesson), view));
     for (const param of shown) if (param.on) expect(ids, param.key).toContain(param.on);
   });

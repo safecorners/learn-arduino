@@ -2,6 +2,7 @@
 
 import { forwardRef, useSyncExternalStore, type CSSProperties } from 'react';
 import { diagramSnapshot, watchDiagram, type DiagramState, type DoorStateName } from '@/circuit/devices/state-diagram';
+import type { Param, Value, Values } from '@/lessons/types';
 
 /** 그림의 크기(단위). SVG가 판의 너비에 맞춰 늘어나요. */
 const W = 136;
@@ -122,8 +123,17 @@ function Diagram({ extend, state, fired, next = null, duration }: DiagramState) 
  */
 export const StateDiagramPanel = forwardRef<
   HTMLElement,
-  { folded: boolean; dock: 'top' | 'left'; onToggle?: () => void; style?: CSSProperties }
->(function StateDiagramPanel({ folded, dock, onToggle, style }, ref) {
+  {
+    folded: boolean;
+    dock: 'top' | 'left';
+    onToggle?: () => void;
+    /** 판 안에서 고르는 값(스케치 없는 첫 수업의 규칙, 지금 상태, 일어난 일). 그림 바로 아래에 한 줄로 놓여요. */
+    params?: readonly Param[];
+    values?: Values;
+    onChange?(key: string, value: Value): void;
+    style?: CSSProperties;
+  }
+>(function StateDiagramPanel({ folded, dock, onToggle, params = [], values = {}, onChange, style }, ref) {
     const diagram = useSyncExternalStore(watchDiagram, diagramSnapshot, diagramSnapshot);
     const { note } = diagram;
     return (
@@ -146,6 +156,24 @@ export const StateDiagramPanel = forwardRef<
           ) : null}
         </header>
         {folded ? null : <Diagram {...diagram} />}
+        {!folded && params.length && onChange ? (
+          <div className="state-pick">
+            {params.map((param) =>
+              param.type === 'choice' ? (
+                <label key={param.key} data-param={param.key}>
+                  <span>{param.label}</span>
+                  <select value={String(values[param.key])} onChange={(e) => onChange(param.key, e.target.value)}>
+                    {param.options.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null,
+            )}
+          </div>
+        ) : null}
         {note.text ? (
           <p className="state-note" style={{ color: note.color }}>
             {note.text}

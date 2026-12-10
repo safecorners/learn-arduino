@@ -50,7 +50,8 @@ export const doorParts = () => ({
 });
 
 /** 자동문의 회로: 버튼(D7)과 서보 문, 상태 전이도 */
-export const doorCircuit = () => ({ ...doorParts(), button: button({ s: BUTTON_PIN }) });
+// 버튼의 풀다운 저항은 건전지 팩의 공통 GND 선이 이미 GND에 이어 둔 레일에 꽂아서, GND 선을 더 꽂지 않아요.
+export const doorCircuit = () => ({ ...doorParts(), button: button({ s: BUTTON_PIN }, { ground: 'rail' }) });
 export type DoorCircuit = ReturnType<typeof doorCircuit>;
 
 /** doorServo.write(각도): 각도가 바뀌면 실행 기록에 남겨요. */

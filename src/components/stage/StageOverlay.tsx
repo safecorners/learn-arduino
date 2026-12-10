@@ -312,7 +312,9 @@ export function StageOverlay({
   /** 옆으로 긴 부품(시간 띠)은 넓은 화면에서도 카드 아래의 자리에 보여요. 카드 오른쪽의 좁은 세로 자리보다 커요. */
   const shownWide = Boolean(shown?.object.userData.wide);
   const settled = useRef(false);
-  const showPanel = diagram && !wireMode;
+  // 좁은 화면에서 조작 카드를 연 동안에는 판을 감춰요. 핀 표시와 판과 카드가 쌓이면 장면이 남지 않아서요.
+  // 그 대신 카드가 핀 표시 아래에서 시작해, 누르는 동안 핀(D7)과 서보 각도(D9)를 함께 봐요.
+  const showPanel = diagram && !wireMode && !(compact && shownId);
   /** 배선 안내. 배선 카드를 볼 때 왼쪽 위를 덮어서, 장면이 그 아래로 비켜나요. */
   const intro = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -329,6 +331,10 @@ export function StageOverlay({
         const clash = readout && readout.offsetHeight && board.offsetLeft + board.offsetWidth > readout.offsetLeft - 6;
         board.style.top = `${clash ? readout.offsetTop + readout.offsetHeight + 6 : edge}px`;
         host.style.setProperty('--card-top', `${board.offsetTop + board.offsetHeight + 6}px`);
+      } else if (diagram && compact && el) {
+        const readout = root?.querySelector<HTMLElement>('.pin-readout');
+        if (readout?.offsetHeight) host.style.setProperty('--card-top', `${readout.offsetTop + readout.offsetHeight + 6}px`);
+        else host.style.removeProperty('--card-top');
       } else host.style.removeProperty('--card-top');
       const inset: Inset = {
         bottom: toolbar ? host.clientHeight - toolbar.offsetTop + 4 : 0,
@@ -351,8 +357,11 @@ export function StageOverlay({
     if (shownId && card.current) observer.observe(card.current);
     if (intro.current) observer.observe(intro.current);
     if (showPanel && panel.current) observer.observe(panel.current);
+    // 핀 표시는 실행한 뒤 핀이 쓰여야 자라요. 자라면 판이 그 아래로 내려가요.
+    const readout = root?.querySelector<HTMLElement>('.pin-readout');
+    if (diagram && readout) observer.observe(readout);
     return () => observer.disconnect();
-  }, [stage, host, shownId, shownWide, compact, wireMode, showPanel, panelDock, running, panelFolded]);
+  }, [stage, host, shownId, shownWide, compact, wireMode, diagram, showPanel, panelDock, running, panelFolded]);
   useEffect(() => () => stage.setInset({}, true), [stage]);
 
   // 조작 카드가 3D 화면의 한쪽을 덮어요. 남은 자리에 고른 부품을 크게 보여 주고, 닫으면 보던 시점으로 돌아가요.
@@ -500,6 +509,9 @@ export function StageOverlay({
           folded={Boolean(shown) || panelFolded}
           dock={panelDock}
           onToggle={shown || !compact ? undefined : () => setPanelChoice({ key: panelKey, open: panelFolded })}
+          params={controls.diagram}
+          values={values}
+          onChange={onChange}
         />
       ) : null}
       {shown ? (

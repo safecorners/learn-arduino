@@ -140,6 +140,8 @@ export function servo(pins: { sig: Net }, { railAt = 9, spot = [30, -70], range 
             body: motor.shell,
             socket: (lead) => motor.socket(lead as ServoWire),
             socketDir: () => new THREE.Vector3(-1, 0, 0),
+            // 멈추면 reset()이 신호를 끊어서 팔이 멈춰요. 스케치 없이 attach()한 수업(9일차 상태 전이도)에서만 움직여요.
+            idle: true,
             tick(dt) {
               if (!attached) return;
               const reach = SERVO_SPEED * dt;

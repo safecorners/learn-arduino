@@ -7,7 +7,7 @@ import { isSignal } from '@/circuit/pins';
 import { planWiring } from '@/circuit/plan';
 import { createRuntime } from '@/circuit/runtime';
 import { recordIO } from '@/circuit/testing';
-import { partsOf, viewsOf, wiringOf } from '@/circuit/views';
+import { panelsOf, partsOf, viewsOf, wiringOf } from '@/circuit/views';
 import { progressOf } from '@/lib/progress';
 import { sketchLines, sketchSource, templateValues } from '@/lib/sketch';
 import { isRail } from '@/scene/grid';
@@ -83,7 +83,7 @@ describe('수업 목록', () => {
   });
 
   it('묶음의 짧은 이름: 일차가 있으면 "n일차", 없으면 제목', () => {
-    expect(units.map(unitLabel)).toEqual(['1일차', '2일차', '3일차', '4일차', '5일차', '6일차', '7일차', '8일차', '더 해 보기']);
+    expect(units.map(unitLabel)).toEqual(['1일차', '2일차', '3일차', '4일차', '5일차', '6일차', '7일차', '8일차', '9일차', '더 해 보기']);
   });
 
   it('일차 묶음이 일차 순서대로 놓이고, 이름 붙은 묶음은 그 뒤에 와요', () => {
@@ -112,7 +112,7 @@ describe('수업 목록', () => {
       .flatMap((unit) => unit.lessons)
       .filter((lesson) => !lesson.optional);
     expect(progressOf(lessons, [], {}).total).toBe(required.length);
-    expect(required).toHaveLength(24);
+    expect(required).toHaveLength(28);
   });
 
   it('확인 항목 id가 모든 수업에 걸쳐 겹치지 않아요', () => {
@@ -255,8 +255,8 @@ describe('부품 카드와 값의 자리', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it.each(screens)('%s (%s): 부품을 조작하는 값(on)은 그 화면에 있는 부품을 가리켜요', (_id, _view, lesson, view) => {
-    const ids = partsOf(lesson, view).map((part) => part.id);
+  it.each(screens)('%s (%s): 부품을 조작하는 값(on)은 그 화면에 있는 부품이나 판을 가리켜요', (_id, _view, lesson, view) => {
+    const ids = [...partsOf(lesson, view).map((part) => part.id), ...panelsOf(lesson)];
     const shown = lesson.params.filter((param) => isVisible(param, defaults(lesson), view));
     for (const param of shown) if (param.on) expect(ids, param.key).toContain(param.on);
   });

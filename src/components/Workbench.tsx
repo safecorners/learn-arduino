@@ -4,7 +4,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { createPortal } from 'react-dom';
 import { mountCircuit } from '@/circuit/assemble';
 import type { CircuitView } from '@/circuit/types';
-import { partsOf, stageViewOf, wiringOf } from '@/circuit/views';
+import { hasStateDiagram, panelsOf, partsOf, stageViewOf, wiringOf } from '@/circuit/views';
 import {
   defaults,
   holdKeys,
@@ -155,7 +155,7 @@ export function Workbench({ lesson, kicker, view, stage, stageFailed, overlay, l
   const parts = useMemo(() => partsOf(lesson, view), [lesson, view]);
   // 값이 놓일 자리: 부품의 조작 카드, 스케치 값, 측정 기록
   const controls = useMemo(
-    () => routeParams(lesson, values, view, stageFailed ? null : parts.map((part) => part.id)),
+    () => routeParams(lesson, values, view, stageFailed ? null : [...parts.map((part) => part.id), ...panelsOf(lesson)]),
     [lesson, values, view, stageFailed, parts],
   );
 
@@ -362,6 +362,7 @@ export function Workbench({ lesson, kicker, view, stage, stageFailed, overlay, l
               controls={controls.byPart}
               inspecting={inspecting}
               running={hasSketch ? running : null}
+              diagram={hasStateDiagram(lesson)}
               onInspect={inspect}
               onChange={handleChange}
               onReset={handleReset}

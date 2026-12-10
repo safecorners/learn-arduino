@@ -325,6 +325,8 @@ export function StageOverlay({
     const root = host.parentElement;
     const toolbar = root?.querySelector<HTMLElement>('.stage-toolbar');
     const toggle = root?.querySelector<HTMLElement>('.panel-toggle');
+    /** 배선 안내의 아래 끝. 선 설명으로 바뀌어 높이가 달라져도 시점은 그대로 둬요(바뀌면 올려 둔 카드가 포인터 밑에서 빠져나가요). */
+    let introBottom = 0;
     const apply = () => {
       const el = shownId ? card.current : null;
       // 상태 전이도 판: 핀 표시(오른쪽 위)와 겹치면 그 아래로 내려요. 조작 카드는 판 아래에서 시작해요.
@@ -347,7 +349,10 @@ export function StageOverlay({
       };
       if (el && (compact || shownWide)) inset.top = el.offsetTop + el.offsetHeight + 6;
       else if (el) inset.left = el.offsetLeft + el.offsetWidth + 6;
-      else if (intro.current) inset.top = intro.current.offsetTop + intro.current.offsetHeight + 6;
+      else if (intro.current) {
+        if (!introBottom || !intro.current.querySelector('.wire-told')) introBottom = intro.current.offsetTop + intro.current.offsetHeight + 6;
+        inset.top = introBottom;
+      }
       else if (board && panelDock === 'left') inset.left = board.offsetLeft + board.offsetWidth + 6;
       else if (board) inset.top = board.offsetTop + board.offsetHeight + 6;
       // 처음 한 번은 바로 맞추고, 그 뒤에 카드가 뜨고 닫힐 때는 부드럽게 옮겨요.

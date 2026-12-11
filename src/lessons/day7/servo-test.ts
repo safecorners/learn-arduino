@@ -29,8 +29,29 @@ export const servoTest = circuitLesson({
     angleParam('minAngle', '작은 각도 minAngle', 30),
     angleParam('centerAngle', '가운데 각도 centerAngle', 90),
     angleParam('maxAngle', '큰 각도 maxAngle', 150),
-    { key: 'holdMs', label: '각도마다 기다리는 시간', type: 'range', min: 200, max: 3000, step: 100, value: 1000, unit: 'ms' },
+    { key: 'holdMs', label: '각도마다 기다리는 시간', pair: 'servo', type: 'range', min: 200, max: 3000, step: 100, value: 1000, unit: 'ms' },
   ],
+  /**
+   * 작은 각도 ≤ 가운데 각도 ≤ 큰 각도가 되게 맞춰요. 바꾼 값은 그대로 두고, 어긋난 값을 바꾼 값과 같은 값으로 데려와요.
+   * 각도판에 칠하는 범위(minAngle~maxAngle)가 뒤집히지 않아요.
+   */
+  constrain(v, changed) {
+    // 각도를 바꿨을 때만 맞춰요. 기다리는 시간을 바꿨다고 각도를 건드리지 않아요.
+    if (changed !== 'minAngle' && changed !== 'centerAngle' && changed !== 'maxAngle') return;
+    const min = Number(v.minAngle);
+    const center = Number(v.centerAngle);
+    const max = Number(v.maxAngle);
+    if (changed === 'maxAngle') {
+      v.centerAngle = Math.min(center, max);
+      v.minAngle = Math.min(min, Number(v.centerAngle));
+    } else if (changed === 'centerAngle') {
+      v.minAngle = Math.min(min, center);
+      v.maxAngle = Math.max(max, center);
+    } else {
+      v.centerAngle = Math.max(center, min);
+      v.maxAngle = Math.max(max, Number(v.centerAngle));
+    }
+  },
   code: `// 7일차 선택 활동 1: 서보 단독 테스트
 // 서보 신호-D9, 전원-정격에 맞는 외부 전원, GND-공통 GND
 #include <Servo.h>

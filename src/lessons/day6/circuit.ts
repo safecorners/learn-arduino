@@ -54,6 +54,7 @@ export const BOUNCE: RangeParam = {
 /** 스케치의 `const int PRESSED`: 버튼을 눌렀을 때 읽히는 값 */
 export const PRESSED_LEVEL: Param = {
   key: 'pressedLevel',
+  pair: 'button',
   label: '눌림값 PRESSED',
   type: 'choice',
   value: 'HIGH',

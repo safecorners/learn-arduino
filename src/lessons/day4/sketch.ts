@@ -44,6 +44,7 @@ export const COVER: Param = {
 
 export const INTERVAL: Param = {
   key: 'intervalMs',
+  pair: 'sensor',
   label: '읽는 간격',
   type: 'range',
   min: 100,

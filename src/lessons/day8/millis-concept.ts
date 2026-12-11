@@ -17,7 +17,7 @@ export const millisConcept = circuitLesson({
     'delay()는 정한 시간 동안 멈춰 기다려요. millis()는 보드 프로그램이 시작된 뒤 지난 시간을 ms로 읽기만 해서, 기다리는 동안에도 loop()가 계속 돌아요. 지금 시각에서 기록한 시각을 빼면 그 사이에 지난 시간이 나와요.',
   tips: [
     '시간 띠의 청록 깃발이 불을 켠 시각 `changedAt`, 주황 깃발이 지금 시각 `now`예요. 두 깃발 사이의 막대가 `now - changedAt`, 곧 지난 시간이에요.',
-    '5000ms에 불을 켰고 지금이 6500ms이면 1500ms가 지났어요. 주황 깃발을 끌거나, 시간 띠를 눌러 조작 카드에서 "지금 시각"을 8000ms로 옮겨 보세요. 켠 시각과 기다릴 시간은 아래의 실험 값에서 바꿔요. 3000ms가 지나는 순간 빨간불이 꺼져요.',
+    '5000ms에 불을 켰고 지금이 6500ms이면 1500ms가 지났어요. 주황 깃발을 끌거나, 시간 띠를 눌러 조작 카드에서 "지금 시각"을 8000ms로 옮겨 보세요. 켠 시각과 기다릴 시간은 같은 카드나 수업 패널의 실험 값에서 바꿔요. 3000ms가 지나는 순간 빨간불이 꺼져요.',
     '띠의 보라 점선은 켠 시각에서 기다릴 시간이 지난 자리(`changedAt + 3000`)예요. 막대가 점선에 닿으면 빨간불이 꺼져요.',
     '띠 앞에는 `now − changedAt = 1500ms < 3000ms`처럼 지금 값의 비교가 적혀요. `≥`로 바뀌면 조건이 참이 되어 빨간불이 꺼지고, 막대도 회색이 돼요.',
     '설명용 코드 조각이에요: `unsigned long now = millis();` 다음에 `if (now - changedAt >= 3000) { … }`. 이 수업의 빨간불은 조건이 참이 되면 꺼지도록 했어요.',
@@ -32,9 +32,9 @@ export const millisConcept = circuitLesson({
   ],
   source: { day: 8, step: 'elapsed' },
   params: [
-    { key: 'changedAt', label: '불을 켠 시각 changedAt', type: 'range', min: 0, max: STRIP_MS - 1000, step: 100, value: 5000, unit: 'ms' },
+    { key: 'changedAt', label: '불을 켠 시각 changedAt', pair: 'clock', type: 'range', min: 0, max: STRIP_MS - 1000, step: 100, value: 5000, unit: 'ms' },
     { key: 'now', label: '지금 시각 now', type: 'range', min: 0, max: STRIP_MS, step: 100, value: 6500, unit: 'ms', on: 'clock' },
-    { key: 'wait', label: '기다릴 시간', type: 'range', min: 500, max: 5000, step: 100, value: 3000, unit: 'ms' },
+    { key: 'wait', label: '기다릴 시간', pair: 'clock', type: 'range', min: 500, max: 5000, step: 100, value: 3000, unit: 'ms' },
   ],
   // 지금 시각은 불을 켠 시각보다 앞설 수 없어요. 켠 시각을 옮기면 지금 시각이 따라와요.
   constrain(values) {

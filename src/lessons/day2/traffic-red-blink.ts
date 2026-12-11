@@ -27,8 +27,8 @@ export const trafficRedBlink = circuitLesson({
   ],
   source: { day: 2, step: 'output', file: 'traffic_red_blink.ino' },
   params: [
-    { key: 'onMs', label: '켜져 있는 시간', type: 'range', min: 100, max: 3000, step: 100, value: 1000, unit: 'ms' },
-    { key: 'offMs', label: '꺼져 있는 시간', type: 'range', min: 100, max: 3000, step: 100, value: 1000, unit: 'ms' },
+    { key: 'onMs', label: '켜져 있는 시간', pair: 'lamp', type: 'range', min: 100, max: 3000, step: 100, value: 1000, unit: 'ms' },
+    { key: 'offMs', label: '꺼져 있는 시간', pair: 'lamp', type: 'range', min: 100, max: 3000, step: 100, value: 1000, unit: 'ms' },
   ],
   code: `// 2일차: 신호등 모듈의 빨간불 깜빡이기
 const int redPin = 11;

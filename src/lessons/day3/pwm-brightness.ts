@@ -27,7 +27,7 @@ export const pwmBrightness = circuitLesson({
     { id: 'brightness-2', label: '10·100·255의 밝기를 비교하고 PWM을 켜진 시간의 비율로 설명했어요.' },
   ],
   source: { day: 3, step: 'brightness', file: 'pwm_brightness.ino' },
-  params: [{ key: 'brightness', label: '밝기 값 (brightness)', type: 'range', min: 0, max: 255, step: 1, value: 100 }],
+  params: [{ key: 'brightness', label: '밝기 값 (brightness)', pair: 'lamp', type: 'range', min: 0, max: 255, step: 1, value: 100 }],
   code: `// 3일차: brightness를 10, 100, 255로 바꾸고 다시 업로드해 보세요.
 const int redPin = 11;
 int brightness = {{brightness}};

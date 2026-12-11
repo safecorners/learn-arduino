@@ -28,8 +28,8 @@ export const pwmFadeUp = circuitLesson({
   ],
   source: { day: 3, step: 'fade', file: 'pwm_fade_up.ino' },
   params: [
-    { key: 'stepMs', label: '한 단계마다 기다리는 시간', type: 'range', min: 5, max: 100, step: 5, value: 20, unit: 'ms' },
-    { key: 'pauseMs', label: '다 밝아진 뒤 쉬는 시간', type: 'range', min: 0, max: 2000, step: 100, value: 500, unit: 'ms' },
+    { key: 'stepMs', label: '한 단계마다 기다리는 시간', pair: 'lamp', type: 'range', min: 5, max: 100, step: 5, value: 20, unit: 'ms' },
+    { key: 'pauseMs', label: '다 밝아진 뒤 쉬는 시간', pair: 'lamp', type: 'range', min: 0, max: 2000, step: 100, value: 500, unit: 'ms' },
   ],
   code: `// 3일차: 밝기를 0부터 255까지 올리기
 // 신호등 모듈 R-D11, GND-GND

@@ -28,9 +28,9 @@ export const trafficSequence = circuitLesson({
   ],
   source: { day: 2, step: 'sequence', file: 'traffic_sequence.ino' },
   params: [
-    { key: 'redMs', label: '빨간불 시간', type: 'range', min: 500, max: 5000, step: 500, value: 3000, unit: 'ms' },
-    { key: 'greenMs', label: '초록불 시간', type: 'range', min: 500, max: 5000, step: 500, value: 3000, unit: 'ms' },
-    { key: 'yellowMs', label: '노란불 시간', type: 'range', min: 500, max: 5000, step: 500, value: 1000, unit: 'ms' },
+    { key: 'redMs', label: '빨간불 시간', pair: 'lamp', type: 'range', min: 500, max: 5000, step: 500, value: 3000, unit: 'ms' },
+    { key: 'greenMs', label: '초록불 시간', pair: 'lamp', type: 'range', min: 500, max: 5000, step: 500, value: 3000, unit: 'ms' },
+    { key: 'yellowMs', label: '노란불 시간', pair: 'lamp', type: 'range', min: 500, max: 5000, step: 500, value: 1000, unit: 'ms' },
     {
       key: 'greenOff',
       label: '초록불 끄는 줄',

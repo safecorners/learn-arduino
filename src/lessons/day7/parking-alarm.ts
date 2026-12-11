@@ -24,6 +24,7 @@ import {
 /** 부저를 켜는 기준 거리. 원본은 30cm를 "시작용 예시"로 둬요. */
 const ALARM_DISTANCE: Param = {
   key: 'alarmDistance',
+  pair: 'buzzer',
   label: '기준 거리 alarmDistance',
   type: 'range',
   min: 5,

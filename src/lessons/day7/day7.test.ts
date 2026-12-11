@@ -4,7 +4,7 @@ import { createRuntime } from '@/circuit/runtime';
 import { fakeDevice, recordIO } from '@/circuit/testing';
 import type { CircuitView } from '@/circuit/types';
 import { hasSound, partsOf, stageViewOf, viewsOf } from '@/circuit/views';
-import { routeParams } from '@/lib/controls';
+import { resetValues, routeParams } from '@/lib/controls';
 import { progressOf } from '@/lib/progress';
 import { serialBaud, sketchSource } from '@/lib/sketch';
 import { lessons } from '../index';
@@ -156,12 +156,12 @@ describe('sonar: 초음파 센서로 거리 재기', () => {
     }
   });
 
-  it('두 보기 모두 센서만 있고, 거리와 책과 온도는 센서의 조작 카드에 놓여요', () => {
+  it('두 보기 모두 센서만 있고, 거리와 책과 온도는 센서의 조작 카드에, 측정 간격은 스케치 값과 센서의 카드에 놓여요', () => {
     for (const view of viewsOf(sonarLesson)) {
       expect(partsOf(sonarLesson, view).map((part) => part.id)).toContain('sonar');
     }
     const routed = routeParams(sonarLesson, defaults(sonarLesson), 'module', ['board', 'sonar']);
-    expect(routed.byPart.sonar.map((param) => param.key)).toEqual(['distance', 'target', 'temperature']);
+    expect(routed.byPart.sonar.map((param) => param.key)).toEqual(['distance', 'target', 'temperature', 'intervalMs']);
     expect(routed.sketch.map((param) => param.key)).toEqual(['intervalMs']);
     expect(stageViewOf(sonarLesson, 'module')).toBe('direct');
   });
@@ -208,12 +208,12 @@ describe('active-buzzer: 능동부저로 신호 보내기', () => {
     for (const ms of beeps) expect(Math.abs(ms - 300)).toBeLessThanOrEqual(16);
   });
 
-  it('켜짐 신호는 모듈 보기에서만 부저의 조작 카드에 놓여요', () => {
+  it('모듈의 켜짐 신호는 모듈 보기에서만 부저의 조작 카드에 놓이고, 스케치의 세 값은 두 보기 모두 카드에도 있어요', () => {
     const module = routeParams(activeBuzzer, defaults(activeBuzzer), 'module', ['board', 'buzzer']);
-    expect(module.byPart.buzzer.map((param) => param.key)).toEqual(['buzzerActive']);
+    expect(module.byPart.buzzer.map((param) => param.key)).toEqual(['buzzerActive', 'buzzerOn', 'soundTime', 'pauseTime']);
     expect(module.sketch.map((param) => param.key)).toEqual(['buzzerOn', 'soundTime', 'pauseTime']);
     const breadboard = routeParams(activeBuzzer, defaults(activeBuzzer), 'breadboard', ['board', 'breadboard', 'buzzer']);
-    expect(breadboard.byPart.buzzer ?? []).toEqual([]);
+    expect(breadboard.byPart.buzzer.map((param) => param.key)).toEqual(['buzzerOn', 'soundTime', 'pauseTime']);
   });
 });
 
@@ -289,6 +289,80 @@ describe('servo: 서보모터로 움직임 만들기 (선택)', () => {
 
   it('핀 표시는 각도와 펄스 길이예요', () => {
     expect(describePin({ level: 30 / 180, mode: 'servo' })).toBe('30° · 0.85 ms');
+  });
+
+  describe('세 각도의 맞물림: 작은 각도 ≤ 가운데 각도 ≤ 큰 각도', () => {
+    /** 기본값(30, 90, 150)에서 값 하나를 바꾼 뒤의 세 각도 */
+    const after = (key: string, value: number, from: Values = {}) => {
+      const next: Values = { ...defaults(servoTest), ...from, [key]: value };
+      servoTest.constrain!(next, key);
+      return [next.minAngle, next.centerAngle, next.maxAngle];
+    };
+
+    it('작은 각도를 가운데보다 크게 올리면 가운데 각도가 따라와요', () => {
+      expect(after('minAngle', 120)).toEqual([120, 120, 150]);
+      const values = { ...defaults(servoTest), minAngle: 120 };
+      servoTest.constrain!(values, 'minAngle');
+      const sketch = sketchSource(servoTest, values);
+      expect(sketch).toContain('const int minAngle = 120;');
+      expect(sketch).toContain('const int centerAngle = 120;');
+      expect(sketch).toContain('const int maxAngle = 150;');
+    });
+
+    it('작은 각도를 끝까지 올리면 세 각도가 모두 180이에요', () => {
+      expect(after('minAngle', 180)).toEqual([180, 180, 180]);
+    });
+
+    it('큰 각도를 가운데보다 작게 내리면 가운데 각도가 따라와요', () => {
+      expect(after('maxAngle', 60)).toEqual([30, 60, 60]);
+      expect(after('maxAngle', 0)).toEqual([0, 0, 0]);
+    });
+
+    it('가운데 각도를 밖으로 옮기면 넘어선 쪽만 따라와요', () => {
+      expect(after('centerAngle', 10)).toEqual([10, 10, 150]);
+      expect(after('centerAngle', 170)).toEqual([30, 170, 170]);
+    });
+
+    it('순서가 맞으면 아무것도 바꾸지 않아요 (같은 값도 돼요)', () => {
+      expect(after('minAngle', 90)).toEqual([90, 90, 150]);
+      expect(after('centerAngle', 100)).toEqual([30, 100, 150]);
+      expect(after('holdMs', 500)).toEqual([30, 90, 150]);
+    });
+
+    it('각도가 아닌 값을 바꿀 때는 각도를 건드리지 않아요 (예전에 저장해 둔 어긋난 각도도 그대로)', () => {
+      const saved = { minAngle: 150, centerAngle: 90, maxAngle: 30 };
+      expect(after('holdMs', 500, saved)).toEqual([150, 90, 30]);
+      // 그 뒤에 각도를 바꾸면 그때 맞춰져요.
+      expect(after('centerAngle', 100, saved)).toEqual([100, 100, 100]);
+    });
+
+    it('어디서든 되돌리면 30, 90, 150으로 돌아와요', () => {
+      const angles = ['minAngle', 'centerAngle', 'maxAngle'];
+      for (const from of [
+        { minAngle: 180, centerAngle: 180, maxAngle: 180 },
+        { minAngle: 0, centerAngle: 0, maxAngle: 0 },
+        { minAngle: 120, centerAngle: 120, maxAngle: 150 },
+        { minAngle: 10, centerAngle: 20, maxAngle: 25 },
+        { minAngle: 160, centerAngle: 170, maxAngle: 180 },
+      ]) {
+        const next = resetValues(servoTest, { ...defaults(servoTest), ...from }, angles);
+        expect(angles.map((key) => next[key]), JSON.stringify(from)).toEqual([30, 90, 150]);
+        // 서보의 조작 카드와 "스케치 값"은 네 값을 함께 되돌려요.
+        const all = resetValues(servoTest, { ...defaults(servoTest), ...from, holdMs: 400 }, [...angles, 'holdMs']);
+        expect(all).toEqual(defaults(servoTest));
+      }
+    });
+
+    it('세 각도와 기다리는 시간은 스케치 값이면서 서보의 조작 카드에도 있어요', () => {
+      const routed = routeParams(servoTest, defaults(servoTest), 'module', ['board', 'breadboard', 'battery', 'servo']);
+      const keys = ['minAngle', 'centerAngle', 'maxAngle', 'holdMs'];
+      expect(routed.sketch.map((param) => param.key)).toEqual(keys);
+      expect(routed.byPart.servo.map((param) => param.key)).toEqual(keys);
+      // 3D 화면을 쓸 수 없으면 한 번만 나와요.
+      const flat = routeParams(servoTest, defaults(servoTest), 'module', null);
+      expect(flat.sketch.map((param) => param.key)).toEqual(keys);
+      expect(flat.byPart).toEqual({});
+    });
   });
 
   it('서보와 건전지 팩만 있어서 보기가 하나이고, 브레드보드의 뒤쪽 레일을 써요', () => {

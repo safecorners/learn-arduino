@@ -11,6 +11,7 @@ const ORDER: readonly Light[] = ['r', 'y', 'g'];
 const interval = (light: Light, value: number): RangeParam => ({
   key: `${NAMES[light]}Interval`,
   label: `${LABELS[light]} 간격 ${NAMES[light]}Interval`,
+  pair: 'lamp',
   type: 'range',
   min: 100,
   max: 3000,

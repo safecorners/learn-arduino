@@ -25,7 +25,7 @@ export const millisIntervalBlink = circuitLesson({
     { id: 'blink-2', label: 'interval을 바꾸고 깜빡이는 간격을 비교했어요.' },
   ],
   source: { day: 6, step: 'blink', file: 'millis_interval_blink.ino' },
-  params: [{ key: 'interval', label: '간격 interval', type: 'range', min: 100, max: 3000, step: 100, value: 1000, unit: 'ms' }],
+  params: [{ key: 'interval', label: '간격 interval', pair: 'lamp', type: 'range', min: 100, max: 3000, step: 100, value: 1000, unit: 'ms' }],
   // 주석의 "1초"는 간격에서 만들어요.
   derive: (v) => ({ intervalText: secondsText(Number(v.interval)) }),
   code: `// 실제 6일차 3단계: millis()로 일정한 시간 간격 만들기

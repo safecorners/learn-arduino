@@ -52,6 +52,7 @@ export const TEMPERATURE: Param = {
 /** 원본 스케치는 0.2초마다 재요. */
 export const INTERVAL: Param = {
   key: 'intervalMs',
+  pair: 'sonar',
   label: '측정 간격',
   type: 'range',
   min: 100,
@@ -78,6 +79,7 @@ export const BUZZER_ACTIVE: Param = {
 /** 스케치의 켜짐 신호. BUZZER_OFF는 그 반대로 함께 바뀌어요. */
 export const BUZZER_ON: Param = {
   key: 'buzzerOn',
+  pair: 'buzzer',
   label: '켜짐 신호 BUZZER_ON',
   type: 'choice',
   value: 'HIGH',
@@ -147,6 +149,7 @@ export const DISTANCE_LOG: MeasureSpec = {
 /** 조건식의 부등호. 원본은 `<`를 `<=`로 바꿔 보라고 해요. */
 export const COMPARE: Param = {
   key: 'compare',
+  pair: 'buzzer',
   label: '조건식의 부등호',
   type: 'choice',
   value: 'lt',

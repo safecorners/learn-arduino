@@ -47,6 +47,7 @@ export const knob: SceneLesson = {
     },
     {
       key: 'threshold',
+      pair: 'led',
       label: '기준값',
       type: 'range',
       min: 0,

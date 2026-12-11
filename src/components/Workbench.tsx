@@ -20,6 +20,7 @@ import { routeParams } from '@/lib/controls';
 import type { LabelMode } from '@/lib/labels';
 import { addSample, NO_RECORD, type MeasureRecord } from '@/lib/measure';
 import { savedValues, usePersistent } from '@/lib/persist';
+import { onShortcut } from '@/lib/shortcuts';
 import { serialBaud, sketchLines, sketchSource } from '@/lib/sketch';
 import { speaker } from '@/lib/sound';
 import { createStore, useStore, type Store } from '@/lib/store';
@@ -292,6 +293,16 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
 
   const running = runState !== 'idle';
   const hasSketch = lesson.code !== undefined;
+
+  // Space: 실행 단추처럼 스케치를 실행하고 멈춰요. 단추나 슬라이더, 체크 칸에 초점이 있으면 그쪽이 먼저예요.
+  // 누르고 있어도 한 번만 들어요. 스케치가 없는 수업은 받지 않아서 Space를 건드리지 않아요.
+  const runFromKey = useEffectEvent((event: KeyboardEvent) => {
+    if (!event.repeat) toggleRun();
+  });
+  useEffect(() => {
+    if (!hasSketch) return;
+    return onShortcut('run', (_, event) => runFromKey(event));
+  }, [hasSketch]);
   // 통신 속도는 스케치의 Serial.begin()에서 읽어요. 값을 바꿔도 달라지지 않아서 기본값으로 한 번만 구해요.
   const baud = useMemo(() => serialBaud(sketchSource(lesson, defaults(lesson))), [lesson]);
   // 조작 카드에 놓이지 않은 값은 모두 여기서 기본값으로 되돌려요 (지금 보이지 않는 값도 함께).
@@ -336,6 +347,8 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
                   className={running ? 'primary is-running' : 'primary'}
                   id="run-sketch"
                   disabled={!stage}
+                  title={running ? '멈춤 (Space)' : '실행 (Space)'}
+                  aria-keyshortcuts="Space"
                   onClick={toggleRun}
                 >
                   {running ? '■ 멈춤' : '▶ 실행'}

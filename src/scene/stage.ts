@@ -535,6 +535,8 @@ export class Stage {
     this.controls.update();
     // 그리기 전에 카메라 행렬을 맞춰 둬야 toScreen()이 이번 그림과 같은 자리를 돌려줘요.
     this.camera.updateMatrixWorld();
+    // 시점이 바뀌었으면 가만히 있는 마우스 아래의 부품도 다시 찾아요.
+    this.pointer.refresh();
     for (const listener of this.frameListeners) listener();
     this.outline.render(this.scene, this.camera, this.overlayScene);
   }

@@ -6,10 +6,11 @@ import { pinLabel } from '@/circuit/pins';
 import type { Param, PartInfo, Value, Values, WireInfo, Wiring } from '@/lessons/types';
 import type { Rect } from '@/lib/callouts';
 import type { LabelMode } from '@/lib/labels';
-import type { Selectable } from '@/scene/pointer';
+import { pointables } from '@/lib/tips';
 import type { Inset, Stage } from '@/scene/stage';
 import { CalloutLayer, type Callout } from './CalloutLayer';
 import { Inspector } from './Inspector';
+import { Tooltip } from './Tooltip';
 
 /** 3D 장면에 올라간 수업의 부품과 전선의 자리 */
 export interface SimScene {
@@ -228,12 +229,11 @@ export function StageOverlay({
   const selectPart = useCallback((id: string) => onInspect({ part: id }), [onInspect]);
 
   // ── 3D에서 부품을 직접 눌러 고르기. 빈 곳을 누르면 조작 카드를 닫아요.
+  // 마우스를 올리면 말풍선이 뜨는 것도 여기서 정해요 (목록의 순서는 pointables()).
   useEffect(() => {
-    // 보드 위의 한 부분이 보드 전체보다 먼저 잡히게, 작은 것부터 적어요.
-    const list: Selectable[] = [...shapes]
-      .sort((a, b) => Number(Boolean(b.within)) - Number(Boolean(a.within)))
-      .map(({ info, object, within }) => ({ id: info.id, object, within }));
-    stage.pointer.setSelectables(list);
+    const picks = shapes.map(({ info, object, within }) => ({ id: info.id, object, within }));
+    // 점퍼선은 가리킬 수 없지만 뒤의 부품을 가려요. 그 위에서는 뒤의 부품 이름을 대지 않아요.
+    stage.pointer.setSelectables(pointables(stage.board.parts(), picks, stage.board.group), [stage.lessonGroup]);
     stage.pointer.onSelect = (id) => (id ? selectPart(id) : onInspect(null));
     return () => {
       stage.pointer.setSelectables([]);
@@ -477,6 +477,7 @@ export function StageOverlay({
           onPointWire={setPointed}
         />
       ) : null}
+      <Tooltip stage={stage} host={host} parts={parts} inspected={shown?.info.id ?? null} />
     </>
   );
 }

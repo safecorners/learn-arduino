@@ -38,6 +38,7 @@ npm run check      # 타입 검사 + 테스트 + 빌드
 - **조작 카드**: 부품을 3D 화면에서 바로 누르거나 그 부품의 점이나 카드를 누르면 왼쪽 위에 떠요. 그 부품의 설명, 값, 이어진 선이 있고, "여기로 확대"와 "실행해서 보기"를 누를 수 있어요. 카드가 떠 있는 동안 장면은 가려지지 않는 쪽으로 비켜 서요. Esc나 빈 곳을 누르면 닫혀요.
 - **배선 카드**: 3D 화면 아래 도구 막대에서 이름표를 "배선"으로 바꾸면 점퍼선마다 "보드 핀 ━ 연결할 곳" 카드가 붙어요. 카드에 마우스를 올리거나 누르면 그 선이 하는 일이 왼쪽 위에 나오고, 보드의 그 핀에 표시가 생겨요.
 - **이름표 [부품 | 배선 | 숨김]**: "숨김"을 고르면 점만 남아요. 고른 것은 브라우저에 남아요.
+- **말풍선**: 3D 화면의 부품에 마우스를 올리면 이름과 한 줄 설명이 마우스 옆에 떠요. 카드가 없는 보드 위의 작은 부품(수정 발진자, 전압 조정기, 커패시터 …)도 무슨 일을 하는지 알려 줘요. 부품이 없는 기판에 올리면 "UNO 보드"와 안내 글이 떠요. 점퍼선 위에서는 뜨지 않아요. 누르는 것은 그대로예요. 마우스로만 보여요(터치와 키보드에서는 뜨지 않아요).
 - 키보드로는 Tab으로 카드에 가서 Enter로 열고, 값을 바꾸고, Esc로 닫아요. 3D 화면이 좁으면(휴대폰) 카드에는 이름만 보이고, 조작 카드는 위쪽에 뜨면서 고른 부품을 크게 비춰요.
 
 수업 패널에는 글과 코드가 있어요.
@@ -82,19 +83,20 @@ src/
   app/         Next.js 라우트: 루트 레이아웃, /lessons 레이아웃(화면 틀), /lessons/[id] 페이지(주소와 메타데이터)
   components/  React 컴포넌트: Lab(화면 전체와 위쪽 바, 접기), LessonNav(일차별 목록과 접힌 레일), Workbench(수업 패널과 시뮬레이션 연결),
                수업 정보 탭(개요, 확인 체크), 값 조절(ParamPanel), 코드 패널, 실행 기록(SerialMonitor), 핀 표시, 보기 전환
-               stage/: 3D 화면 위의 것. 점·카드·점선(CalloutLayer), 조작 카드(Inspector), 카드 표시 고르기(LabelsToggle), 아이콘(Icon),
-               이것들을 수업과 잇는 StageOverlay
+               stage/: 3D 화면 위의 것. 점·카드·점선(CalloutLayer), 조작 카드(Inspector), 말풍선(Tooltip), 카드 표시 고르기(LabelsToggle),
+               아이콘(Icon), 이것들을 수업과 잇는 StageOverlay
   lessons/     수업 묶음(start/, day1/)과 수업 데이터(설명, 파라미터, 코드 템플릿, 확인 항목), 동작
-               board-parts.ts: 보드, 브레드보드, 보드 위의 부분의 이름과 설명 (부품 카드에 나와요)
+               board-parts.ts: 보드, 브레드보드, 보드 위의 부분의 이름과 설명 (부품 카드에 나와요),
+               보드 위의 작은 부품 21종류의 이름과 설명 (말풍선에 나와요)
                __fixtures__/sketches/: 원본 수업의 스케치 (기본값을 채운 코드와 비교하는 테스트용)
   circuit/     회로 선언: 장치(devices/: LED, 신호등), 배선 계획(plan), 브레드보드 회로 검사(netlist),
                실행(runtime), 3D 조립(assemble), 보기(views)
   sim/         실행 상태 머신(Runner), 스케치를 옮겨 쓰는 도우미(program), 가상 시계(clock), 시간 예약(Timeline)
   scene/       Three.js 장면(Stage), 보드, 브레드보드와 격자(grid), LED, 저항, 전선,
-               신호등 모듈(modules), 부품 고르기(pointer), 안내 표시(callout),
+               신호등 모듈(modules), 부품 가리키기(pointer: 누르기와 올리기), 안내 표시(callout),
                시점 계산(camera), 윤곽선 후처리(OutlinePass)
   lib/         코드 템플릿 해석과 문법 강조(sketch), 완료 판정과 진도(progress),
-               카드의 자리 잡기(callouts), 값의 자리(controls), 카드 표시(labels), 단축키(shortcuts),
+               카드의 자리 잡기(callouts), 말풍선의 글과 자리(tips), 값의 자리(controls), 카드 표시(labels), 단축키(shortcuts),
                작은 상태 저장소(store), localStorage 저장(persist), 화면 틀과 실행 기록 높이(layout), 수업 주소(routes)
 scripts/extract-board.mjs   공식 보드 설계 파일 → src/scene/uno-layout.json
 scripts/sync-sketches.mjs   원본 수업 문서의 스케치 → src/lessons/__fixtures__/sketches/
@@ -110,6 +112,7 @@ React는 화면(UI)만 그리고, 3D 장면과 시뮬레이션(`scene/`, `sim/`,
 - 실험 값, 실행해 본 수업, 확인 체크, 회로 보기, 화면 틀(목록과 패널을 접었는지), 카드 표시는 localStorage(`arduino-lab:values`, `arduino-lab:done`, `arduino-lab:checks`, `arduino-lab:view`, `arduino-lab:layout`, `arduino-lab:labels`)에 저장합니다. 서버에서 그린 화면과 어긋나지 않게 `useSyncExternalStore`로 읽습니다.
 - 회로를 선언한 수업은 선언 하나(`circuit`)에서 3D 전선과 배선 카드, 부품 카드가 함께 나옵니다(`circuit/plan.ts`, `circuit/views.ts`의 `partsOf`). 그래서 서로 어긋나지 않습니다.
 - 3D 화면 위의 점, 카드, 점선은 캔버스 위에 겹친 DOM입니다(글자가 또렷하고 키보드로 닿습니다). 자리는 화면을 그릴 때마다 DOM에 바로 쓰고 React는 다시 그리지 않습니다. 카드를 어디에 놓을지는 순수 함수(`lib/callouts.ts`)가 정합니다: 점 가까이에서, 다른 카드나 부품을 덮지 않고 점선이 엇갈리지 않는 자리를 고릅니다.
+- 말풍선은 마우스를 따라다녀서 React 상태를 거치지 않고 DOM을 바로 고칩니다(`stage/Tooltip.tsx`). `Pointer`가 한 프레임에 한 번 마우스 아래의 부품을 찾고, 마우스가 가만히 있어도 시점이 바뀌면 그 자리에서 다시 찾습니다(`scene/pointer.ts`). 보드에 그린 부품 48개는 올릴 수만 있는 항목(`select: false`)이라서 누르기와 커서는 그대로입니다. 점퍼선처럼 말풍선이 없는 것이 앞을 가린 자리에서는 뒤의 부품 이름을 대지 않습니다(누르기는 전처럼 뒤의 부품). 가리킬 수 있는 것의 순서는 `lib/tips.ts`의 `pointables`, 글은 `tipOf`가 정합니다: 이 수업에 카드가 있는 부분이면 카드와 같은 글, 아니면 `board-parts.ts`의 작은 부품.
 - 값마다 자리가 있습니다(`lib/controls.ts`): 부품을 조작하는 값(`on`)은 그 부품의 조작 카드, 나머지는 "스케치 값"입니다. 스케치 값 가운데 부품과 짝인 값(`pair`)은 그 부품의 조작 카드에도 놓입니다(값은 하나, 조절기만 둘: `param-<key>`와 `card-param-<key>`). 3D 화면을 띄우지 못하면 부품의 값도 수업 패널에 한 번씩만 나옵니다.
 
 ## 테스트
@@ -120,6 +123,7 @@ React는 화면(UI)만 그리고, 3D 장면과 시뮬레이션(`scene/`, `sim/`,
 - 회로: 전선이 실제 보드 핀에 하나씩 꽂히고, 브레드보드 회로에 없는 구멍, 겹친 구멍, 단락, 뜬 다리가 없는지
 - 실행: 가상 시간으로 돌렸을 때 핀이 스케치대로 바뀌고, 강조하는 줄이 스케치에 있는지
 - 화면: 색 토큰의 글자색과 바탕색이 4.5:1 이상으로 대비되는지, 저장된 화면 틀이 깨져 있어도 읽히는지
+- 말풍선: 보드에 그리는 부품 48개에 모두 글이 있는지, 올릴 수만 있는 부품이 누르기를 바꾸지 않는지, 시점이 바뀌면 다시 찾는지, 점퍼선이 가린 자리에서 뒤의 이름을 대지 않는지, 3D 화면 밖으로 나가지 않는지
 
 원본 수업 문서는 `docs/10days-arduino/`에 있습니다. 원본이 바뀌면 그 문서를 다시 복사하고 `node scripts/sync-sketches.mjs <일차>`로 비교용 스케치를 다시 뽑습니다.
 

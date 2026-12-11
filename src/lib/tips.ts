@@ -1,0 +1,81 @@
+import { BOARD, BOARD_HINT, boardTip } from '../lessons/board-parts';
+import type { PartInfo } from '../lessons/types';
+
+/** 3D 부품에 마우스를 올렸을 때 뜨는 말풍선의 글 */
+export interface Tip {
+  name: string;
+  about: string;
+  /** 이 글이 가리키는 수업의 부품 id. 그 부품의 조작 카드를 열어 둔 동안에는 말풍선을 띄우지 않아요. */
+  part?: string;
+}
+
+/** 보드에 그린 부품 하나를 가리키는 id의 앞머리 (`board:Y1`) */
+const BODY = 'board:';
+
+/** 3D 화면에서 가리킬 수 있는 것 하나. object는 3D 물체, within은 그 물체 가운데 닿아야 하는 상자예요. */
+export interface Pointable<O, W> {
+  id: string;
+  object: O;
+  within?: W;
+  /** false면 올릴 수만 있어요 (말풍선은 뜨지만 눌러도 고르지 않아요). */
+  select?: boolean;
+}
+
+/**
+ * 3D 화면에서 가리킬 수 있는 것의 목록을 만들어요. 앞에 적은 것이 먼저 잡혀요.
+ * ① 보드에 그린 부품의 몸체 하나하나: 올릴 수만 있어요. 큰 부분의 상자 안에 든 작은 부품도 제 이름이 뜨게 맨 앞에 둬요.
+ * ② 눌러서 고르는 것(picks): 보드 위의 한 부분(within)이 보드 전체보다 먼저 잡히게 앞에 둬요.
+ *    누르기는 이것만으로 정해져서, 말풍선을 더하기 전과 같아요.
+ * ③ 보드 전체의 카드가 없는 수업이면 기판: 올릴 수만 있어요. 부품이 없는 자리에서 안내 글이 떠요.
+ */
+export function pointables<O, W>(
+  bodies: readonly { name: string; object: O }[],
+  picks: readonly Pointable<O, W>[],
+  board: O,
+): Pointable<O, W>[] {
+  const list: Pointable<O, W>[] = [
+    ...bodies.map(({ name, object }) => ({ id: `${BODY}${name}`, object, select: false })),
+    ...[...picks].sort((a, b) => Number(Boolean(b.within)) - Number(Boolean(a.within))),
+  ];
+  if (!picks.some((pick) => pick.id === BOARD.id)) list.push({ id: BOARD.id, object: board, select: false });
+  return list;
+}
+
+/**
+ * 올린 것의 id로 말풍선의 글을 찾아요. 글이 없으면 null이에요.
+ * - `board`: 부품이 없는 기판. 어느 수업에서나 보드의 이름과 쓰는 법의 안내가 떠요 (카드의 설명이 아니에요).
+ * - `board:<설계 파일의 부품 이름>`: 보드 위의 부품 하나. 이 수업에 그 부분의 카드가 있으면 카드와 같은 글이에요.
+ * - 그 밖: 수업의 부품 id.
+ */
+export function tipOf(id: string, parts: readonly PartInfo[]): Tip | null {
+  if (id === BOARD.id) return { name: BOARD.name, about: BOARD_HINT, part: BOARD.id };
+  if (id.startsWith(BODY)) {
+    const layoutName = id.slice(BODY.length);
+    const carded = parts.find((part) => part.onBoard?.includes(layoutName));
+    return carded ? { name: carded.name, about: carded.about, part: carded.id } : boardTip(layoutName);
+  }
+  const part = parts.find((candidate) => candidate.id === id);
+  return part ? { name: part.name, about: part.about, part: part.id } : null;
+}
+
+/** 말풍선과 마우스 사이의 틈 (px) */
+const GAP = 14;
+/** 말풍선과 3D 화면 가장자리 사이에 남기는 틈 (px) */
+const EDGE = 6;
+
+/**
+ * 말풍선의 왼쪽 위 자리를 정해요. 마우스의 오른쪽 아래에 두고, 3D 화면 밖으로 나가면 반대쪽으로 뒤집어요.
+ * 뒤집어도 넘치면(화면이 아주 좁을 때) 화면 안으로 밀어 넣어요.
+ */
+export function placeTip(
+  point: { x: number; y: number },
+  size: { width: number; height: number },
+  bounds: { width: number; height: number },
+): { x: number; y: number } {
+  const along = (at: number, length: number, room: number) => {
+    const after = at + GAP;
+    const flipped = after + length > room - EDGE ? at - GAP - length : after;
+    return Math.max(EDGE, Math.min(flipped, room - EDGE - length));
+  };
+  return { x: along(point.x, size.width, bounds.width), y: along(point.y, size.height, bounds.height) };
+}

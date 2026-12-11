@@ -16,7 +16,7 @@
 
 - 변경 하나는 OpenSpec 변경 하나, 브랜치 하나입니다. 브랜치는 앞 변경 위에 쌓습니다.
 - 변경마다: 구현 → `npm run check`와 `openspec validate --all` → 브라우저로 화면 확인 → 화면만 보는 검토와 코드를 보는 검토가 사소한 것만 남았다고 할 때까지 고침 → `tasks.md` 체크 → 커밋.
-- 커밋까지만 합니다. 푸시, PR, 머지는 요청이 있을 때 합니다. main에 머지하면 공개 주소의 수업도 넷으로 줄어듭니다.
+- 커밋까지만 합니다. 푸시, PR, 머지는 요청이 있을 때 합니다. 1번 변경을 2026-12-12에 main에 머지해서 공개 주소의 수업도 넷입니다.
 - 바탕(아래 1~5)이 끝나면 멈추고 "보드 알아보기"와 1일차를 확인받습니다. 그 뒤로는 일차 하나를 넣을 때마다 멈춥니다.
 - 스케치는 원본 그대로 옮기고, 기본값을 채운 코드가 원본 `.ino`와 같은지 테스트로 확인합니다.
 
@@ -24,7 +24,7 @@
 
 | # | 변경 | 브랜치 | 상태 |
 |---|---|---|---|
-| 1 | `reset-to-day-01` 시작하기와 1일차만 남기기 | `chore/reset-to-day-01` | 커밋 (PR 전) |
+| 1 | `reset-to-day-01` 시작하기와 1일차만 남기기 | `chore/reset-to-day-01` | 완료 ([#22](https://github.com/safecorners/learn-arduino/pull/22)) |
 | 2 | `move-sketch-values-to-parts` 값은 부품 카드에서만 | `feat/values-on-parts` | 대기 |
 | 3 | `split-lesson-panel` 위아래로 나눈 수업 패널 | `feat/split-panel` | 대기 |
 | 4 | `add-board-tour-sketch` "보드 알아보기"에 실행 (R5) | `feat/board-tour-sketch` | 대기 |
@@ -99,7 +99,7 @@
 |---|---|---|
 | R1 | 키보드 단축키: `[` `]` 수업 옮기기, W A S D · 방향키 · Q E · `+` `−` 시점, R · Home 초기화, Space 실행 | 완료 (#19) |
 | R2 | 부품과 짝인 스케치 값을 부품의 조작 카드에도 보이기 | 완료 (#20). 2번 변경에서 "카드에서만"으로 바뀜 |
-| R3 | 실행 기록(시리얼 모니터)의 높이 손잡이 | 커밋 (PR 전) |
+| R3 | 실행 기록(시리얼 모니터)의 높이 손잡이 | 완료 (#21) |
 | R4 | 초음파 센서의 장애물 | 내림 (7일차 뒤) |
 | R5 | "보드 알아보기"에 L LED를 켜는 스케치, 실행과 확인을 모두 해야 끝냄 | 4번 변경 |
 | R6 | 전류 흐름, 선마다 신호 꼬리표, 3D 위의 측정값 | 내림 |
@@ -145,7 +145,7 @@
 
 ## 지난 기록
 
-2026-12-11까지 머지한 변경입니다. 코드와 제안서는 태그 `all-lessons-2026-12-11`과 `openspec/changes/archive/`에 있습니다.
+머지한 변경입니다. 2026-12-11까지의 코드와 제안서는 태그 `all-lessons-2026-12-11`과 `openspec/changes/archive/`에 있습니다.
 
 | 변경 | PR |
 |---|---|
@@ -161,3 +161,5 @@
 | `add-parking-light` 주차 신호등 (X1) | [#18](https://github.com/safecorners/learn-arduino/pull/18) |
 | `add-keyboard-shortcuts` 키보드 단축키 (R1) | [#19](https://github.com/safecorners/learn-arduino/pull/19) |
 | `add-part-card-sketch-values` 부품 카드의 스케치 값 (R2) | [#20](https://github.com/safecorners/learn-arduino/pull/20) |
+| `add-panel-expand` 실행 기록의 높이 손잡이 (R3) | [#21](https://github.com/safecorners/learn-arduino/pull/21) |
+| `reset-to-day-01` 시작하기와 1일차만 남기기 | [#22](https://github.com/safecorners/learn-arduino/pull/22) |

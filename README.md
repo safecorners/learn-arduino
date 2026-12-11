@@ -80,6 +80,7 @@ npm run check      # 타입 검사 + 테스트 + 빌드
 - **수업 목록 접기**: 위쪽 바 왼쪽의 ☰ 단추를 누르면 목록이 좁은 레일로 줄고 3D 화면이 그만큼 넓어져요. 레일에는 지금 일차의 수업 번호가 남아요.
 - **수업 패널 접기**: 3D 화면 오른쪽 가장자리의 단추를 누르면 패널이 접혀요. 접어도 스케치는 계속 실행돼요.
 - 접은 상태는 브라우저에 남아서, 새로 고치거나 수업을 옮겨도 그대로예요.
+- **시리얼 모니터 높이**: 시리얼 모니터 위쪽의 가는 손잡이를 위아래로 끌면 높이가 바뀌어요(80~480px). 손잡이에 초점을 두고 `↑` `↓`(16px씩), `Home`(가장 낮게), `End`(가장 높게)로도 바꿔요. 두 번 누르거나 `Enter`를 누르면 처음 높이(150px)예요. 높이는 브라우저에 남고 모든 수업이 함께 써요.
 
 부품의 설명과 조작은 3D 화면 안에 있어요.
 - **부품 카드**: 부품마다 점이 찍혀 있고, 그 가까이에 이름과 한 줄 설명이 적힌 카드가 점선으로 이어져 있어요. 보드만 보는 수업에서는 보드의 각 부분(L LED, USB 포트, 디지털 핀 …)이 카드예요.
@@ -150,7 +151,7 @@ src/
                시점 계산(camera), 윤곽선 후처리(OutlinePass)
   lib/         코드 템플릿 해석과 문법 강조(sketch), 완료 판정과 진도(progress), 핀 표시의 글(pin-state),
                측정 기록(measure), 카드의 자리 잡기(callouts), 값의 자리(controls), 카드 표시(labels),
-               작은 상태 저장소(store), localStorage 저장(persist), 화면 틀(layout), 수업 주소(routes)
+               작은 상태 저장소(store), localStorage 저장(persist), 화면 틀과 시리얼 모니터 높이(layout), 수업 주소(routes)
 scripts/extract-board.mjs   공식 보드 설계 파일 → src/scene/uno-layout.json
 scripts/sync-sketches.mjs   원본 수업 문서의 스케치 → src/lessons/__fixtures__/sketches/
 vendor/arduino-uno-r3/      Arduino UNO R3 EAGLE 보드 파일 (CC BY-SA 4.0)

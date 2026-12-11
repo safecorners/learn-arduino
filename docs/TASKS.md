@@ -26,7 +26,7 @@
 | S | `add-board-tour` | `feat/board-tour` | [#16](https://github.com/safecorners/learn-arduino/pull/16) (처음 #14, #15로 되돌림) | 완료 |
 | S2 | `add-callout-hover-motion` | `add-callout-hover-motion` | [#17](https://github.com/safecorners/learn-arduino/pull/17) | 완료 |
 | X1 | `add-parking-light` | `feat/parking-light` | [#18](https://github.com/safecorners/learn-arduino/pull/18) | 완료 |
-| R1 | `add-keyboard-shortcuts` | `feat/keyboard-shortcuts` | | 커밋 (PR 전) |
+| R1 | `add-keyboard-shortcuts` | `feat/keyboard-shortcuts` | [#19](https://github.com/safecorners/learn-arduino/pull/19) | 완료 |
 | R2 | `add-part-card-sketch-values` | `feat/part-card-sketch-values` | | 커밋 (PR 전) |
 | R3 | `add-panel-expand` | `feat/panel-expand` | | 대기 |
 | R4 | `add-sonar-obstacle` | `feat/sonar-obstacle` | | 대기 |

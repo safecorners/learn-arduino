@@ -7,7 +7,7 @@ import { hasSound, hasStateDiagram, resolveView, viewsOf, wiringOf } from '@/cir
 import { lessons, locate, unitLabel } from '@/lessons';
 import type { Lesson } from '@/lessons/types';
 import { labelsOf } from '@/lib/labels';
-import { layoutOf, type Layout } from '@/lib/layout';
+import { layoutOf, type Fold } from '@/lib/layout';
 import { doneLessons, savedChecks, savedLabels, savedLayout, savedSound, savedView, usePersistent } from '@/lib/persist';
 import { progressOf } from '@/lib/progress';
 import { lessonHref } from '@/lib/routes';
@@ -108,7 +108,7 @@ export function Lab({ children }: { children: ReactNode }) {
 
   // 수업 목록과 수업 패널은 접을 수 있어요. 접으면 3D 화면이 그만큼 넓어져요.
   const layout = layoutOf(usePersistent(savedLayout));
-  const toggle = (part: keyof Layout) => savedLayout.set({ ...layout, [part]: !layout[part] });
+  const toggle = (part: Fold) => savedLayout.set({ ...layout, [part]: !layout[part] });
 
   // 소리(능동부저): 끈 선택은 모든 수업에 남아요.
   const sound = usePersistent(savedSound);

@@ -65,7 +65,7 @@ export const savedChecks = createPersistentStore<CheckState>('checks', {});
 /** 고른 회로 보기(모듈, 브레드보드). 모든 수업이 함께 써요. 고른 적이 없으면 수업의 기본 보기를 써요. */
 export const savedView = createPersistentStore<CircuitView | null>('view', null);
 /**
- * 수업 목록과 수업 패널을 접었는지. 고친 적이 없으면 null이에요.
+ * 수업 목록과 수업 패널을 접었는지, 시리얼 모니터의 높이. 고친 적이 없으면 null이에요.
  * 읽을 때는 layoutOf()를 거쳐요 (일부만 저장되어 있어도 되게).
  */
 export const savedLayout = createPersistentStore<Partial<Layout> | null>('layout', null);

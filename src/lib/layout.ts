@@ -1,16 +1,40 @@
-/** 화면의 틀에서 접을 수 있는 것: 수업 목록과 수업 패널. true면 펴져 있어요. */
+/** 화면의 틀: 접을 수 있는 것(수업 목록, 수업 패널. true면 펴져 있어요)과 시리얼 모니터의 높이 */
 export interface Layout {
   nav: boolean;
   panel: boolean;
+  /** 시리얼 모니터(실행 기록)에서 줄이 보이는 칸의 높이(px) */
+  serialHeight: number;
 }
 
-export const OPEN_LAYOUT: Layout = { nav: true, panel: true };
+/** 접을 수 있는 것의 이름 */
+export type Fold = 'nav' | 'panel';
+
+/** 시리얼 모니터의 높이(px): 범위와 기본 높이, 키보드로 바꿀 때의 한 걸음 */
+export const SERIAL_HEIGHT = { min: 80, max: 480, base: 150, step: 16 } as const;
+
+export const OPEN_LAYOUT: Layout = { nav: true, panel: true, serialHeight: SERIAL_HEIGHT.base };
+
+/** 높이를 범위 안의 정수로 맞춰요. 숫자가 아니면(저장한 적이 없거나 엉뚱한 값) 기본 높이예요. */
+export function clampSerialHeight(height: unknown): number {
+  if (typeof height !== 'number' || !Number.isFinite(height)) return SERIAL_HEIGHT.base;
+  return Math.round(Math.min(SERIAL_HEIGHT.max, Math.max(SERIAL_HEIGHT.min, height)));
+}
+
+/** 키보드로 한 걸음 높이거나(1) 낮춰요(-1). */
+export function stepSerialHeight(height: number, direction: 1 | -1): number {
+  return clampSerialHeight(height + direction * SERIAL_HEIGHT.step);
+}
+
+/** 손잡이를 끌 때의 높이. down은 잡은 곳에서 아래로 움직인 거리(px)예요. 위로 끌면 높아져요. */
+export function dragSerialHeight(from: number, down: number): number {
+  return clampSerialHeight(from - down);
+}
 
 /**
- * 저장해 둔 값을 틀의 상태로 읽어요. 저장한 적이 없거나, 일부만 있거나, 엉뚱한 값이어도 돼요.
+ * 저장해 둔 값을 틀의 상태로 읽어요. 저장한 적이 없거나, 일부만 있거나(높이를 저장하기 전의 값), 엉뚱한 값이어도 돼요.
  * 접었다고 분명히 적힌 것(false)만 접고, 나머지는 펴 둬요.
  */
 export function layoutOf(saved: unknown): Layout {
-  const { nav, panel } = (typeof saved === 'object' && saved !== null ? saved : {}) as Partial<Record<keyof Layout, unknown>>;
-  return { nav: nav !== false, panel: panel !== false };
+  const { nav, panel, serialHeight } = (typeof saved === 'object' && saved !== null ? saved : {}) as Partial<Record<keyof Layout, unknown>>;
+  return { nav: nav !== false, panel: panel !== false, serialHeight: clampSerialHeight(serialHeight) };
 }

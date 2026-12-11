@@ -677,7 +677,14 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
   border-radius: 0 0 var(--radius) var(--radius);
   font: 12.5px/1.6 var(--mono);
 }
-.serial-head { display: flex; justify-content: space-between; padding: 8px 14px; border-top: 1px solid #3b342b; color: #9a8f7d; }
+/* 높이 손잡이: 코드 창과 시리얼 모니터 사이의 가는 띠. 끌거나 방향키로 줄이 보이는 칸의 높이를 바꿔요. */
+.serial-grip { position: relative; display: flex; align-items: center; justify-content: center; height: 10px; border-top: 1px solid #3b342b; cursor: ns-resize; touch-action: none; }
+.serial-grip::before { content: ''; width: 36px; height: 3px; border-radius: 2px; background: #9a8f7d; }
+/* 보이는 띠는 가늘지만 누를 수 있는 곳은 위아래로 넓혀요 (손가락으로도 잡히게). */
+.serial-grip::after { content: ''; position: absolute; inset: -7px 0; }
+.serial-grip:hover::before, .serial-grip.is-dragging::before, .serial-grip:focus-visible::before { background: var(--accent-bright); }
+.serial-grip:focus-visible { outline-offset: -2px; }
+.serial-head { display: flex; justify-content: space-between; padding: 4px 14px 8px; color: #9a8f7d; }
 .serial-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .serial-baud { padding: 0 6px; border: 1px solid #4b4237; border-radius: 4px; color: #b8ad9b; font-size: 11.5px; white-space: nowrap; }
 .serial-status[data-state='running'] { color: var(--accent-bright); }

@@ -18,8 +18,6 @@ export interface Callout {
   backdrop?: boolean;
   /** 되도록 비워 둘 상자 (보드 위의 한 부분이라면 보드 전체) */
   keepOff?: THREE.Box3;
-  /** 어느 카드도 덮지 말아야 할 상자 (서보의 각도판처럼 지켜봐야 할 표시) */
-  vital?: THREE.Box3;
   title: string;
   text: string;
   /** 부품의 그림. 있으면 설명을 늘 보여 주는 부품 카드예요. */
@@ -189,7 +187,6 @@ export function CalloutLayer({
           body: item.box ? shapeOf(item.box) : undefined,
           backdrop: item.backdrop,
           keepOff: item.keepOff ? shapeOf(item.keepOff) : undefined,
-          vital: item.vital ? shapeOf(item.vital) : undefined,
         });
       }
       const keepClear = (avoid ?? []).map((point) => {

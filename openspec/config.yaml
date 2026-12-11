@@ -8,6 +8,8 @@ context: |
   프로젝트: 아두이노 랩. 3D 보드 위에서 아두이노 스케치를 실행해 보는 수업 앱입니다.
   스택: Next.js 16 App Router(정적 생성, 백엔드 없음), React 19, three.js, TypeScript strict. 테스트는 vitest.
   진행 중인 큰 작업: 10days-arduino(1~9일차 수업, 부품 도감)를 이 앱으로 옮깁니다. 전체 현황은 docs/TASKS.md.
+  2026-12-11부터 시작하기와 1일차(board, circuit, meet, blink)만 남기고, 바탕을 다진 뒤 일차를 하나씩 다시 넣습니다.
+  수업 35개가 모두 있던 판은 태그 all-lessons-2026-12-11 에 있습니다. 일차를 되살릴 때 여기서 꺼냅니다.
   원본 수업 문서는 docs/10days-arduino/ 에 있습니다(day-01.mdx ~ day-09.mdx, parts/catalog.mdx). 그대로 복사한 것이라 고치지 않습니다.
 
   지켜야 할 것:
@@ -17,7 +19,8 @@ context: |
   - 시뮬레이터는 C 코드를 해석하지 않습니다. 수업마다 동작을 직접 작성합니다.
   - 스케치는 원본(10days-arduino) 그대로 옮깁니다. 기본값을 채운 코드가 원본 .ino와 같아야 합니다.
   - "복사" 버튼은 실제 보드에 올릴 수 있는 스케치를 줘야 합니다.
-  - 기존 수업 id(meet, blink, knob, servo)와 주소(/lessons/<id>), localStorage 키(arduino-lab:*)는 바꾸지 않습니다.
+  - 수업 id(board, circuit, meet, blink)와 주소(/lessons/<id>), localStorage 키(arduino-lab:*)는 바꾸지 않습니다. 되살리는 수업은 예전 id(knob, servo 등)를 그대로 씁니다.
+  - 보이는 값은 부품의 조작 카드에서 바꿉니다. 수업 패널의 코드 위에 값 묶음을 두지 않습니다.
   - 전선 색: 5V는 빨강, GND는 검정. 3D 길이 단위는 mm.
   - Arduino 상표(이름 표기, 로고)는 넣지 않습니다. 보드 로고는 "CodingLabs / UNO".
   - 교사용 자료와 학생 평가 기록은 옮기지 않습니다.

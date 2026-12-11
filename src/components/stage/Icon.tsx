@@ -57,60 +57,6 @@ const PATHS: Record<IconName, ReactNode> = {
       <circle cx="12" cy="17" r="1.600" />
     </>
   ),
-  sensor: (
-    <>
-      <circle cx="12" cy="12" r="3.600" />
-      <path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M5.600 18.400l1.800-1.800M16.600 7.400l1.800-1.800" />
-    </>
-  ),
-  knob: (
-    <>
-      <circle cx="12" cy="12" r="7.500" />
-      <path d="M12 12 16 7.500" />
-      <circle cx="12" cy="12" r="1.200" />
-    </>
-  ),
-  servo: (
-    <>
-      <rect x="4" y="9" width="12" height="10" rx="1.500" />
-      <path d="M2 12h2M16 12h2" />
-      <circle cx="10" cy="9" r="2.200" />
-      <path d="M11.600 7.400 20 4.500" />
-    </>
-  ),
-  button: (
-    <>
-      <rect x="4" y="9" width="16" height="11" rx="2" />
-      <path d="M8 9V7.500a1.500 1.500 0 0 1 1.500-1.500h5A1.500 1.500 0 0 1 16 7.500V9M12 3v1" />
-    </>
-  ),
-  sonar: (
-    <>
-      <rect x="2" y="7" width="20" height="10" rx="1.5" />
-      <circle cx="7.5" cy="12" r="3" />
-      <circle cx="16.5" cy="12" r="3" />
-      <path d="M9 17v3M11 17v3M13 17v3M15 17v3" />
-    </>
-  ),
-  buzzer: (
-    <>
-      <circle cx="9" cy="12" r="6" />
-      <circle cx="9" cy="12" r="1" />
-      <path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.500 8.500 0 0 1 0 12" />
-    </>
-  ),
-  battery: (
-    <>
-      <rect x="3" y="7" width="16" height="10" rx="1.5" />
-      <path d="M19 10.500h2v3h-2M7 12h3M8.500 10.500v3M13 12h3" />
-    </>
-  ),
-  clock: (
-    <>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 7v5l3.5 2" />
-    </>
-  ),
   breadboard: (
     <>
       <rect x="2.500" y="5" width="19" height="14" rx="1.500" />

@@ -29,8 +29,6 @@ export interface CalloutItem {
   backdrop?: boolean;
   /** 되도록 비워 둘 자리. 보드 위의 한 부분이라면 보드 전체예요. */
   keepOff?: Shape;
-  /** 어느 이름표도 덮지 말아야 할 자리 (지켜봐야 할 표시) */
-  vital?: Shape;
 }
 
 export interface CalloutArea {
@@ -274,13 +272,11 @@ export function layoutCallouts(items: readonly CalloutItem[], space: CalloutArea
           if (other.body) cost += other.backdrop ? rest(rect, other.body, size, 560) : cover(rect, other.body, size);
           // 다른 부품에 바짝 붙어 있으면(덮지는 않아도) 그 부품의 이름표처럼 읽혀요.
           if (other.body && !other.backdrop && covered(grow(rect, HUG), other.body) > 1) cost += 320;
-          if (other.vital && covered(rect, other.vital) > 1) cost += 2_500;
           // 점선이 다른 부품을 가로지르면 그 부품을 가리키는 것처럼 보여요.
           if (other.body && !other.backdrop && !inside(item, other.body)) cost += through(from, item, other.body) * 600;
         }
         if (item.body) cost += item.backdrop ? rest(rect, item.body, size, 460) : cover(rect, item.body, size);
         if (item.keepOff) cost += rest(rect, item.keepOff, size, 360);
-        if (item.vital && covered(rect, item.vital) > 1) cost += 2_500;
         if (!best || cost < best.cost) best = { rect, cost, from };
       }
     }

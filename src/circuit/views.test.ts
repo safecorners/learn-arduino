@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { circuitLesson, type SceneLesson } from '../lessons/types';
 import { led } from './devices/led';
-import { fakeDevice } from './testing';
 import { trafficLight } from './devices/traffic';
 import { resolveView, stageViewOf, viewLabel, viewsOf, wiringOf } from './views';
 
-const base = { id: 't', title: '', summary: '', tips: [], params: [] };
+const base = { id: 't', title: '', summary: '', tips: [], checks: [], params: [] };
 const program = () => ({});
 
 /** 두 보기 모두 부품이 있는 수업 (기본: 브레드보드) */
@@ -60,20 +59,5 @@ describe('회로 보기', () => {
     expect(wiringOf(boardOnly, 'breadboard')?.wires).toHaveLength(2);
     expect(wiringOf(both, 'module')?.intro).toContain('신호등 모듈');
     expect(wiringOf(scene, undefined)).toBeUndefined();
-    const wiring = { intro: '', wires: [] };
-    expect(wiringOf({ ...scene, wiring }, undefined)).toBe(wiring);
-  });
-
-  it('모듈 보기라도 레일을 쓰는 선이 있으면 브레드보드를 함께 놓아요', () => {
-    const railed = circuitLesson({
-      ...base,
-      circuit: {
-        rails: fakeDevice([{ id: 'vcc', net: '5V', to: '', note: '', hole: { col: 2, row: 'bot+' } }]),
-        a: fakeDevice([{ id: 'vcc', net: '5V', to: '', note: '', from: { col: 4, row: 'bot+' } }]),
-      },
-      program,
-    });
-    expect(stageViewOf(railed, 'module')).toBe('bench');
-    expect(stageViewOf(single, 'module')).toBe('direct');
   });
 });

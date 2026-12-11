@@ -1,15 +1,15 @@
-/** 화면의 틀: 접을 수 있는 것(수업 목록, 수업 패널. true면 펴져 있어요)과 시리얼 모니터의 높이 */
+/** 화면의 틀: 접을 수 있는 것(수업 목록, 수업 패널. true면 펴져 있어요)과 실행 기록의 높이 */
 export interface Layout {
   nav: boolean;
   panel: boolean;
-  /** 시리얼 모니터(실행 기록)에서 줄이 보이는 칸의 높이(px) */
+  /** 실행 기록에서 줄이 보이는 칸의 높이(px) */
   serialHeight: number;
 }
 
 /** 접을 수 있는 것의 이름 */
 export type Fold = 'nav' | 'panel';
 
-/** 시리얼 모니터의 높이(px): 범위와 기본 높이, 키보드로 바꿀 때의 한 걸음 */
+/** 실행 기록의 높이(px): 범위와 기본 높이, 키보드로 바꿀 때의 한 걸음 */
 export const SERIAL_HEIGHT = { min: 80, max: 480, base: 150, step: 16 } as const;
 
 export const OPEN_LAYOUT: Layout = { nav: true, panel: true, serialHeight: SERIAL_HEIGHT.base };

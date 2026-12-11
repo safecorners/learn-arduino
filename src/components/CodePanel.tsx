@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { Lesson, Values } from '@/lessons/types';
 import { followsChange, type ChangedFrom } from '@/lib/controls';
-import { fill, parseSketch, resolveChoices, templateValues } from '@/lib/sketch';
+import { fill, parseSketch, templateValues } from '@/lib/sketch';
 import { useStore, type Store } from '@/lib/store';
 
 /** 실행 중인 줄: snippet이 들어 있는 nth번째 줄 */
@@ -44,8 +44,7 @@ interface CodePanelProps {
 export function CodePanel({ lesson, values, flash, active, onParamClick }: CodePanelProps) {
   const root = useRef<HTMLPreElement>(null);
   const running = useStore(active);
-  const source = resolveChoices(lesson, values);
-  const lines = useMemo(() => parseSketch(source), [source]);
+  const lines = useMemo(() => parseSketch(lesson.code ?? ''), [lesson]);
   // 실험 값에 수업이 만든 값(주석에 적는 초 단위 시간 등)을 더해 채워요.
   const filled = templateValues(lesson, values);
   const texts = lines.map((line) => fill(line.raw, filled));

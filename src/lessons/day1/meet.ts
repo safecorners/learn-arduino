@@ -76,7 +76,7 @@ void loop() {
         const sim = io;
         level = level ? 0 : 1;
         // Workbench가 D13 신호로 보드의 L LED를 켜고 꺼요.
-        sim.pin('D13', level, 'digital');
+        sim.pin('D13', level);
         sim.log(`LED_BUILTIN(13) → ${level ? 'HIGH' : 'LOW'}`);
         sim.highlight(level ? 'digitalWrite(LED_BUILTIN, HIGH)' : 'digitalWrite(LED_BUILTIN, LOW)');
         const interval = Number(values.interval);

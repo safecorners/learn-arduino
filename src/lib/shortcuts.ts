@@ -21,7 +21,7 @@ export type Shortcut =
  * 키 이벤트가 일어난 곳의 종류.
  * - text: 글을 쓰는 칸. 모든 키가 그 칸의 것이에요.
  * - control: Space · 방향키 · Home을 스스로 쓰는 조절기 (단추, 링크, 슬라이더, 탭, 체크 칸)
- * - scroll: 넘쳐서 스크롤되는 영역 (수업 패널, 시리얼 모니터, 조작 카드의 몸통). 그 키로 스크롤해요.
+ * - scroll: 넘쳐서 스크롤되는 영역 (수업 패널, 실행 기록, 조작 카드의 몸통). 그 키로 스크롤해요.
  * - none: 그 밖
  */
 export type Focus = 'text' | 'control' | 'scroll' | 'none';

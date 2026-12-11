@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type CSSProperties, type Ref } from 'react';
-import { wireStart } from '@/circuit/pins';
+import { pinLabel } from '@/circuit/pins';
 import type { Param, PartInfo, Value, Values, WireInfo } from '@/lessons/types';
 import { InlineText } from '../InlineText';
 import { ParamControl, revealParam } from '../ParamPanel';
@@ -59,7 +59,6 @@ export function Inspector({
     if (focusKey) revealParam(body.current, focusKey);
   }, [focusKey, nonce]);
 
-  const { connector } = part;
   return (
     <section
       className="inspector"
@@ -111,7 +110,7 @@ export function Inspector({
                   onFocus={() => onPointWire(wire)}
                   onBlur={() => onPointWire(null)}
                 >
-                  <span className="wire-pin">{wireStart(wire)}</span>
+                  <span className="wire-pin">{pinLabel(wire.pin)}</span>
                   <span className="wire-line" aria-hidden="true" />
                   <span className="wire-to">{wire.to}</span>
                   <span className="wire-note">
@@ -121,22 +120,6 @@ export function Inspector({
               ))}
             </ul>
           </>
-        ) : null}
-
-        {connector ? (
-          <figure className="connector">
-            <figcaption>{connector.title}</figcaption>
-            <div className="plug" role="img" aria-label={`왼쪽부터 ${connector.pins.map((pin) => pin.label).join(', ')}`}>
-              {connector.pins.map((pin) => (
-                <span key={pin.label} className="plug-pin" style={wireColor(pin.color)}>
-                  <i className="plug-wire" />
-                  <i className="plug-hole" />
-                  <span className="plug-label">{pin.label}</span>
-                </span>
-              ))}
-            </div>
-            <p>{connector.caption}</p>
-          </figure>
         ) : null}
       </div>
       {onZoom || params.length || running !== null ? (

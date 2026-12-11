@@ -12,7 +12,6 @@ const bare: Lesson = {
     { id: 'b-2', label: '' },
   ],
 };
-const extra: Lesson = { ...base, id: 'extra', code: '', optional: true };
 
 describe('완료 판정', () => {
   it('스케치가 있는 수업은 한 번 실행하면 끝이에요 (확인 체크와 상관없어요)', () => {
@@ -26,10 +25,6 @@ describe('완료 판정', () => {
     expect(isComplete(bare, [], { bare: ['b-2', 'b-1'] })).toBe(true);
   });
 
-  it('스케치도 확인 항목도 없으면 끝낼 수 없어요', () => {
-    expect(isComplete({ ...base, id: 'none' }, ['none'], {})).toBe(false);
-  });
-
   it('수업에 없는 체크 id는 세지 않아요', () => {
     expect(checkedCount(bare, { bare: ['old', 'b-1'] })).toBe(1);
     expect(isComplete(bare, [], { bare: ['old', 'b-1'] })).toBe(false);
@@ -37,9 +32,10 @@ describe('완료 판정', () => {
 });
 
 describe('진도', () => {
-  it('선택 활동을 뺀 수업으로 세요', () => {
-    expect(progressOf([sketch, bare, extra], ['extra'], {})).toEqual({ done: 0, total: 2 });
-    expect(progressOf([sketch, bare, extra], ['sketch', 'extra'], { bare: ['b-1', 'b-2'] })).toEqual({ done: 2, total: 2 });
+  it('수업 가운데 끝낸 수를 세요', () => {
+    expect(progressOf([sketch, bare], [], {})).toEqual({ done: 0, total: 2 });
+    expect(progressOf([sketch, bare], ['sketch'], { bare: ['b-1'] })).toEqual({ done: 1, total: 2 });
+    expect(progressOf([sketch, bare], ['sketch'], { bare: ['b-1', 'b-2'] })).toEqual({ done: 2, total: 2 });
   });
 });
 

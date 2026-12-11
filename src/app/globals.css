@@ -156,7 +156,6 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
   text-decoration: none;
 }
 .lessons .lesson-name { flex: 1; min-width: 0; }
-.lessons .chip { flex: none; padding: 1px 6px; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; font-weight: 400; color: var(--muted); }
 .lessons ol a:hover { background: var(--bg); }
 .lessons ol a[aria-current='page'] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .lessons .num {
@@ -227,7 +226,6 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .view-toggle button[aria-checked='true'], .view-toggle button[aria-checked='true']:hover { background: var(--accent); color: #fff; font-weight: 600; }
 /* 표시 선택은 고른 것을 잉크색으로 칠해서, 회로 보기 전환과 한눈에 구별돼요. */
 .labels-toggle button[aria-checked='true'], .labels-toggle button[aria-checked='true']:hover { background: var(--edge); }
-.stage-toolbar .sound-toggle[aria-pressed='false'] { color: var(--muted); text-decoration: line-through; }
 /* 3D 화면이 좁으면 조작 안내를 빼고 단추만 남겨요. 더 좁으면 두 줄로 접어요. */
 @container (max-width: 720px) {
   .stage-toolbar .hint { display: none; }
@@ -283,12 +281,6 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .pin-readout b { color: var(--accent-bright); }
 .pin-readout .meter { height: 4px; background: rgba(255, 255, 255, 0.16); border-radius: 2px; overflow: hidden; }
 .pin-readout .meter i { display: block; height: 100%; background: var(--accent-bright); }
-/* PWM 핀: 네 주기의 "켜짐, 꺼짐" 무늬. --duty는 켜져 있는 시간의 비율(0~1)이에요. */
-.pin-readout li[data-mode='pwm'] .meter {
-  height: 8px;
-  border-radius: 1px;
-  background: repeating-linear-gradient(90deg, var(--accent-bright) 0 calc(var(--duty) * 25%), rgba(255, 255, 255, 0.16) 0 25%);
-}
 
 /*
  * 3D 화면 위에 얹은 층: 부품 카드, 배선 카드, 조작 카드.
@@ -410,38 +402,6 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
   font-size: 12.5px;
   line-height: 1.55;
 }
-/* 상태 전이도 판 (9일차): 3D 화면 위에 붙여요. 글자 크기는 3D 화면의 크기와 상관없어요. */
-.state-panel {
-  position: absolute;
-  z-index: 2;
-  top: 14px;
-  left: 14px;
-  width: min(400px, calc(100% - 28px));
-  padding: 8px 12px 9px;
-  background: var(--surface);
-  border: 1.5px solid var(--edge);
-  border-radius: 12px;
-  box-shadow: 0 2px 0 var(--edge);
-  pointer-events: auto;
-  font-family: inherit;
-}
-.state-panel.is-left { width: min(360px, 40%); }
-.state-panel.is-folded { width: min(296px, calc(100% - 28px)); padding: 6px 11px 7px; }
-.state-panel header { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
-.state-panel header b { color: var(--text); }
-.state-panel header span { color: var(--muted); font-weight: 600; }
-.state-panel header span.is-extend { color: #b3611a; }
-.state-panel .state-chip { margin-left: auto; padding: 1px 8px; border-radius: 999px; font-style: normal; font-size: 12px; font-weight: 700; background: var(--bg); color: var(--text); border: 1px solid var(--line); }
-.state-panel .state-chip.is-open { background: #1f7f77; color: #fff; border-color: #1f7f77; }
-.state-panel .state-toggle { margin-left: auto; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); font: inherit; font-size: 12px; font-weight: 600; color: var(--text); cursor: pointer; }
-.state-panel .state-chip + .state-toggle { margin-left: 0; }
-.state-panel svg { display: block; width: 100%; height: auto; margin-top: 4px; font-family: inherit; }
-.state-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px 8px; margin-top: 6px; }
-.state-pick label { display: grid; gap: 2px; min-width: 0; font-size: 11.5px; font-weight: 600; color: var(--muted); }
-.state-pick select { width: 100%; min-width: 0; padding: 5px 6px; border: 1.5px solid var(--edge); border-radius: 8px; background: var(--bg); font: inherit; font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; }
-.state-pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.state-note { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 700; line-height: 1.45; text-align: center; }
-.state-panel.is-folded .state-note { margin-top: 3px; padding-top: 3px; font-size: 12.5px; text-align: left; }
 .wire-intro-title { display: block; margin-bottom: 2px; font-size: 12px; color: var(--accent); }
 .wire-intro-hint { margin-top: 4px; font-size: 12px; color: var(--muted); }
 .wire-intro .is-folded { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
@@ -451,12 +411,11 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 /* 조작 카드: 고른 부품의 설명, 값, 선. 3D 화면을 막지 않고 왼쪽 위에 떠 있어요. */
 .inspector {
   position: absolute;
-  /* 상태 전이도 판이 있으면 판 아래에서 시작해요 (--card-top). */
-  top: var(--card-top, 14px);
+  top: 14px;
   left: 14px;
   width: 296px;
   max-width: calc(100% - 28px);
-  max-height: calc(100% - var(--card-top, 14px) - 78px);
+  max-height: calc(100% - 92px);
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -497,7 +456,6 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .panel > section { padding: 18px 20px; border-bottom: 1px solid var(--line); }
 .lesson-info .kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 12.5px; font-weight: 600; color: var(--accent); }
 .kicker .tag { padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); font-weight: 500; }
-.kicker .tag.is-optional { background: var(--bg); color: var(--muted); }
 .lesson-info h2 { font-size: 20px; letter-spacing: -0.02em; margin-bottom: 8px; }
 .lesson-info p { color: var(--muted); font-size: 14px; line-height: 1.6; }
 .tips { margin: 12px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.7; }
@@ -549,18 +507,6 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .wire-note { grid-column: 1 / -1; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .wire-note b { margin-right: 2px; color: var(--text); }
 
-/* 부품 커넥터의 핀 순서 그림 */
-.connector { margin: 12px 0 0; padding: 12px; display: grid; justify-items: center; gap: 10px; border: 1px dashed var(--line); border-radius: 10px; }
-.connector figcaption { justify-self: start; font-size: 12.5px; font-weight: 600; }
-.plug { display: inline-flex; }
-.plug-pin { display: grid; justify-items: center; align-content: start; width: 62px; }
-.plug-wire { width: 10px; height: 20px; border-radius: 5px 5px 0 0; background: var(--wire); box-shadow: inset 0 0 0 1px rgba(42, 37, 32, 0.3); }
-.plug-hole { width: 100%; height: 30px; display: grid; place-items: center; background: #24272d; }
-.plug-hole::after { content: ''; width: 11px; height: 11px; border-radius: 2px; background: #cfd4db; box-shadow: inset 0 0 0 3px #7d858f; }
-.plug-pin:first-child .plug-hole { border-radius: 6px 0 0 6px; }
-.plug-pin:last-child .plug-hole { border-radius: 0 6px 6px 0; }
-.plug-label { margin-top: 6px; font: 600 12px/16px var(--mono); }
-.connector p { justify-self: start; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .section-head h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .actions { display: flex; gap: 6px; }
@@ -589,27 +535,12 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .sub-head h4 { margin: 0; font-size: 12.5px; font-weight: 700; color: var(--muted); }
 .sub-head .ghost { padding: 3px 9px; font-size: 12px; }
 .params .sketch-values { margin-bottom: 0; }
-.measure-params { margin-top: 12px; }
 .param-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; font-size: 14px; border-radius: 8px; }
 .param-row output { font: 13px var(--mono); color: var(--accent); }
 .param-row input[type='range'] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
 .param-row .segmented, .param-row .param-note { grid-column: 1 / -1; }
 .param-note { font-size: 12.5px; color: var(--muted); }
 
-/* 측정 기록: 상황별로 읽은 횟수와 범위 */
-.measure-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-.measure-table th, .measure-table td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-.measure-table thead th { padding-top: 0; font-size: 12px; font-weight: 500; color: var(--muted); }
-.measure-table tbody th { font-weight: 500; }
-.measure-table td { white-space: nowrap; }
-.measure-table td:last-child { font-family: var(--mono); font-size: 12.5px; }
-.measure-table td small { display: block; font-size: 11.5px; color: var(--muted); white-space: normal; }
-.measure-table tr.is-current th, .measure-table tr.is-current td { background: var(--accent-soft); }
-.measure-now { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; white-space: nowrap; }
-.measure-note, .measure-verdict { margin: 10px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
-.measure-verdict { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
-.measure-verdict[data-kind='between'] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
-.measure-verdict[data-kind='outside'], .measure-verdict[data-kind='overlap'] { border-color: #d39a2c; background: #fbefcf; color: var(--text); }
 .ghost:disabled { opacity: 0.5; cursor: default; }
 .param-row.is-pulse { animation: pulse 0.9s ease; }
 @keyframes pulse {
@@ -623,9 +554,6 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .segmented button[aria-checked='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .switch { display: flex; align-items: center; gap: 8px; grid-column: 1 / -1; }
 .switch input { accent-color: var(--accent); }
-/* 누르고 있는 동안만 눌리는 단추 (버튼 부품). 누르면 아래로 내려가요. */
-.hold { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 14px; font-size: 13px; font-weight: 600; box-shadow: 0 2px 0 var(--line); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.hold.is-held { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); transform: translateY(2px); box-shadow: none; }
 
 /* 코드 */
 .sketch { flex: none; display: flex; flex-direction: column; }
@@ -668,7 +596,7 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .code-param.is-flash { animation: flash 0.8s ease; }
 @keyframes flash { from { background: rgba(255, 212, 121, 0.7); } }
 
-/* 시리얼 모니터 */
+/* 실행 기록 */
 .serial {
   background: var(--serial-bg);
   color: var(--serial-text);
@@ -677,7 +605,7 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
   border-radius: 0 0 var(--radius) var(--radius);
   font: 12.5px/1.6 var(--mono);
 }
-/* 높이 손잡이: 코드 창과 시리얼 모니터 사이의 가는 띠. 끌거나 방향키로 줄이 보이는 칸의 높이를 바꿔요. */
+/* 높이 손잡이: 코드 창과 실행 기록 사이의 가는 띠. 끌거나 방향키로 줄이 보이는 칸의 높이를 바꿔요. */
 .serial-grip { position: relative; display: flex; align-items: center; justify-content: center; height: 10px; border-top: 1px solid #3b342b; cursor: ns-resize; touch-action: none; }
 .serial-grip::before { content: ''; width: 36px; height: 3px; border-radius: 2px; background: #9a8f7d; }
 /* 보이는 띠는 가늘지만 누를 수 있는 곳은 위아래로 넓혀요 (손가락으로도 잡히게). */
@@ -685,14 +613,10 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .serial-grip:hover::before, .serial-grip.is-dragging::before, .serial-grip:focus-visible::before { background: var(--accent-bright); }
 .serial-grip:focus-visible { outline-offset: -2px; }
 .serial-head { display: flex; justify-content: space-between; padding: 4px 14px 8px; color: #9a8f7d; }
-.serial-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.serial-baud { padding: 0 6px; border: 1px solid #4b4237; border-radius: 4px; color: #b8ad9b; font-size: 11.5px; white-space: nowrap; }
 .serial-status[data-state='running'] { color: var(--accent-bright); }
 .serial-status[data-state='uploading'] { color: #ffd479; }
 .serial-lines { height: 150px; overflow: auto; padding: 0 14px 10px; }
 .serial-lines div { white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 8; min-height: 1.6em; }
-/* 시리얼 모니터에서는 앱이 알리는 글(업로드 안내)을 스케치가 보낸 글보다 흐리게 보여 줘요. */
-.serial[data-mode='serial'] .serial-lines div[data-kind='note'] { color: #8c8170; }
 
 @media (max-width: 1100px) {
   .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px auto 58vh auto; grid-template-areas: 'top' 'nav' 'stage' 'panel'; height: auto; min-height: 100vh; }
@@ -727,16 +651,10 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
   .where { flex-direction: column; gap: 0; font-size: 13px; line-height: 1.25; }
   .where b { font-size: 11px; }
   .where span { max-width: 100%; }
-  /* 상태 전이도 판이 3D 화면의 위쪽을 차지해서, 판 아래에 장면이 보이도록 3D 화면을 더 높게 써요. */
-  .app[data-tall] { grid-template-rows: 56px auto 74vh auto; }
-  .app[data-tall][data-nav='closed'] { grid-template-rows: 56px 74vh auto; }
-  .app[data-tall][data-panel='closed'] { grid-template-rows: 56px auto minmax(74vh, 1fr); }
-  .app[data-tall][data-nav='closed'][data-panel='closed'] { grid-template-rows: 56px minmax(74vh, 1fr); }
 }
 /* 3D 화면이 좁으면 조작 카드를 위쪽에 가로로 길게 띄워요. 장면은 그 아래로 비켜나요. */
 @container (max-width: 559px) {
-  .inspector { top: var(--card-top, 8px); left: 8px; width: auto; right: 8px; max-width: none; max-height: 50%; }
-  .state-panel, .state-panel.is-folded { top: 8px; left: 8px; width: auto; right: 8px; }
+  .inspector { top: 8px; left: 8px; width: auto; right: 8px; max-width: none; max-height: 50%; }
   /* 자리가 좁으니 한 줄 설명 바로 아래에 조작이 오게 해요. 자세한 글은 넓은 화면에서 읽어요. */
   .inspector-detail { display: none; }
   /* 이어진 선은 이름만 줄지어 보여서 한눈에 몇 개인지 알게 해요. 설명은 그 줄을 누르면 펼쳐져요. */

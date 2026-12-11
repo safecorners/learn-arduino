@@ -116,31 +116,21 @@ const HOUSING_H = 13;
  * 구멍에 세워 꽂은 점퍼선 끝: 검은 커넥터와 전선 색 마개를 g에 넣어요.
  * 전선이 시작하는 점(마개 위)을 돌려줘요. hole은 구멍 윗면 좌표예요.
  */
-export function wirePlug(g: THREE.Group, hole: THREE.Vector3, color: string, dir: THREE.Vector3 = UP): THREE.Vector3 {
-  // 커넥터는 dir 쪽으로 서 있어요. 기본은 위(구멍에 세워 꽂음), 옆을 주면 누운 핀에 옆으로 꽂아요.
-  const turn = new THREE.Quaternion().setFromUnitVectors(UP, dir.clone().normalize());
-  const along = (d: number) => hole.clone().addScaledVector(dir.clone().normalize(), d);
+function wirePlug(g: THREE.Group, hole: THREE.Vector3, color: string): THREE.Vector3 {
+  const above = (y: number) => hole.clone().setY(hole.y + y);
   const housing = new THREE.Mesh(new RoundedBoxGeometry(2.5, HOUSING_H, 2.5, 2, 0.35), mat.blackPlastic());
-  housing.position.copy(along(HOUSING_H / 2 + 0.2));
-  housing.quaternion.copy(turn);
+  housing.position.copy(above(HOUSING_H / 2 + 0.2));
   const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, 2.4, 16), mat.wire(color));
-  boot.position.copy(along(HOUSING_H + 1.2));
-  boot.quaternion.copy(turn);
+  boot.position.copy(above(HOUSING_H + 1.2));
   g.add(housing, boot);
-  return along(HOUSING_H + 2);
+  return above(HOUSING_H + 2);
 }
 
-const UP = new THREE.Vector3(0, 1, 0);
-
-/** 점들을 부드럽게 잇는 전선. 곡선도 함께 돌려줘요 (신호 애니메이션에 써요). */
-export function wireTube(
-  points: THREE.Vector3[],
-  color: string,
-  radius = 0.8,
-): { mesh: THREE.Mesh; curve: THREE.CatmullRomCurve3 } {
+/** 점들을 부드럽게 잇는 전선. 곡선도 함께 돌려줘요 (배선 카드의 점을 선 위에서 옮길 때 써요). */
+function wireTube(points: THREE.Vector3[], color: string): { mesh: THREE.Mesh; curve: THREE.CatmullRomCurve3 } {
   const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
   const segments = Math.max(24, Math.round(curve.getLength() * 1.2));
-  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, segments, radius, 12, false), mat.wire(color));
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, segments, 0.8, 12, false), mat.wire(color));
   return { mesh, curve };
 }
 
@@ -151,18 +141,14 @@ export function wireApex(from: THREE.Vector3, to: THREE.Vector3, lift = 18): THR
   return mid;
 }
 
-/**
- * 양 끝에 검은 커넥터가 달린 점퍼선. from/to는 구멍 윗면 좌표예요.
- * toDir: to 쪽 커넥터가 서는 방향. 없으면 위예요 (누운 핀에 옆으로 꽂을 때 줘요).
- */
-export function createWire(from: THREE.Vector3, to: THREE.Vector3, color: string, lift = 18, toDir: THREE.Vector3 = UP): THREE.Group {
+/** 양 끝에 검은 커넥터가 달린 점퍼선. from/to는 구멍 윗면 좌표예요. */
+export function createWire(from: THREE.Vector3, to: THREE.Vector3, color: string, lift = 18): THREE.Group {
   const g = new THREE.Group();
   const a = wirePlug(g, from, color);
-  const b = wirePlug(g, to, color, toDir);
+  const b = wirePlug(g, to, color);
   const mid = wireApex(from, to, lift);
   const up = new THREE.Vector3(0, 5, 0);
-  const out = toDir.clone().normalize().multiplyScalar(5);
-  const tube = wireTube([a, a.clone().add(up), mid, b.clone().add(out), b], color);
+  const tube = wireTube([a, a.clone().add(up), mid, b.clone().add(up), b], color);
   g.add(tube.mesh);
   // 배선 카드의 점을 선 위의 다른 자리로 옮길 때 써요 (나란히 가는 선의 점이 한곳에 몰리지 않게).
   g.userData.curve = tube.curve;
@@ -194,10 +180,10 @@ function getGlowTexture(): THREE.CanvasTexture {
   return glowTexture;
 }
 
-/** 5mm LED. 다리 두 개가 x축으로 2.54mm 떨어져 있고, 왼쪽(-x)이 +극이에요. */
 /** 켜진 LED 렌즈의 빛 세기 */
 const GLOW_GAIN = 0.6;
 
+/** 5mm LED. 다리 두 개가 x축으로 2.54mm 떨어져 있고, 왼쪽(-x)이 +극이에요. */
 export function createLed(color: string): Led {
   const group = new THREE.Group();
   const lift = 1.6; // 브레드보드 위로 뜬 높이
@@ -353,70 +339,4 @@ export function createResistor(ohms: number, span = PITCH * 4): THREE.Group {
   }
   finish(group);
   return group;
-}
-
-// ───────────────────────── 가변저항(노브) ─────────────────────────
-
-export interface Pot {
-  group: THREE.Group;
-  /** 0~1023 */
-  setValue(value: number): void;
-}
-
-function knurledKnob(teeth = 24, outer = 4.9, inner = 4.5, height = 5): THREE.BufferGeometry {
-  const shape = new THREE.Shape();
-  const steps = teeth * 2;
-  for (let i = 0; i <= steps; i++) {
-    const a = (i / steps) * Math.PI * 2;
-    const r = i % 2 ? inner : outer;
-    const x = Math.cos(a) * r;
-    const y = Math.sin(a) * r;
-    if (i === 0) shape.moveTo(x, y);
-    else shape.lineTo(x, y);
-  }
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: true, bevelSize: 0.25, bevelThickness: 0.3, bevelSegments: 2 });
-  geo.rotateX(-Math.PI / 2);
-  return geo;
-}
-
-/** 다리 3개가 x축으로 2.54mm 간격(왼쪽, 가운데=와이퍼, 오른쪽)이에요. */
-export function createPot(): Pot {
-  const group = new THREE.Group();
-  const base = new THREE.Mesh(new RoundedBoxGeometry(9.8, 5.5, 10, 2, 0.7), mat.trimmerBlue());
-  base.position.y = 1.2 + 2.75;
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.6, 1.2, 32), mat.trimmerBlue());
-  collar.position.y = 7.5;
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 2.4, 20), mat.metal());
-  shaft.position.y = 9;
-
-  const knob = new THREE.Group();
-  const cap = new THREE.Mesh(knurledKnob(), new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.5 }));
-  const face = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 0.3, 40), new THREE.MeshStandardMaterial({ color: 0x33373e, roughness: 0.35 }));
-  face.position.y = 5.3;
-  face.userData.noOutline = true;
-  const mark = new THREE.Mesh(
-    new THREE.BoxGeometry(0.8, 0.35, 3.4),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.35 }),
-  );
-  mark.position.set(0, 5.5, -2.2);
-  knob.add(cap, face, mark);
-  knob.position.y = 10;
-
-  const legGeo = new THREE.BoxGeometry(0.8, 1.8, 0.4);
-  for (const x of [-PITCH, 0, PITCH]) {
-    const l = new THREE.Mesh(legGeo, mat.metal());
-    l.position.set(x, 0.3, 0);
-    l.userData.noOutline = true;
-    group.add(l);
-  }
-  group.add(base, collar, shaft, knob);
-  finish(group);
-
-  const SWEEP = THREE.MathUtils.degToRad(270);
-  return {
-    group,
-    setValue(value) {
-      knob.rotation.y = -(value / 1023 - 0.5) * SWEEP;
-    },
-  };
 }

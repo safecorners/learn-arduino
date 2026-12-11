@@ -11,7 +11,7 @@ export function Checklist({ lesson }: { lesson: Lesson }) {
     <>
       <p className="checks-intro">직접 해 본 것에 체크해요.</p>
       <ul className="checks" id="lesson-checks">
-        {(lesson.checks ?? []).map((check) => (
+        {lesson.checks.map((check) => (
           <li key={check.id}>
             <label>
               <input

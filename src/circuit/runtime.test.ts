@@ -5,12 +5,11 @@ import { trafficLight } from './devices/traffic';
 import { createRuntime, type RuntimeHooks } from './runtime';
 import { recordIO } from './testing';
 
-const base = { id: 't', title: '', summary: '', tips: [], params: [] };
+const base = { id: 't', title: '', summary: '', tips: [], checks: [], params: [] };
 
 function hooks() {
   const calls: string[] = [];
   const all: RuntimeHooks = {
-    setValue: (key, value) => calls.push(`value ${key}=${value}`),
     wire: (lead, plugged) => calls.push(`wire ${lead}=${plugged}`),
     power: (on) => calls.push(`power=${on}`),
   };
@@ -19,19 +18,16 @@ function hooks() {
 
 describe('createRuntime', () => {
   it('실험 값을 수업의 동작에 전해요: 처음 한 번, 그리고 바뀔 때마다', () => {
-    const seen: [Values, string | undefined][] = [];
+    const seen: Values[] = [];
     const lesson = circuitLesson({
       ...base,
       circuit: { led: led({ pin: 'D13' }) },
-      program: () => ({ setValues: (values, changed) => seen.push([values, changed]) }),
+      program: () => ({ setValues: (values) => void seen.push(values) }),
     });
     const runtime = createRuntime(lesson, 'breadboard', hooks().all);
     runtime.setValues({ a: 1 });
-    runtime.setValues({ a: 2 }, 'a');
-    expect(seen).toEqual([
-      [{ a: 1 }, undefined],
-      [{ a: 2 }, 'a'],
-    ]);
+    runtime.setValues({ a: 2 });
+    expect(seen).toEqual([{ a: 1 }, { a: 2 }]);
   });
 
   it('ctx.values는 읽을 때마다 최신 값이에요', () => {
@@ -65,7 +61,7 @@ describe('createRuntime', () => {
     expect(rec.pins).toEqual([]);
 
     runtime.start(rec.io);
-    expect(rec.pins).toEqual([{ name: 'D11', level: 1, mode: 'digital' }]);
+    expect(rec.pins).toEqual([{ name: 'D11', level: 1 }]);
     const lamp = runtime.devices.lamp.handle as { r: { level: number } };
     expect(lamp.r.level).toBe(1);
 
@@ -96,17 +92,16 @@ describe('createRuntime', () => {
     const lesson = circuitLesson({
       ...base,
       circuit: { lamp: trafficLight({ r: '5V' }) },
-      program: ({ wire, board, setValue }) => ({
+      program: ({ wire, board }) => ({
         setValues(values) {
           board.setPower(Boolean(values.power));
           wire('lamp.gnd').setPlugged(!values.cut);
-          if (values.touch) setValue('power', true);
         },
       }),
     });
     const runtime = createRuntime(lesson, 'module', all);
-    runtime.setValues({ power: true, cut: true, touch: true });
-    expect(calls).toEqual(['power=true', 'wire lamp.gnd=false', 'value power=true']);
+    runtime.setValues({ power: true, cut: true });
+    expect(calls).toEqual(['power=true', 'wire lamp.gnd=false']);
   });
 
   it('3D 장면이 없어도 (테스트) 동작해요', () => {
@@ -120,7 +115,7 @@ describe('createRuntime', () => {
         },
       }),
     });
-    const runtime = createRuntime(lesson, 'breadboard', { setValue() {} });
+    const runtime = createRuntime(lesson, 'breadboard', {});
     expect(() => runtime.setValues({})).not.toThrow();
   });
 

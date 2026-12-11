@@ -81,7 +81,7 @@ export function LessonNav({ current, done, checks, collapsed }: LessonNavProps) 
       <div className="units" id="lesson-list" ref={list} hidden={collapsed}>
         {units.map((unit) => {
           const isOpen = unit.id === open;
-          // 머리글의 수는 선택 활동까지 넣어서, 이 묶음의 수업 가운데 끝낸 수예요.
+          // 머리글의 수는 이 묶음의 수업 가운데 끝낸 수예요.
           const finished = unit.lessons.filter((lesson) => isComplete(lesson, done, checks)).length;
           return (
             <section key={unit.id} className="unit" data-unit={unit.id}>
@@ -114,7 +114,6 @@ export function LessonNav({ current, done, checks, collapsed }: LessonNavProps) 
                       >
                         <span className="num">{isDone ? '✓' : i + 1}</span>
                         <span className="lesson-name">{lesson.title}</span>
-                        {lesson.optional ? <span className="chip">선택</span> : null}
                       </Link>
                     </li>
                   );

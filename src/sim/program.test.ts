@@ -7,18 +7,17 @@ import { createProgram, type ProgramDef } from './program';
 function recorder() {
   const lines: string[] = [];
   const logs: string[] = [];
-  const serial: string[] = [];
   const io: SimIO = {
     log: (text) => logs.push(text),
-    serial: (text) => serial.push(text),
     highlight: (snippet, nth = 0) => lines.push(snippet === null ? '(없음)' : `${snippet}#${nth}`),
     pin: () => {},
   };
-  return { io, lines, logs, serial };
+  return { io, lines, logs };
 }
 
-function run(def: ProgramDef, values: Values = {}) {
-  const host = { values, clock: new SimClock() };
+/** clock: 스케치 안에서 지금 시각을 적어 두려는 테스트가 넘겨요. */
+function run(def: ProgramDef, values: Values = {}, clock = new SimClock()) {
+  const host = { values, clock };
   const program = createProgram(host, def);
   const rec = recorder();
   program.start!(rec.io);
@@ -32,26 +31,30 @@ function run(def: ProgramDef, values: Values = {}) {
 describe('createProgram', () => {
   it('delay만큼 기다린 뒤 다음 줄을 실행해요', () => {
     const at: number[] = [];
-    const sim = run({
+    const clock = new SimClock();
+    const def: ProgramDef = {
       *loop(a) {
-        at.push(a.millis());
+        at.push(clock.now);
         yield* a.delay(200);
-        at.push(a.millis());
+        at.push(clock.now);
         yield* a.delay(800);
       },
-    });
+    };
+    const sim = run(def, {}, clock);
     sim.advance(2500);
     expect(at).toEqual([0, 200, 1000, 1200, 2000, 2200]);
   });
 
   it('프레임 길이가 달라도 같은 시각에 실행해요', () => {
     const at: number[] = [];
-    const sim = run({
+    const clock = new SimClock();
+    const def: ProgramDef = {
       *loop(a) {
-        at.push(a.millis());
+        at.push(clock.now);
         yield* a.delay(250);
       },
-    });
+    };
+    const sim = run(def, {}, clock);
     sim.advance(1000, 7);
     sim.advance(1000, 100);
     expect(at).toEqual([0, 250, 500, 750, 1000, 1250, 1500, 1750, 2000]);
@@ -75,30 +78,19 @@ describe('createProgram', () => {
   it('기다리지 않는 loop()도 시간이 흘러요', () => {
     let passes = 0;
     let last = 0;
-    const sim = run({
-      loop(a) {
+    const clock = new SimClock();
+    const def: ProgramDef = {
+      loop() {
         passes++;
-        last = a.millis();
+        last = clock.now;
       },
-    });
+    };
+    const sim = run(def, {}, clock);
     sim.advance(160);
     // 한 바퀴에 1ms로 쳐요.
     expect(passes).toBeGreaterThan(150);
     expect(passes).toBeLessThanOrEqual(161);
     expect(last).toBeGreaterThanOrEqual(150);
-  });
-
-  it('loopMs로 한 바퀴의 시간을 정해요', () => {
-    let passes = 0;
-    const sim = run({
-      loopMs: 10,
-      loop() {
-        passes++;
-      },
-    });
-    sim.advance(100);
-    expect(passes).toBeGreaterThanOrEqual(10);
-    expect(passes).toBeLessThanOrEqual(11);
   });
 
   it('delay(0)만 되풀이해도 멈추지 않아요', () => {
@@ -116,15 +108,14 @@ describe('createProgram', () => {
 
   it('실행 중에 바꾼 값은 다음에 읽을 때 쓰여요', () => {
     const at: number[] = [];
-    const sim = run(
-      {
-        *loop(a) {
-          at.push(a.millis());
-          yield* a.delay(Number(a.values.wait));
-        },
+    const clock = new SimClock();
+    const def: ProgramDef = {
+      *loop(a) {
+        at.push(clock.now);
+        yield* a.delay(Number(a.values.wait));
       },
-      { wait: 100 },
-    );
+    };
+    const sim = run(def, { wait: 100 }, clock);
     sim.advance(150);
     sim.host.values = { wait: 300 };
     sim.advance(700);
@@ -162,142 +153,54 @@ describe('createProgram', () => {
     expect(sim.lines).toEqual(['one#0', 'wait#0']);
   });
 
-  describe('기다리지 않는 loop()의 실행 줄', () => {
-    /** 같은 줄을 잇달아 알린 것은 한 번으로 쳐요 (화면도 그렇게 해요). */
-    const distinct = (lines: string[]) => lines.filter((line, i) => line !== lines[i - 1]);
-
-    it('처음에는 setup()과 첫 바퀴의 줄을 차례로 보여 주고, 그 뒤로는 마지막 줄에 머물러요', () => {
-      const sim = run({
-        setup(a) {
-          a.line('begin');
-        },
-        loop(a) {
-          a.line('first');
-          a.line('second');
-        },
-      });
-      sim.advance(16);
-      expect(distinct(sim.lines)).toEqual(['begin#0']);
-      sim.advance(120);
-      expect(distinct(sim.lines)).toEqual(['begin#0', 'first#0']);
-      sim.advance(1000);
-      expect(distinct(sim.lines)).toEqual(['begin#0', 'first#0', 'second#0']);
-      expect(sim.lines.at(-1)).toBe('second#0');
+  it('기다리는 loop()는 바퀴마다 같은 줄을 다시 보여 줘요', () => {
+    const sim = run({
+      *loop(a) {
+        a.line('one');
+        yield* a.delay(1000, 'wait');
+      },
     });
+    sim.advance(2500);
+    expect(sim.lines).toEqual(['one#0', 'wait#0', 'one#0', 'wait#0', 'one#0', 'wait#0']);
+  });
 
-    it('평소와 다른 길로 간 바퀴는 평소에 지나지 않던 줄을 차례로 보여 주고 마지막 줄로 돌아가요', () => {
-      let pressed = false;
-      let passes = 0;
-      const sim = run({
-        loop(a) {
-          passes++;
-          a.line('read');
-          if (pressed) {
-            pressed = false;
-            a.line('toggle');
-            a.line('write');
-          }
-          a.line('remember');
-        },
-      });
-      sim.advance(600);
-      expect(sim.lines.at(-1)).toBe('remember#0');
-
-      sim.lines.length = 0;
-      passes = 0;
-      pressed = true;
-      sim.advance(16);
-      expect(distinct(sim.lines)).toEqual(['toggle#0']);
-      sim.advance(128);
-      expect(distinct(sim.lines)).toEqual(['toggle#0', 'write#0']);
-      sim.advance(256);
-      expect(distinct(sim.lines)).toEqual(['toggle#0', 'write#0', 'remember#0']);
-      // 줄을 보여 주는 동안에도 코드는 1ms마다 한 바퀴씩 돌았어요.
-      expect(passes).toBeGreaterThanOrEqual(399);
+  it('기다리지 않는 loop()의 실행 줄은 그 바퀴의 마지막 줄에 머물러요', () => {
+    const sim = run({
+      loop(a) {
+        a.line('first');
+        a.line('second');
+      },
     });
-
-    it('같은 길이 이어지면 그 길이 새 평소가 돼요', () => {
-      let mode = 'a';
-      const sim = run({
-        loop(a) {
-          a.line('top');
-          if (mode === 'a') a.line('a1');
-          else {
-            a.line('b1');
-            a.line('b2');
-          }
-        },
-      });
-      sim.advance(600);
-      expect(sim.lines.at(-1)).toBe('a1#0');
-
-      sim.lines.length = 0;
-      mode = 'b';
-      sim.advance(600);
-      // 새 길의 줄을 한 번 지난 뒤로는 그 길의 마지막 줄에 머물러요.
-      expect(distinct(sim.lines)).toEqual(['b1#0', 'b2#0']);
-
-      sim.lines.length = 0;
-      mode = 'a';
-      sim.advance(600);
-      expect(distinct(sim.lines)).toEqual(['a1#0']);
-    });
-
-    it('보여 줄 줄이 3초 넘게 밀리면 새로 생긴 줄은 보여 주지 않아요', () => {
-      let events = 0;
-      let pass = 0;
-      const sim = run({
-        loop(a) {
-          a.line('idle');
-          // 한 바퀴 걸러 한 번씩, 다섯 줄짜리 사건이 100번 일어나요 (모두 보여 주려면 60초가 걸려요).
-          if (pass++ % 2 === 1 && events < 100) {
-            events++;
-            for (let i = 1; i <= 5; i++) a.line(`event${i}`);
-          }
-        },
-      });
-      sim.advance(20_000);
-      expect(events).toBe(100);
-      const shown = sim.lines.filter((line, i) => line === 'event1#0' && sim.lines[i - 1] !== line).length;
-      expect(shown).toBeGreaterThanOrEqual(5);
-      expect(shown).toBeLessThanOrEqual(7);
-      expect(sim.lines.at(-1)).toBe('idle#0');
-    });
-
-    it('기다리는 loop()의 실행 줄은 그대로예요', () => {
-      const sim = run({
-        *loop(a) {
-          a.line('one');
-          yield* a.delay(1000, 'wait');
-        },
-      });
-      sim.advance(2500);
-      expect(sim.lines).toEqual(['one#0', 'wait#0', 'one#0', 'wait#0', 'one#0', 'wait#0']);
-    });
+    sim.advance(200);
+    expect(new Set(sim.lines)).toEqual(new Set(['second#0']));
   });
 
   it('로그는 실행한 순서대로 남아요', () => {
-    const sim = run({
+    const clock = new SimClock();
+    const def: ProgramDef = {
       *loop(a) {
-        a.log(`t=${a.millis()}`);
+        a.log(`t=${clock.now}`);
         yield* a.delay(100);
       },
-    });
+    };
+    const sim = run(def, {}, clock);
     sim.advance(250);
     expect(sim.logs).toEqual(['t=0', 't=100', 't=200']);
   });
 
   it('멈춘 뒤 다시 시작하면 처음부터 실행해요', () => {
     const at: number[] = [];
-    const sim = run({
-      *setup(a) {
-        at.push(-1 - a.millis());
+    const clock = new SimClock();
+    const def: ProgramDef = {
+      *setup() {
+        at.push(-1 - clock.now);
       },
       *loop(a) {
-        at.push(a.millis());
+        at.push(clock.now);
         yield* a.delay(100);
       },
-    });
+    };
+    const sim = run(def, {}, clock);
     sim.advance(150);
     sim.program.stop!();
     sim.advance(500); // 멈춘 동안에는 아무 일도 없어요.
@@ -305,72 +208,5 @@ describe('createProgram', () => {
     sim.program.start!(sim.io);
     sim.advance(50);
     expect(at).toEqual([-1, 0, 100, -1, 0]);
-  });
-
-  describe('Serial', () => {
-    it('print는 같은 줄에 이어지고 println에서 한 줄이 나가요', () => {
-      const sim = run({
-        setup(a) {
-          a.serial.begin(115200);
-        },
-        *loop(a) {
-          a.serial.print('light:');
-          a.serial.println(690);
-          yield* a.delay(500);
-        },
-      });
-      sim.advance(600);
-      expect(sim.serial).toEqual(['light:690', 'light:690']);
-      expect(sim.logs).toEqual([]);
-    });
-
-    it('print를 여러 번 이어도 한 줄이에요', () => {
-      const sim = run({
-        setup(a) {
-          a.serial.begin(9600);
-          a.serial.print('light:');
-          a.serial.print(200);
-          a.serial.print('\tthreshold:');
-          a.serial.println(500);
-          a.serial.println();
-        },
-        *loop(a) {
-          yield* a.delay(1000);
-        },
-      });
-      sim.advance(10);
-      expect(sim.serial).toEqual(['light:200\tthreshold:500', '']);
-    });
-
-    it('Serial.begin()을 부르지 않으면 아무것도 나가지 않아요', () => {
-      const sim = run({
-        *loop(a) {
-          a.serial.print('light:');
-          a.serial.println(1);
-          yield* a.delay(100);
-        },
-      });
-      sim.advance(250);
-      expect(sim.serial).toEqual([]);
-    });
-
-    it('멈추면 줄이 끝나지 않은 글을 버려요', () => {
-      const sim = run({
-        setup(a) {
-          a.serial.begin(115200);
-        },
-        *loop(a) {
-          a.serial.print('반쪽');
-          yield* a.delay(100);
-          a.serial.println('끝');
-          yield* a.delay(100);
-        },
-      });
-      sim.advance(50);
-      sim.program.stop!();
-      sim.program.start!(sim.io);
-      sim.advance(150);
-      expect(sim.serial).toEqual(['반쪽끝']);
-    });
   });
 });

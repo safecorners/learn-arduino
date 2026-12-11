@@ -9,8 +9,6 @@ import type { RunState } from '@/sim/runner';
 export interface SerialLine {
   id: number;
   text: string;
-  /** note: 앱이 알리는 글(업로드 안내, 실행 기록), serial: 스케치가 시리얼로 보낸 글 */
-  kind: 'note' | 'serial';
 }
 export const MAX_SERIAL_LINES = 60;
 export const NO_LINES: SerialLine[] = [];
@@ -20,8 +18,6 @@ const STATUS: Record<RunState, string> = { idle: '대기', uploading: '업로드
 interface SerialMonitorProps {
   lines: Store<SerialLine[]>;
   state: RunState;
-  /** 스케치가 Serial.begin()으로 정한 속도. Serial을 쓰지 않는 스케치는 null이에요. */
-  baud: number | null;
 }
 
 /** 손잡이를 끄는 중: 잡은 곳(화면의 y)과 그때의 높이, 지금 높이 */
@@ -40,19 +36,20 @@ function scrollerOf(el: HTMLElement | null): Element | null {
   return document.scrollingElement;
 }
 
+/** 실행 기록의 이름. 손잡이의 이름에도 써요. */
+const TITLE = '실행 기록';
+
 /**
- * 스케치가 시리얼로 보낸 글을 보여 줘요. 머리의 통신 속도는 실제 IDE의 시리얼 모니터에서 맞춰야 하는 값이에요.
- * Serial을 쓰지 않는 스케치는 실제 모니터에 아무것도 보내지 않아서, 이 창은 "실행 기록"(핀이 바뀐 것)이 돼요.
+ * 실행 기록: 업로드 안내와 핀이 바뀐 것을 한 줄씩 보여 줘요.
  * 위쪽 가장자리의 손잡이로 높이를 바꿔요. 높이는 모든 수업이 함께 쓰고 저장돼요.
  */
-export function SerialMonitor({ lines, state, baud }: SerialMonitorProps) {
+export function SerialMonitor({ lines, state }: SerialMonitorProps) {
   const items = useStore(lines);
   const box = useRef<HTMLDivElement>(null);
   const saved = layoutOf(usePersistent(savedLayout)).serialHeight;
   // 끄는 동안의 높이는 여기에만 두고, 놓을 때 저장해요 (끄는 내내 localStorage에 쓰지 않게).
   const [drag, setDrag] = useState<Drag | null>(null);
   const height = drag?.height ?? saved;
-  const title = baud === null ? '실행 기록' : '시리얼 모니터';
 
   // 새 줄이 오면 맨 아래를 보여 줘요.
   useLayoutEffect(() => {
@@ -121,14 +118,14 @@ export function SerialMonitor({ lines, state, baud }: SerialMonitorProps) {
   }
 
   return (
-    <div className="serial" data-mode={baud === null ? 'log' : 'serial'}>
+    <div className="serial">
       {/* 높이 손잡이: 끌거나, 초점을 두고 위 · 아래 방향키로 바꿔요. 두 번 누르면(또는 Enter) 기본 높이예요. */}
       <div
         className={drag ? 'serial-grip is-dragging' : 'serial-grip'}
         id="serial-grip"
         role="separator"
         aria-orientation="horizontal"
-        aria-label={`${title} 높이`}
+        aria-label={`${TITLE} 높이`}
         aria-controls="serial-lines"
         aria-valuenow={height}
         aria-valuemin={SERIAL_HEIGHT.min}
@@ -146,23 +143,14 @@ export function SerialMonitor({ lines, state, baud }: SerialMonitorProps) {
         onKeyDown={onKeyDown}
       />
       <div className="serial-head">
-        <span className="serial-title">
-          <span id="serial-title">{title}</span>
-          {baud === null ? null : (
-            <span className="serial-baud" id="serial-baud" title="실제 시리얼 모니터의 속도를 이 값에 맞춰요">
-              {baud} baud
-            </span>
-          )}
-        </span>
+        <span id="serial-title">{TITLE}</span>
         <span className="serial-status" id="serial-status" data-state={state}>
           {STATUS[state]}
         </span>
       </div>
       <div className="serial-lines" id="serial-lines" aria-live="polite" ref={box} style={{ height }}>
         {items.map((line) => (
-          <div key={line.id} data-kind={line.kind}>
-            {line.text}
-          </div>
+          <div key={line.id}>{line.text}</div>
         ))}
       </div>
     </div>

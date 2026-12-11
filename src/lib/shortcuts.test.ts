@@ -120,7 +120,7 @@ describe('단축키가 양보하는 곳', () => {
     for (const key of NAVIGATION) expect(shortcutOf({ key }, onControl), key).toBeNull();
   });
 
-  it('스크롤되는 영역(수업 패널, 시리얼 모니터)에서는 Space, 방향키, Home이 그 영역을 스크롤해요', () => {
+  it('스크롤되는 영역(수업 패널, 실행 기록)에서는 Space, 방향키, Home이 그 영역을 스크롤해요', () => {
     for (const key of NAVIGATION) expect(shortcutOf({ key }, inScroller), key).toBeNull();
   });
 

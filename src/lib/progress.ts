@@ -6,7 +6,7 @@ export type CheckState = Record<string, string[]>;
 /** 수업에서 체크한 확인 항목의 수. 수업에 없는 id(예전 항목)는 세지 않아요. */
 export function checkedCount(lesson: Lesson, checks: CheckState): number {
   const ticked = checks[lesson.id] ?? [];
-  return (lesson.checks ?? []).filter((check) => ticked.includes(check.id)).length;
+  return lesson.checks.filter((check) => ticked.includes(check.id)).length;
 }
 
 /**
@@ -15,14 +15,12 @@ export function checkedCount(lesson: Lesson, checks: CheckState): number {
  */
 export function isComplete(lesson: Lesson, done: readonly string[], checks: CheckState): boolean {
   if (lesson.code !== undefined) return done.includes(lesson.id);
-  const total = lesson.checks?.length ?? 0;
-  return total > 0 && checkedCount(lesson, checks) === total;
+  return checkedCount(lesson, checks) === lesson.checks.length;
 }
 
-/** 진도: 선택 활동을 뺀 수업 가운데 끝낸 수 */
+/** 진도: 수업 가운데 끝낸 수 */
 export function progressOf(lessons: readonly Lesson[], done: readonly string[], checks: CheckState) {
-  const required = lessons.filter((lesson) => !lesson.optional);
-  return { done: required.filter((lesson) => isComplete(lesson, done, checks)).length, total: required.length };
+  return { done: lessons.filter((lesson) => isComplete(lesson, done, checks)).length, total: lessons.length };
 }
 
 /** 확인 항목 하나를 체크하거나 푼 새 상태 */

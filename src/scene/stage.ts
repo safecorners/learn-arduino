@@ -74,9 +74,7 @@ export class Stage {
   readonly breadboard: Breadboard;
   /** 수업마다 바뀌는 부품과 전선이 들어가요. */
   readonly lessonGroup = new THREE.Group();
-  /** 윤곽선 합성 뒤에 맨 위로 그리는 수업용 표시(이름표, 화살표) */
-  readonly overlay = new THREE.Group();
-  /** 3D 부품을 끄는 조작. 수업이 끌 수 있는 부품을 등록해요. */
+  /** 3D 부품을 눌러서 고르는 조작 */
   readonly pointer: Pointer;
   private readonly overlayScene = new THREE.Scene();
   /** 배선 카드에서 고른 핀을 가리키는 표시. 수업이 바뀌어도 남아 있어요. */
@@ -107,7 +105,7 @@ export class Stage {
 
   constructor(canvas: HTMLCanvasElement) {
     // 장면의 안티앨리어싱은 OutlinePass의 MSAA 렌더 타깃이 맡아요.
-    // 여기 antialias는 그 위에 덮어 그리는 안내 표시(각도판, 이름표)의 가장자리를 다듬어요.
+    // 여기 antialias는 그 위에 덮어 그리는 안내 표시(핀 표시, 고른 부품의 테두리)의 가장자리를 다듬어요.
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.outline = new OutlinePass(this.renderer, { lineColor: INK, background: PAPER });
@@ -166,7 +164,7 @@ export class Stage {
     this.partMarker.group.visible = false;
     this.boardMarker.group.visible = false;
     this.scene.add(this.boardMarker.group);
-    this.overlayScene.add(this.overlay, this.partMarker.group, this.pinMarker.group, this.pointer.marker.group);
+    this.overlayScene.add(this.partMarker.group, this.pinMarker.group);
     this.scene.updateMatrixWorld(true);
 
     const host = canvas.parentElement ?? canvas;
@@ -247,8 +245,7 @@ export class Stage {
       max.set(Math.max(max.x, seen.x + halfX), Math.max(max.y, seen.y + halfY), Math.max(max.z, seen.z));
     };
     const visit = (obj: THREE.Object3D) => {
-      // userData.fit: 그리지 않지만 화면에 담아야 할 자리 (화면을 보는 글자가 매달리는 자리)
-      if (!obj.visible && !obj.userData.fit) return;
+      if (!obj.visible) return;
       if (obj instanceof THREE.Sprite) {
         // 이름표는 늘 화면을 보고 있어요.
         obj.getWorldPosition(point);
@@ -310,7 +307,7 @@ export class Stage {
     const keep = Math.min(cap, (this.camera.zoom * perPx) / before);
     const { direction } = this.pose();
     let zoom = fitZoom(sphere.radius, freeW * perPx, freeH * perPx, 0.7, keep, cap);
-    // 긴 부품(시간 띠)은 그 크기로는 남은 자리에 다 들어오지 않아요. 화면에 비친 너비와 높이로 맞춰,
+    // 긴 부품(브레드보드)은 그 크기로는 남은 자리에 다 들어오지 않아요. 화면에 비친 너비와 높이로 맞춰,
     // 양 끝이 카드 밑이나 화면 밖으로 나가지 않을 만큼만 물러나요.
     const { width, height } = this.extent(box, direction);
     const fits = Math.min((freeW * perPx * 0.94) / width, (freeH * perPx * 0.94) / height);
@@ -398,8 +395,10 @@ export class Stage {
     }
   }
 
-  /** 고른 부품을 테두리로 둘러싸요. null이면 지워요. */
-  /** onBoard: 보드 위의 한 부분(USB 단자, 칩, 핀 헤더 …)이면 기판 윗면에 테두리를 그려요. */
+  /**
+   * 고른 부품을 테두리로 둘러싸요. null이면 지워요.
+   * onBoard: 보드 위의 한 부분(USB 단자, 칩, 핀 헤더 …)이면 기판 윗면에 테두리를 그려요.
+   */
   markPart(box: THREE.Box3 | null, onBoard = false): void {
     this.partMarker.group.visible = box !== null && !onBoard;
     this.boardMarker.group.visible = box !== null && onBoard;
@@ -463,10 +462,10 @@ export class Stage {
   clearLesson(): void {
     this.pointer.clear();
     this.markPart(null);
-    for (const child of [...this.lessonGroup.children, ...this.overlay.children]) {
+    for (const child of [...this.lessonGroup.children]) {
       child.removeFromParent();
       child.traverse((obj) => {
-        if (obj instanceof THREE.Mesh || obj instanceof THREE.Sprite || obj instanceof THREE.LineSegments) {
+        if (obj instanceof THREE.Mesh || obj instanceof THREE.Sprite) {
           obj.geometry.dispose();
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           for (const m of mats as THREE.Material[]) {

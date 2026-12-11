@@ -3,7 +3,7 @@ import { planWiring } from '@/circuit/plan';
 import { createRuntime, type RuntimeHooks } from '@/circuit/runtime';
 import { recordIO } from '@/circuit/testing';
 import type { CircuitView } from '@/circuit/types';
-import { viewLabel, viewsOf, resolveView } from '@/circuit/views';
+import { viewLabel, viewsOf, resolveView, wiringOf } from '@/circuit/views';
 import { sketchSource } from '@/lib/sketch';
 import { defaults, isVisible, type Values } from '../types';
 import { blink } from './blink';
@@ -14,7 +14,6 @@ describe('circuit: 전기가 흐르는 길 만들기', () => {
   function build(view: CircuitView) {
     const state = { power: true, unplugged: new Set<string>() };
     const hooks: RuntimeHooks = {
-      setValue() {},
       power: (on) => (state.power = on),
       wire: (lead, plugged) => (plugged ? state.unplugged.delete(lead) : state.unplugged.add(lead)),
     };
@@ -76,7 +75,7 @@ describe('circuit: 전기가 흐르는 길 만들기', () => {
 
   it('핀 상태를 화면에 내보내지 않아요 (스케치가 다루는 핀이 없어요)', () => {
     const rec = recordIO();
-    const runtime = createRuntime(circuit, 'breadboard', { setValue() {} });
+    const runtime = createRuntime(circuit, 'breadboard', {});
     runtime.start(rec.io);
     runtime.setValues({ ...defaults(circuit), power: true });
     expect(rec.pins).toEqual([]);
@@ -91,14 +90,14 @@ describe('meet: 내 첫 코드 업로드하기', () => {
 
   it('보드만 보여 주고 배선이 없어요', () => {
     expect(meet.view).toBe('board');
-    expect(meet.wiring).toBeUndefined();
+    expect(wiringOf(meet, undefined)).toBeUndefined();
   });
 });
 
 describe('blink: 깜빡이는 속도 바꾸기', () => {
   /** 가상 시간으로 돌리며 13번 핀이 바뀐 시각을 적어요. */
   function run(values: Values, ms: number, view: CircuitView = 'module') {
-    const runtime = createRuntime(blink, view, { setValue() {} });
+    const runtime = createRuntime(blink, view, {});
     const rec = recordIO();
     const at: [number, number][] = [];
     let seen = 0;
@@ -122,7 +121,7 @@ describe('blink: 깜빡이는 속도 바꾸기', () => {
       [1200, 0],
       [2000, 1],
     ]);
-    expect(rec.pins.every((pin) => pin.name === 'D13' && pin.mode === 'digital')).toBe(true);
+    expect(rec.pins.every((pin) => pin.name === 'D13')).toBe(true);
   });
 
   it('두 보기에서 똑같이 동작해요', () => {
@@ -174,8 +173,7 @@ describe('blink: 깜빡이는 속도 바꾸기', () => {
 
   it('LED 색은 브레드보드 보기에서만 고를 수 있어요', () => {
     const color = blink.params.find((param) => param.key === 'color')!;
-    const values = defaults(blink);
-    expect(isVisible(color, values, 'breadboard')).toBe(true);
-    expect(isVisible(color, values, 'module')).toBe(false);
+    expect(isVisible(color, 'breadboard')).toBe(true);
+    expect(isVisible(color, 'module')).toBe(false);
   });
 });

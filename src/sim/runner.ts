@@ -53,7 +53,6 @@ export class Runner {
 
   tick(now: number, dt: number): void {
     if (this.state === 'running') this.rig?.update(now, dt);
-    else this.rig?.idle?.(dt);
   }
 
   private later(ms: number, fn: () => void): void {

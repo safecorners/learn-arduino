@@ -1,7 +1,7 @@
 'use client';
 
 import type { CSSProperties } from 'react';
-import type { HoldParam, Param, Value, Values } from '@/lessons/types';
+import type { Param, Value, Values } from '@/lessons/types';
 
 /**
  * root 안에서 값의 조절기를 찾아 옮겨 가고 한 번 반짝여요 (코드의 값 버튼을 눌렀을 때).
@@ -26,7 +26,7 @@ interface ParamPanelProps {
   onChange(key: string, value: Value): void;
 }
 
-/** 값을 슬라이더, 스위치, 선택 버튼, 누르는 단추로 그려요. */
+/** 값을 슬라이더, 스위치, 선택 버튼으로 그려요. */
 export function ParamPanel({ params, values, onChange }: ParamPanelProps) {
   return (
     <div className="param-list" id="param-list">
@@ -39,7 +39,7 @@ export function ParamPanel({ params, values, onChange }: ParamPanelProps) {
   );
 }
 
-/** 조절기가 놓인 자리: 수업 패널(스케치 값, 측정 기록, 전이도 판)이나 부품의 조작 카드 */
+/** 조절기가 놓인 자리: 수업 패널(스케치 값)이나 부품의 조작 카드 */
 type ParamScope = 'panel' | 'card';
 
 /**
@@ -86,8 +86,6 @@ export function ParamControl({ param, value, onChange, scope }: ParamControlProp
     );
   }
 
-  if (param.type === 'hold') return <HoldControl id={id} param={param} held={Boolean(value)} onChange={onChange} />;
-
   const note = param.options.find((o) => o.value === value)?.note;
   return (
     <>
@@ -109,61 +107,6 @@ export function ParamControl({ param, value, onChange, scope }: ParamControlProp
         ))}
       </div>
       {note ? <p className="param-note">{note}</p> : null}
-    </>
-  );
-}
-
-interface HoldControlProps {
-  id: string;
-  param: HoldParam;
-  held: boolean;
-  onChange(key: string, value: Value): void;
-}
-
-/**
- * 누르고 있는 동안만 눌리는 단추예요 (버튼 부품).
- * 포인터는 누른 채 단추 밖으로 나가도 떼기 전까지 눌려 있고, 키보드는 스페이스나 엔터를 누르고 있는 동안이에요.
- */
-function HoldControl({ id, param, held, onChange }: HoldControlProps) {
-  const press = () => onChange(param.key, true);
-  const release = () => onChange(param.key, false);
-  const isPressKey = (key: string) => key === ' ' || key === 'Enter';
-
-  return (
-    <>
-      <span className="param-label" id={`${id}-label`}>
-        {param.label}
-      </span>
-      <button
-        type="button"
-        id={id}
-        className={held ? 'hold is-held' : 'hold'}
-        aria-pressed={held}
-        aria-labelledby={`${id}-label ${id}`}
-        onPointerDown={(e) => {
-          if (e.button !== 0) return;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          press();
-        }}
-        onPointerUp={release}
-        onPointerCancel={release}
-        onLostPointerCapture={release}
-        onKeyDown={(e) => {
-          if (!isPressKey(e.key)) return;
-          // 스페이스로 화면이 내려가거나, 단추가 "눌렀다 뗀" 것으로 처리되지 않게 해요.
-          e.preventDefault();
-          if (!e.repeat) press();
-        }}
-        onKeyUp={(e) => {
-          if (isPressKey(e.key)) release();
-        }}
-        onBlur={release}
-        // 터치로 길게 눌러도 메뉴가 뜨지 않게 해요.
-        onContextMenu={(e) => e.preventDefault()}
-      >
-        {param.action}
-      </button>
-      {param.note ? <p className="param-note">{param.note}</p> : null}
     </>
   );
 }

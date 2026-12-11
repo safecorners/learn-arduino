@@ -3,23 +3,21 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { hasSound, hasStateDiagram, resolveView, viewsOf, wiringOf } from '@/circuit/views';
+import { resolveView, viewsOf, wiringOf } from '@/circuit/views';
 import { lessons, locate, unitLabel } from '@/lessons';
 import type { Lesson } from '@/lessons/types';
 import { labelsOf } from '@/lib/labels';
 import { layoutOf, type Fold } from '@/lib/layout';
-import { doneLessons, savedChecks, savedLabels, savedLayout, savedSound, savedView, usePersistent } from '@/lib/persist';
+import { doneLessons, savedChecks, savedLabels, savedLayout, savedView, usePersistent } from '@/lib/persist';
 import { progressOf } from '@/lib/progress';
 import { lessonHref } from '@/lib/routes';
 import { onShortcut, steerOf, type SteerAxis } from '@/lib/shortcuts';
-import { speaker } from '@/lib/sound';
 import { createStore } from '@/lib/store';
 import type { Stage } from '@/scene/stage';
 import { LessonNav } from './LessonNav';
 import { NO_PINS, PinReadout, type PinStates } from './PinReadout';
 import { StageCanvas } from './StageCanvas';
 import { LabelsToggle } from './stage/LabelsToggle';
-import { SoundToggle } from './stage/SoundToggle';
 import { ViewToggle } from './ViewToggle';
 import { Workbench } from './Workbench';
 
@@ -91,7 +89,6 @@ export function Lab({ children }: { children: ReactNode }) {
   const [pins] = useState(() => createStore<PinStates>(NO_PINS));
   const done = usePersistent(doneLessons);
   const checks = usePersistent(savedChecks);
-  // 진도는 선택 활동을 뺀 수업으로 세요.
   const progress = progressOf(lessons, done, checks);
   const { unit, number } = locate(lesson);
   // 머리글: 묶음 이름, 그리고 묶음 안의 번호를 붙인 제목 (예: "시작하기" · "1. 보드 알아보기").
@@ -109,10 +106,6 @@ export function Lab({ children }: { children: ReactNode }) {
   // 수업 목록과 수업 패널은 접을 수 있어요. 접으면 3D 화면이 그만큼 넓어져요.
   const layout = layoutOf(usePersistent(savedLayout));
   const toggle = (part: Fold) => savedLayout.set({ ...layout, [part]: !layout[part] });
-
-  // 소리(능동부저): 끈 선택은 모든 수업에 남아요.
-  const sound = usePersistent(savedSound);
-  useEffect(() => speaker.setMuted(!sound), [sound]);
 
   const markDone = useCallback((lessonId: string) => {
     const list = doneLessons.get();
@@ -214,13 +207,7 @@ export function Lab({ children }: { children: ReactNode }) {
   const navLabel = layout.nav ? '수업 목록 접기' : '수업 목록 펴기';
   const panelLabel = layout.panel ? '수업 패널 접기' : '수업 패널 펴기';
   return (
-    <div
-      className="app"
-      data-nav={layout.nav ? 'open' : 'closed'}
-      data-panel={layout.panel ? 'open' : 'closed'}
-      // 상태 전이도 판이 붙는 수업은 좁은 화면에서 3D 화면을 더 높게 써요. 판 아래에 장면이 남아요.
-      data-tall={hasStateDiagram(lesson) || undefined}
-    >
+    <div className="app" data-nav={layout.nav ? 'open' : 'closed'} data-panel={layout.panel ? 'open' : 'closed'}>
       <header className="topbar">
         <div className="brand">
           <button
@@ -274,7 +261,6 @@ export function Lab({ children }: { children: ReactNode }) {
             <ViewToggle lesson={lesson} views={views} view={view} onChange={(next) => savedView.set(next)} />
           ) : null}
           {stage ? <LabelsToggle mode={labels} hasWires={hasWires} onChange={(next) => savedLabels.set(next)} /> : null}
-          {hasSound(lesson) ? <SoundToggle on={sound} onChange={(next) => savedSound.set(next)} /> : null}
           <span className="hint" id="stage-hint" title={KEY_HINT}>
             드래그 회전 · 스크롤 확대 · 키보드
           </span>

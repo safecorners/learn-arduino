@@ -2,15 +2,14 @@ import * as THREE from 'three';
 import { FX_LAYER } from './outlinePass';
 
 /**
- * 3D 화면 위에 덮어 그리는 안내 표시들이에요 (Stage.overlay에 넣어요).
+ * 3D 화면 위에 덮어 그리는 안내 표시들이에요.
  * 윤곽선 합성이 끝난 뒤에 그려서 항상 맨 위에 보이고, 색이 톤 매핑으로 바뀌지 않아요.
  */
 
-export const FONT = `system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif`;
-export const ACCENT = '#ff7a1a';
+const FONT = `system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif`;
 
 /** 덮어 그리는 표시용 재질. 모두 투명 목록에 넣어 renderOrder 순서대로만 쌓이게 해요. */
-export function overlayMaterial(color: string, opacity = 1): THREE.MeshBasicMaterial {
+function overlayMaterial(color: string, opacity = 1): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({
     color,
     opacity,
@@ -20,11 +19,6 @@ export function overlayMaterial(color: string, opacity = 1): THREE.MeshBasicMate
     depthWrite: false,
     toneMapped: false,
   });
-}
-
-function spriteMaterial(texture: THREE.Texture): THREE.SpriteMaterial {
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
 }
 
 /** 글자 길이에 맞춘 둥근 이름표 그림 */
@@ -58,7 +52,7 @@ export interface Callout {
 }
 
 /** 부품이나 핀을 가리키는 표시: 바닥 고리 + 세로 선 + 이름표 */
-export function createCallout(color = ACCENT, renderOrder = 10): Callout {
+export function createCallout(color: string, renderOrder: number): Callout {
   const group = new THREE.Group();
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 48), overlayMaterial(color, 0.95));
   ring.rotation.x = -Math.PI / 2;
@@ -116,7 +110,7 @@ export interface Frame {
  * hidden: 다른 것에 가려지면 가려진 만큼 감춰요(보드 위의 부분처럼 키 큰 부품의 뒤쪽 테두리가 부품을 가로지르지 않게).
  * 이때는 본 장면에 넣고, 윤곽선이 생기지 않게 효과 레이어(FX_LAYER)에 둬요.
  */
-export function createFrame(color = ACCENT, renderOrder = 10, hidden = false): Frame {
+export function createFrame(color: string, renderOrder: number, hidden = false): Frame {
   const group = new THREE.Group();
   const material = overlayMaterial(color, 0.95);
   if (hidden) {
@@ -170,101 +164,4 @@ export function createFrame(color = ACCENT, renderOrder = 10, hidden = false): F
       mesh.material.dispose();
     },
   };
-}
-
-export interface Badge {
-  sprite: THREE.Sprite;
-  set(text: string): void;
-}
-
-/**
- * 글자가 자주 바뀌는 둥근 이름표 (예: 현재 각도).
- * 캔버스 크기가 고정이라 텍스처를 다시 만들지 않고 그림만 고쳐요.
- */
-export function createBadge(height: number, background = ACCENT, color = '#ffffff'): Badge {
-  const canvas = document.createElement('canvas');
-  canvas.width = 248;
-  canvas.height = 104;
-  const ctx = canvas.getContext('2d')!;
-  const texture = new THREE.CanvasTexture(canvas);
-  const sprite = new THREE.Sprite(spriteMaterial(texture));
-  sprite.scale.set((height * canvas.width) / canvas.height, height, 1);
-  let shown: string | null = null;
-  return {
-    sprite,
-    set(text) {
-      if (text === shown) return;
-      shown = text;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = background;
-      ctx.beginPath();
-      ctx.roundRect(0, 0, canvas.width, canvas.height, canvas.height / 2);
-      ctx.fill();
-      ctx.fillStyle = color;
-      ctx.font = `800 58px ${FONT}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 4);
-      texture.needsUpdate = true;
-    },
-  };
-}
-
-/**
- * 화면에서 글자가 minPx(픽셀)보다 작아지지 않게 해요. 멀리서 볼 때(작은 화면, 줄인 화면)만 커지고,
- * 가까이 볼 때는 원래 크기 그대로예요.
- */
-export function keepReadable(sprite: THREE.Sprite, minPx: number): void {
-  const base = sprite.scale.clone();
-  const size = new THREE.Vector2();
-  sprite.onBeforeRender = (renderer, _scene, camera) => {
-    if (!(camera instanceof THREE.OrthographicCamera)) return;
-    renderer.getSize(size);
-    if (!size.y) return;
-    const perPx = (camera.top - camera.bottom) / camera.zoom / size.y;
-    const k = Math.max(1, (minPx * perPx) / base.y);
-    if (Math.abs(sprite.scale.y - base.y * k) < 1e-6) return;
-    sprite.scale.set(base.x * k, base.y * k, 1);
-    // 이번 그림에 바로 쓰이도록 행렬을 다시 계산해요.
-    sprite.updateMatrixWorld();
-  };
-}
-
-/**
- * 배경 없는 작은 글자 (눈금 숫자). 종이색 테두리로 어디서나 읽히게 해요.
- * tail: 글자 끝에 다른 색으로 이어 적는 글자
- */
-export function createTextSprite(
-  text: string,
-  height: number,
-  color = '#5a5145',
-  tail?: { text: string; color: string },
-): THREE.Sprite {
-  const scale = 4;
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d')!;
-  const font = `700 ${16 * scale}px ${FONT}`;
-  ctx.font = font;
-  const head = ctx.measureText(text).width;
-  const whole = head + (tail ? ctx.measureText(tail.text).width : 0);
-  canvas.width = Math.ceil(whole + 12 * scale);
-  canvas.height = 24 * scale;
-  ctx.font = font;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 5 * scale;
-  ctx.strokeStyle = 'rgba(251, 246, 234, 0.94)';
-  const left = 6 * scale;
-  const y = canvas.height / 2 + scale;
-  ctx.strokeText(text + (tail?.text ?? ''), left, y);
-  ctx.fillStyle = color;
-  ctx.fillText(text, left, y);
-  if (tail) {
-    ctx.fillStyle = tail.color;
-    ctx.fillText(tail.text, left + head, y);
-  }
-  const sprite = new THREE.Sprite(spriteMaterial(new THREE.CanvasTexture(canvas)));
-  sprite.scale.set((height * canvas.width) / canvas.height, height, 1);
-  return sprite;
 }

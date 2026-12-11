@@ -28,8 +28,6 @@ export const mat = {
   ivoryShade: () => shared('ivoryShade', () => new THREE.MeshStandardMaterial({ color: 0xd9d4c8, roughness: 0.8 })),
   hole: () => shared('hole', () => new THREE.MeshBasicMaterial({ color: 0x15171a })),
   white: () => shared('white', () => new THREE.MeshStandardMaterial({ color: 0xf2f3f5, roughness: 0.5 })),
-  trimmerBlue: () => shared('trimmerBlue', () => new THREE.MeshStandardMaterial({ color: 0x2f62b8, roughness: 0.5 })),
-  servoBlue: () => shared('servoBlue', () => new THREE.MeshStandardMaterial({ color: 0x2a74d6, roughness: 0.38 })),
   wire: (color: string) =>
     shared(`wire:${color}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0, envMapIntensity: 0.35 })),
   flat: (color: string) => shared(`flat:${color}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.55 })),

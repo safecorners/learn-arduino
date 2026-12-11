@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import * as THREE from 'three';
-import { pinLabel, wireStart } from '@/circuit/pins';
+import { pinLabel } from '@/circuit/pins';
 import type { Param, PartInfo, Value, Values, WireInfo, Wiring } from '@/lessons/types';
 import type { Rect } from '@/lib/callouts';
 import type { LabelMode } from '@/lib/labels';
@@ -10,13 +10,10 @@ import type { Selectable } from '@/scene/pointer';
 import type { Inset, Stage } from '@/scene/stage';
 import { CalloutLayer, type Callout } from './CalloutLayer';
 import { Inspector } from './Inspector';
-import { StateDiagramPanel } from './StateDiagramPanel';
 
 /** 3D 장면에 올라간 수업의 부품과 전선의 자리 */
 export interface SimScene {
   parts: Record<string, THREE.Object3D>;
-  /** 부품 id → 딸린 것까지 모두 담은 물체 (카드가 비킬 자리) */
-  spans?: Record<string, THREE.Object3D>;
   wireAnchors: THREE.Vector3[];
 }
 
@@ -31,14 +28,6 @@ interface Shape {
   info: PartInfo;
   object: THREE.Object3D;
   box: THREE.Box3;
-  /** 딸린 것까지 모두 담은 자리. 카드가 이 자리를 비켜요. 없으면 box예요. */
-  room?: THREE.Box3;
-  /** 어느 카드도 덮지 말아야 할 자리 (서보의 각도판) */
-  vital?: THREE.Box3;
-  /** 조작 카드를 열 때 담을 부품의 자리 (보이지 않게 딸린 글자 자리까지). 없으면 box예요. */
-  near?: THREE.Box3;
-  /** 넓은 화면에서 조작 카드를 열 때 함께 보여 줄 자리 (그 부품을 움직이면 바뀌는 다른 부품까지). 없으면 near예요. */
-  focus?: THREE.Box3;
   /** 점을 찍을 자리 */
   anchor: THREE.Vector3;
   /** 보드 위의 한 부분이면, 닿은 점이 이 상자 안일 때만 골라요. */
@@ -83,17 +72,6 @@ function shapesOf(stage: Stage, scene: SimScene, parts: readonly PartInfo[]): Sh
     object.updateWorldMatrix(true, true);
     const box = new THREE.Box3().setFromObject(object);
     if (box.isEmpty()) return [];
-    // 카드가 비킬 자리: 딸린 것(자와 책, 가림판, 각도판)까지 모두
-    const span = scene.spans?.[info.id];
-    let room: THREE.Box3 | undefined;
-    let vital: THREE.Box3 | undefined;
-    if (span && span !== object) {
-      span.updateWorldMatrix(true, true);
-      room = new THREE.Box3().setFromObject(span);
-      span.traverse((child) => {
-        if (child.userData.vital) (vital ??= new THREE.Box3()).expandByObject(child);
-      });
-    }
     const centre = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
     // 큰 바탕은 한가운데에 부품이 올라가 있어서, 앞쪽 귀퉁이 가까이에 점을 찍어요.
@@ -102,29 +80,9 @@ function shapesOf(stage: Stage, scene: SimScene, parts: readonly PartInfo[]): Sh
       info.id === 'board'
         ? new THREE.Vector3(box.min.x + size.x * 0.1, box.max.y, box.max.z - size.z * 0.1)
         : info.id === 'breadboard'
-          ? freeCorner(
-              [
-                new THREE.Vector3(box.max.x - size.x * 0.08, box.max.y, box.max.z - size.z * 0.12),
-                new THREE.Vector3(box.min.x + size.x * 0.08, box.max.y, box.max.z - size.z * 0.12),
-              ],
-              Object.entries(scene.spans ?? scene.parts).flatMap(([id, part]) => (id === info.id ? [] : [part])),
-              box,
-            )
-          : ((object.userData.anchor as THREE.Vector3 | undefined)?.clone() ?? new THREE.Vector3(centre.x, box.max.y, centre.z));
-    // 움직이면 다른 부품이 바뀌는 부품(시간 띠 → 신호등)은 카드를 열 때 그 부품도 화면에 남겨요.
-    let near: THREE.Box3 | undefined;
-    const reach = object.userData.reach as THREE.Mesh | undefined;
-    if (reach) {
-      reach.updateWorldMatrix(true, false);
-      reach.geometry.computeBoundingBox();
-      near = box.clone().union(reach.geometry.boundingBox!.clone().applyMatrix4(reach.matrixWorld));
-    }
-    let focus: THREE.Box3 | undefined;
-    for (const id of (object.userData.focusWith as string[] | undefined) ?? []) {
-      const other = scene.parts[id];
-      if (other?.visible) (focus ??= (near ?? box).clone()).union(new THREE.Box3().setFromObject(other));
-    }
-    return [{ info, object, box, room, vital, near, focus, anchor }];
+          ? new THREE.Vector3(box.max.x - size.x * 0.08, box.max.y, box.max.z - size.z * 0.12)
+          : new THREE.Vector3(centre.x, box.max.y, centre.z);
+    return [{ info, object, box, anchor }];
   });
 }
 
@@ -167,8 +125,6 @@ interface StageOverlayProps {
   inspecting: Inspecting | null;
   /** 스케치가 있는 수업이면 실행 상태, 없으면 null */
   running: boolean | null;
-  /** 상태 전이도 판을 붙일지 (회로에 상태 전이도가 있는 수업) */
-  diagram?: boolean;
   onInspect(next: Inspecting | null): void;
   onChange(key: string, value: Value): void;
   onReset(keys: string[]): void;
@@ -190,7 +146,6 @@ export function StageOverlay({
   controls,
   inspecting,
   running,
-  diagram = false,
   onInspect,
   onChange,
   onReset,
@@ -206,33 +161,20 @@ export function StageOverlay({
   const compact = hostWidth < COMPACT;
   // 3D 화면이 낮으면(태블릿 가로 화면) 설명 카드가 장면을 다 덮어요. 그때는 좁은 화면처럼 이름만 보여요.
   const short = hostHeight < SHORT;
-  /** 상태 전이도 판: 옆으로 넓은 3D 화면에서는 왼쪽에, 그 밖에는 위쪽에 붙여요. 장면은 판을 비켜나요. */
-  const panel = useRef<HTMLElement>(null);
-  const panelDock: 'top' | 'left' = hostHeight && hostWidth / hostHeight > 1.45 ? 'left' : 'top';
-  // 좁은 화면에서 실행하는 동안에는 핀 표시 아래로 밀린 판이 장면(문)을 덮어요. 그때는 한 줄로 접고, 단추로 펼 수 있어요.
-  // 고른 값은 실행을 시작·멈추거나 화면 폭이 바뀌면 잊어요.
-  const panelKey = `${Boolean(running)}:${compact}`;
-  const [panelChoice, setPanelChoice] = useState<{ key: string; open: boolean } | null>(null);
-  const panelFolded = !(panelChoice?.key === panelKey ? panelChoice.open : !(compact && running));
 
   /** 배선 카드가 되도록 덮지 않을 부품의 자리 (보드와 브레드보드, 보드 위의 부분은 빼요) */
   const partRooms = useMemo(
-    // 몸통과 지켜봐야 할 표시(각도판)만 피해요. 자와 책 위에는 올라가도 돼요 (센서 앞이 넓게 막히지 않게).
-    () =>
-      shapes
-        .filter(({ info }) => !BACKDROPS.has(info.id) && !info.onBoard)
-        .flatMap(({ box, vital }) => (vital ? [box, vital] : [box])),
+    () => shapes.filter(({ info }) => !BACKDROPS.has(info.id) && !info.onBoard).map(({ box }) => box),
     [shapes],
   );
 
   // ── 부품 카드
   const partItems = useMemo<Callout[]>(
     () =>
-      shapes.map(({ info, box, room, vital, anchor, keepOff, object }) => ({
+      shapes.map(({ info, box, anchor, keepOff, object }) => ({
         id: info.id,
         anchor,
-        box: room ?? box,
-        vital,
+        box,
         backdrop: BACKDROPS.has(info.id),
         keepOff,
         title: info.name,
@@ -248,24 +190,23 @@ export function StageOverlay({
   // ── 배선 카드: 전선이 가장 높이 지나는 곳에 점을 찍어요.
   const wireItems = useMemo<Callout[]>(
     () =>
-      (wiring?.wires ?? []).flatMap((wire, i) => {
-        // 보기를 바꾸는 사이에는 새 배선에 맞는 3D 전선이 아직 없을 수 있어요. 그때는 보드 핀을 가리키고,
-        // 레일에서 시작하는 선은 가리킬 보드 핀이 없어서 잠깐 빼 둬요.
-        const anchor = scene.wireAnchors[i] ?? (wire.source ? undefined : stage.board.pin(wire.pin));
-        if (!anchor) return [];
-        return [{ id: `wire:${i}`, anchor, title: wire.to, text: `${wire.colorName} 선. ${wire.note}`, wire: { color: wire.color, pin: wireStart(wire) } }];
-      }),
+      (wiring?.wires ?? []).map((wire, i) => ({
+        id: `wire:${i}`,
+        // 보기를 바꾸는 사이에는 새 배선에 맞는 3D 전선이 아직 없을 수 있어요. 그때는 보드 핀을 가리켜요.
+        anchor: scene.wireAnchors[i] ?? stage.board.pin(wire.pin),
+        title: wire.to,
+        text: `${wire.colorName} 선. ${wire.note}`,
+        wire: { color: wire.color, pin: pinLabel(wire.pin) },
+      })),
     [wiring, scene, stage],
   );
   /** 배선 카드가 덮지 않을 자리: 부품, 그리고 선이 꽂히는 보드 핀 하나하나 (배선 보기는 어디에 꽂는지 보여 줘야 해요) */
   const wireShun = useMemo(
     () => [
       ...partRooms,
-      ...(wiring?.wires ?? []).flatMap((wire) => {
-        if (wire.source) return [];
-        const pin = stage.board.pin(wire.pin);
-        return pin ? [new THREE.Box3().setFromCenterAndSize(pin, new THREE.Vector3(PLUG, PLUG, PLUG))] : [];
-      }),
+      ...(wiring?.wires ?? []).map((wire) =>
+        new THREE.Box3().setFromCenterAndSize(stage.board.pin(wire.pin), new THREE.Vector3(PLUG, PLUG, PLUG)),
+      ),
     ],
     [partRooms, wiring, stage],
   );
@@ -279,8 +220,7 @@ export function StageOverlay({
   // 가리킬 핀: 조작 카드의 전선 줄이 먼저, 그다음 배선 카드(올린 것, 없으면 고른 것)
   const pointing = pointed ?? (wireMode ? (wireOf(hoveredWire) ?? wireOf(pickedWire)) : undefined) ?? null;
   useEffect(() => {
-    // 레일에서 시작하는 선은 가리킬 보드 핀이 없어요.
-    const pin = pointing && !pointing.source ? pointing.pin : null;
+    const pin = pointing?.pin ?? null;
     stage.markPin(pin, pin ? pinLabel(pin) : '');
     return () => stage.markPin(null);
   }, [stage, pointing]);
@@ -313,12 +253,7 @@ export function StageOverlay({
   // 3D 화면 위에 떠 있는 것(도구 막대, 패널 단추, 조작 카드)이 가린 만큼 장면이 비켜나요.
   // 그래서 고른 부품도, 나머지도 가려지지 않고 계속 보여요.
   const shownId = shown?.info.id;
-  /** 옆으로 긴 부품(시간 띠)은 넓은 화면에서도 카드 아래의 자리에 보여요. 카드 오른쪽의 좁은 세로 자리보다 커요. */
-  const shownWide = Boolean(shown?.object.userData.wide);
   const settled = useRef(false);
-  // 좁은 화면에서 조작 카드를 연 동안에는 판을 감춰요. 핀 표시와 판과 카드가 쌓이면 장면이 남지 않아서요.
-  // 그 대신 카드가 핀 표시 아래에서 시작해, 누르는 동안 핀(D7)과 서보 각도(D9)를 함께 봐요.
-  const showPanel = diagram && !wireMode && !(compact && shownId);
   /** 배선 안내. 배선 카드를 볼 때 왼쪽 위를 덮어서, 장면이 그 아래로 비켜나요. */
   const intro = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -329,32 +264,17 @@ export function StageOverlay({
     let introBottom = 0;
     const apply = () => {
       const el = shownId ? card.current : null;
-      // 상태 전이도 판: 핀 표시(오른쪽 위)와 겹치면 그 아래로 내려요. 조작 카드는 판 아래에서 시작해요.
-      const board = showPanel ? panel.current : null;
-      if (board) {
-        const readout = root?.querySelector<HTMLElement>('.pin-readout');
-        const edge = compact ? 8 : 14;
-        const clash = readout && readout.offsetHeight && board.offsetLeft + board.offsetWidth > readout.offsetLeft - 6;
-        board.style.top = `${clash ? readout.offsetTop + readout.offsetHeight + 6 : edge}px`;
-        host.style.setProperty('--card-top', `${board.offsetTop + board.offsetHeight + 6}px`);
-      } else if (diagram && compact && el) {
-        const readout = root?.querySelector<HTMLElement>('.pin-readout');
-        if (readout?.offsetHeight) host.style.setProperty('--card-top', `${readout.offsetTop + readout.offsetHeight + 6}px`);
-        else host.style.removeProperty('--card-top');
-      } else host.style.removeProperty('--card-top');
       const inset: Inset = {
         bottom: toolbar ? host.clientHeight - toolbar.offsetTop + 4 : 0,
         // 패널 단추는 넓은 화면에서 오른쪽 가장자리에 세로로 서 있어요. 좁은 화면에서는 도구 막대 아래에 있어요.
         right: toggle && toggle.offsetHeight > toggle.offsetWidth ? host.clientWidth - toggle.offsetLeft + 4 : 0,
       };
-      if (el && (compact || shownWide)) inset.top = el.offsetTop + el.offsetHeight + 6;
+      if (el && compact) inset.top = el.offsetTop + el.offsetHeight + 6;
       else if (el) inset.left = el.offsetLeft + el.offsetWidth + 6;
       else if (intro.current) {
         if (!introBottom || !intro.current.querySelector('.wire-told')) introBottom = intro.current.offsetTop + intro.current.offsetHeight + 6;
         inset.top = introBottom;
       }
-      else if (board && panelDock === 'left') inset.left = board.offsetLeft + board.offsetWidth + 6;
-      else if (board) inset.top = board.offsetTop + board.offsetHeight + 6;
       // 처음 한 번은 바로 맞추고, 그 뒤에 카드가 뜨고 닫힐 때는 부드럽게 옮겨요.
       stage.setInset(inset, !settled.current);
       settled.current = true;
@@ -365,18 +285,13 @@ export function StageOverlay({
     if (toolbar) observer.observe(toolbar);
     if (shownId && card.current) observer.observe(card.current);
     if (intro.current) observer.observe(intro.current);
-    if (showPanel && panel.current) observer.observe(panel.current);
-    // 핀 표시는 실행한 뒤 핀이 쓰여야 자라요. 자라면 판이 그 아래로 내려가요.
-    const readout = root?.querySelector<HTMLElement>('.pin-readout');
-    if (diagram && readout) observer.observe(readout);
     return () => observer.disconnect();
-  }, [stage, host, shownId, shownWide, compact, wireMode, diagram, showPanel, panelDock, running, panelFolded]);
+  }, [stage, host, shownId, compact, wireMode]);
   useEffect(() => () => stage.setInset({}, true), [stage]);
 
   // 조작 카드가 3D 화면의 한쪽을 덮어요. 남은 자리에 고른 부품을 크게 보여 주고, 닫으면 보던 시점으로 돌아가요.
   // 넓은 화면에서는 둘레의 부품도 함께 보이게 조금만 다가가요. 더 크게는 "여기로 확대"로 봐요.
-  // 좁은 화면에서는 카드 아래 자리가 작아서, 함께 보여 줄 부품까지 담으면 고른 부품의 글자를 읽을 수 없어요.
-  const shownBox = compact ? (shown?.near ?? shown?.box) : (shown?.focus ?? shown?.near ?? shown?.box);
+  const shownBox = shown?.box;
   // 돌아갈 시점은 처음 카드를 열기 전의 것 하나만 기억해요. 카드를 연 채 다른 부품으로 바꿀 때마다 기억하면,
   // 앞 카드의 확대가 덜 풀린 시점을 기억해서 닫아도 전체 보기로 돌아오지 않아요.
   const home = useRef<(() => void) | null>(null);
@@ -460,7 +375,7 @@ export function StageOverlay({
     const main = host.parentElement;
     if (!main) return [];
     const origin = host.getBoundingClientRect();
-    return [...main.querySelectorAll('.pin-readout, .stage-toolbar, .panel-toggle, .wire-intro, .state-panel')].flatMap((el) => {
+    return [...main.querySelectorAll('.pin-readout, .stage-toolbar, .panel-toggle, .wire-intro')].flatMap((el) => {
       const r = el.getBoundingClientRect();
       return r.width && r.height ? [{ x: r.left - origin.left, y: r.top - origin.top, width: r.width, height: r.height }] : [];
     });
@@ -482,7 +397,7 @@ export function StageOverlay({
             {told ? (
               <>
                 <p className="wire-told" style={{ '--wire': told.color } as CSSProperties}>
-                  <span className="wire-pin">{wireStart(told)}</span>
+                  <span className="wire-pin">{pinLabel(told.pin)}</span>
                   <span className="wire-line" aria-hidden="true" />
                   <b>{told.to}</b>
                 </p>
@@ -542,17 +457,6 @@ export function StageOverlay({
           avoid={scene.wireAnchors}
         />
       )}
-      {showPanel ? (
-        <StateDiagramPanel
-          ref={panel}
-          folded={Boolean(shown) || panelFolded}
-          dock={panelDock}
-          onToggle={shown || !compact ? undefined : () => setPanelChoice({ key: panelKey, open: panelFolded })}
-          params={controls.diagram}
-          values={values}
-          onChange={onChange}
-        />
-      ) : null}
       {shown ? (
         <Inspector
           key={shown.info.id}
@@ -567,7 +471,7 @@ export function StageOverlay({
           onChange={onChange}
           onReset={() => onReset(params.map((param) => param.key))}
           // 좁은 화면은 카드를 열 때 이미 남은 자리에 맞춰 크게 다가가서, "여기로 확대"를 눌러도 달라지지 않아요.
-          onZoom={compact ? undefined : () => stage.focus(shown.focus ?? shown.near ?? shown.box)}
+          onZoom={compact ? undefined : () => stage.focus(shown.box)}
           onToggleRun={onToggleRun}
           onClose={close}
           onPointWire={setPointed}
@@ -575,24 +479,4 @@ export function StageOverlay({
       ) : null}
     </>
   );
-}
-
-/**
- * 후보 가운데 다른 부품이 올라앉지 않은 첫 자리. 모두 막혔으면 첫 자리예요.
- * 브레드보드 앞에 센서를 세워 둔 수업에서, 브레드보드의 점이 센서의 점 옆에 찍히지 않게 해요.
- */
-function freeCorner(spots: THREE.Vector3[], others: THREE.Object3D[], ground: THREE.Box3): THREE.Vector3 {
-  // 브레드보드에 꽂혀 그 안에 다 들어가는 부품은 세지 않아요. 바깥까지 나온 부품만 셉니다.
-  const inside = (b: THREE.Box3) => b.min.x >= ground.min.x && b.max.x <= ground.max.x && b.min.z >= ground.min.z && b.max.z <= ground.max.z;
-  const boxes = others
-    .map((other) => new THREE.Box3().setFromObject(other))
-    .filter((b) => !b.isEmpty() && !inside(b))
-    .map((b) => {
-      b.expandByScalar(8);
-      // 앞쪽 위에서 내려다보니, 높이 선 부품은 바로 뒤의 자리까지 가려요.
-      b.min.z -= b.max.y * 0.8;
-      return b;
-    });
-  const free = spots.find((spot) => !boxes.some((b) => spot.x >= b.min.x && spot.x <= b.max.x && spot.z >= b.min.z && spot.z <= b.max.z));
-  return free ?? spots[0];
 }

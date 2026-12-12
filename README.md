@@ -101,7 +101,7 @@ src/
 scripts/extract-board.mjs   공식 보드 설계 파일 → src/scene/uno-layout.json
 scripts/sync-sketches.mjs   원본 수업 문서의 스케치 → src/lessons/__fixtures__/sketches/
 vendor/arduino-uno-r3/      Arduino UNO R3 EAGLE 보드 파일 (CC BY-SA 4.0)
-openspec/                   변경 제안과 스펙 (OpenSpec). 일차마다 변경 하나
+AGENTS.md                   관례와 작업 방식. 변경마다 SPEC-<변경>.md 하나, 계획과 할 일은 tasks/
 docs/TASKS.md               작업 현황과 순서
 docs/10days-arduino/        원본 수업 문서 (1~9일차 MDX, 부품 도감). 그대로 복사한 것이라 여기서는 고치지 않음
 ```

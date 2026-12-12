@@ -82,12 +82,25 @@ export interface PartInfo {
   id: string;
   name: string;
   icon: IconName;
-  /** 설명 카드에 보이는 한두 문장 */
-  about: string;
+  /** 설명 카드에 보이는 한두 문장. 설명이 구역마다 따로인 부분(areas)은 적지 않아요: 이름표에 이름만 보여요. */
+  about?: string;
   /** 조작 카드에서 더 보여 주는 글 (꽂는 방법 등) */
   detail?: string;
   /** 보드 위의 한 부분일 때: 설계 파일의 부품 이름 (Board.bounds()에 넘겨요) */
   onBoard?: string[];
+  /**
+   * 한 부분 안에서 이름과 설명이 따로인 구역이에요 (디지털 핀의 두 핀 줄).
+   * 점과 이름표는 그 부분에 하나지만, 마우스를 올렸을 때의 말풍선과 조작 카드의 설명은 구역마다 나와요.
+   */
+  areas?: PartArea[];
+}
+
+/** 한 부분 안의 구역 하나. onBoard는 그 구역에 드는 설계 파일의 부품 이름이에요. */
+export interface PartArea {
+  name: string;
+  /** 말풍선과 조작 카드에 보이는 한 문장 */
+  about: string;
+  onBoard: string[];
 }
 
 /** 수업 하나의 3D 부품과 동작 모델 */

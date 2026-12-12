@@ -51,24 +51,18 @@ export const BOARD_PARTS = {
     detail: '7~12V 전원을 써요.',
     onBoard: ['X1'],
   },
-  // 디지털 핀은 보드에 핀 줄(헤더) 두 개로 나뉘어 있어서 부분도 둘이에요: 0~7번 줄(IOL)과 8~13번 줄(IOH).
-  digitalLow: {
-    id: 'board-digital-low',
-    name: '디지털 핀 0~7',
+  // 디지털 핀은 점과 이름표가 하나예요. 설명은 핀 줄(헤더)마다 따로 있어서 이름표에는 이름만 보여요:
+  // 줄에 마우스를 올리면 그 줄의 말풍선이 뜨고, 조작 카드에는 두 줄의 설명이 차례로 나와요.
+  digital: {
+    id: 'board-digital',
+    name: '디지털 핀',
     icon: 'pins',
-    about: 'HIGH(5V)나 LOW(0V)를 내보내거나 읽어요. 0번과 1번은 USB 통신에도 써요.',
-    detail:
-      '0번(RX)과 1번(TX)은 컴퓨터와 글을 주고받는 길이라서, 부품은 2번 핀부터 잇는 것이 좋아요. ~ 표시가 있는 핀(3, 5, 6)은 PWM으로 밝기나 세기도 조절해요.',
-    onBoard: ['IOL'],
-  },
-  digitalHigh: {
-    id: 'board-digital-high',
-    name: '디지털 핀 8~13',
-    icon: 'pins',
-    about: 'HIGH(5V)나 LOW(0V)를 내보내거나 읽어요. 13번은 보드의 L LED와 이어져 있어요.',
-    detail:
-      '~ 표시가 있는 핀(9, 10, 11)은 PWM으로 밝기나 세기도 조절해요. 같은 줄의 끝에는 GND, AREF, SDA, SCL 핀도 있어요.',
-    onBoard: ['IOH'],
+    detail: '~ 표시가 있는 핀(3, 5, 6, 9, 10, 11)은 PWM으로 밝기나 세기도 조절해요.',
+    onBoard: ['IOL', 'IOH'],
+    areas: [
+      { name: '디지털 핀 0~7', about: '0번과 1번은 USB 통신(RX, TX)에도 써요.', onBoard: ['IOL'] },
+      { name: '디지털 핀 8~13', about: '같은 줄에 GND, AREF, SDA, SCL 핀도 있어요.', onBoard: ['IOH'] },
+    ],
   },
   analog: {
     id: 'board-analog',
@@ -145,7 +139,13 @@ export const BOARD_SMALL: readonly SmallPart[] = [
 export const BOARD_HINT = '부품에 마우스를 올리면 무슨 일을 하는지 알려 줘요.';
 
 const TIPS = new Map<string, { name: string; about: string }>();
-for (const part of [...Object.values(BOARD_PARTS), ...BOARD_SMALL]) {
+for (const part of Object.values<PartInfo>(BOARD_PARTS)) {
+  // 설명이 구역마다 따로인 부분(디지털 핀의 두 줄)은 구역의 글이, 나머지는 그 부분의 글이 말풍선에 나와요.
+  for (const spot of part.areas ?? [part]) {
+    for (const layoutName of spot.onBoard ?? []) TIPS.set(layoutName, { name: spot.name, about: spot.about ?? '' });
+  }
+}
+for (const part of BOARD_SMALL) {
   for (const layoutName of part.onBoard) TIPS.set(layoutName, { name: part.name, about: part.about });
 }
 

@@ -12,6 +12,9 @@ export interface Tip {
 /** 보드에 그린 부품 하나를 가리키는 id의 앞머리 (`board:Y1`) */
 const BODY = 'board:';
 
+/** 설계 파일의 부품 이름으로, 보드에 그린 그 부품을 가리키는 id를 만들어요. */
+export const bodyId = (layoutName: string) => `${BODY}${layoutName}`;
+
 /** 3D 화면에서 가리킬 수 있는 것 하나. object는 3D 물체, within은 그 물체 가운데 닿아야 하는 상자예요. */
 export interface Pointable<O, W> {
   id: string;
@@ -24,17 +27,21 @@ export interface Pointable<O, W> {
 /**
  * 3D 화면에서 가리킬 수 있는 것의 목록을 만들어요. 앞에 적은 것이 먼저 잡혀요.
  * ① 보드에 그린 부품의 몸체 하나하나: 올릴 수만 있어요. 큰 부분의 상자 안에 든 작은 부품도 제 이름이 뜨게 맨 앞에 둬요.
- * ② 눌러서 고르는 것(picks): 보드 위의 한 부분(within)이 보드 전체보다 먼저 잡히게 앞에 둬요.
+ * ② 설명이 구역마다 따로인 부분의 구역(around): 올릴 수만 있어요. 몸체의 둘레(핀 번호가 적힌 자리)에서도
+ *    그 구역의 말풍선이 뜨게, 그 부분 전체(③)보다 앞에 둬요. id는 그 구역의 몸체와 같아요 (bodyId).
+ * ③ 눌러서 고르는 것(picks): 보드 위의 한 부분(within)이 보드 전체보다 먼저 잡히게 앞에 둬요.
  *    누르기는 이것만으로 정해져서, 말풍선을 더하기 전과 같아요.
- * ③ 보드 전체의 카드가 없는 수업이면 기판: 올릴 수만 있어요. 부품이 없는 자리에서 안내 글이 떠요.
+ * ④ 보드 전체의 카드가 없는 수업이면 기판: 올릴 수만 있어요. 부품이 없는 자리에서 안내 글이 떠요.
  */
 export function pointables<O, W>(
   bodies: readonly { name: string; object: O }[],
   picks: readonly Pointable<O, W>[],
   board: O,
+  around: readonly Pointable<O, W>[] = [],
 ): Pointable<O, W>[] {
   const list: Pointable<O, W>[] = [
-    ...bodies.map(({ name, object }) => ({ id: `${BODY}${name}`, object, select: false })),
+    ...bodies.map(({ name, object }) => ({ id: bodyId(name), object, select: false })),
+    ...around.map((area) => ({ ...area, select: false })),
     ...[...picks].sort((a, b) => Number(Boolean(b.within)) - Number(Boolean(a.within))),
   ];
   if (!picks.some((pick) => pick.id === BOARD.id)) list.push({ id: BOARD.id, object: board, select: false });
@@ -45,17 +52,25 @@ export function pointables<O, W>(
  * 올린 것의 id로 말풍선의 글을 찾아요. 글이 없으면 null이에요.
  * - `board`: 부품이 없는 기판. 어느 수업에서나 보드의 이름과 쓰는 법의 안내가 떠요 (카드의 설명이 아니에요).
  * - `board:<설계 파일의 부품 이름>`: 보드 위의 부품 하나. 이 수업에 그 부분의 카드가 있으면 카드와 같은 글이에요.
- * - 그 밖: 수업의 부품 id.
+ *   설명이 구역마다 따로인 부분(디지털 핀의 두 줄)은 그 구역의 이름과 설명이고, 가리키는 카드는 그 부분의 것이에요.
+ * - 그 밖: 수업의 부품 id. 제 설명이 없는 부분(구역마다 설명이 따로인 부분)은 글이 없어요.
  */
 export function tipOf(id: string, parts: readonly PartInfo[]): Tip | null {
   if (id === BOARD.id) return { name: BOARD.name, about: BOARD_HINT, part: BOARD.id };
   if (id.startsWith(BODY)) {
     const layoutName = id.slice(BODY.length);
     const carded = parts.find((part) => part.onBoard?.includes(layoutName));
-    return carded ? { name: carded.name, about: carded.about, part: carded.id } : boardTip(layoutName);
+    if (!carded) return boardTip(layoutName);
+    const area = carded.areas?.find((candidate) => candidate.onBoard.includes(layoutName));
+    return told(area ?? carded, carded.id);
   }
   const part = parts.find((candidate) => candidate.id === id);
-  return part ? { name: part.name, about: part.about, part: part.id } : null;
+  return part ? told(part, part.id) : null;
+}
+
+/** 이름과 설명이 있는 것으로 말풍선의 글을 만들어요. 설명이 없으면 말풍선도 없어요. */
+function told(from: { name: string; about?: string }, part: string): Tip | null {
+  return from.about ? { name: from.name, about: from.about, part } : null;
 }
 
 /** 말풍선과 마우스 사이의 틈 (px) */

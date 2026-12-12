@@ -19,6 +19,7 @@ export interface Callout {
   /** 되도록 비워 둘 상자 (보드 위의 한 부분이라면 보드 전체) */
   keepOff?: THREE.Box3;
   title: string;
+  /** 이름 밑에 적는 한 줄 설명. 비어 있으면 이름만 적어요 (설명이 구역마다 따로인 부분). */
   text: string;
   /** 부품의 그림. 있으면 설명을 늘 보여 주는 부품 카드예요. */
   icon?: IconName;
@@ -342,7 +343,7 @@ export function CalloutLayer({
               data-id={item.id}
               data-hot={item.id === hot || undefined}
               aria-pressed={item.wire ? item.id === selected : undefined}
-              aria-label={item.wire ? `${item.wire.pin}, ${item.title}. ${item.text}` : `${item.title} ${action}. ${item.text}`}
+              aria-label={item.wire ? `${item.wire.pin}, ${item.title}. ${item.text}` : item.text ? `${item.title} ${action}. ${item.text}` : `${item.title} ${action}`}
               style={item.wire ? ({ '--wire': item.wire.color } as CSSProperties) : undefined}
               ref={(el) => {
                 node(item.id).card = el;
@@ -363,7 +364,7 @@ export function CalloutLayer({
                 ) : null}
                 <span className="callout-title">{item.title}</span>
               </span>
-              {item.wire ? null : <span className="callout-text">{item.text}</span>}
+              {item.wire || !item.text ? null : <span className="callout-text">{item.text}</span>}
             </button>
           ))
         : null}

@@ -4,7 +4,7 @@ import type { PartInfo } from '../lessons/types';
 import { placeTip, pointables, tipOf } from './tips';
 
 /** 보드만 보는 수업: 카드가 있는 부분들 */
-const tour: PartInfo[] = [BOARD_PARTS.usb, BOARD_PARTS.mcu, BOARD_PARTS.digitalLow, BOARD_PARTS.digitalHigh];
+const tour: PartInfo[] = [BOARD_PARTS.usb, BOARD_PARTS.mcu, BOARD_PARTS.digital];
 /** 회로 수업: 보드 전체가 카드 하나 */
 const circuit: PartInfo[] = [BOARD, BREADBOARD, { id: 'led', name: 'LED와 저항', icon: 'led', about: '불을 켜요.' }];
 
@@ -29,9 +29,18 @@ describe('말풍선의 글', () => {
 
   it('이 수업에 카드가 있는 보드의 부분은 그 카드를 가리켜요', () => {
     expect(tipOf('board:X2', tour)).toEqual({ name: 'USB 포트', about: BOARD_PARTS.usb.about, part: 'board-usb' });
-    // 디지털 핀은 줄마다 카드가 따로예요.
-    expect(tipOf('board:IOL', tour)).toEqual({ name: '디지털 핀 0~7', about: BOARD_PARTS.digitalLow.about, part: 'board-digital-low' });
-    expect(tipOf('board:IOH', tour)).toEqual({ name: '디지털 핀 8~13', about: BOARD_PARTS.digitalHigh.about, part: 'board-digital-high' });
+  });
+
+  it('디지털 핀은 카드가 하나지만 말풍선은 핀 줄마다 따로예요', () => {
+    const [low, high] = BOARD_PARTS.digital.areas;
+    // 카드가 있는 수업: 줄의 이름과 설명이 뜨고, 가리키는 카드는 "디지털 핀" 하나예요.
+    expect(tipOf('board:IOL', tour)).toEqual({ name: '디지털 핀 0~7', about: low.about, part: 'board-digital' });
+    expect(tipOf('board:IOH', tour)).toEqual({ name: '디지털 핀 8~13', about: high.about, part: 'board-digital' });
+    // 카드가 없는 수업: 같은 글이고, 가리키는 카드가 없어요.
+    expect(tipOf('board:IOL', circuit)).toEqual({ name: '디지털 핀 0~7', about: low.about });
+    expect(tipOf('board:IOH', circuit)).toEqual({ name: '디지털 핀 8~13', about: high.about });
+    // "디지털 핀"에는 제 설명이 없어서, 그 부분 전체로는 말풍선이 없어요.
+    expect(tipOf('board-digital', tour)).toBeNull();
   });
 
   it('수업이 그 부분의 글을 바꿔 쓰면 말풍선도 카드와 같은 글이에요', () => {
@@ -124,6 +133,20 @@ describe('가리킬 수 있는 것의 목록', () => {
     // 눌러서 고르는 것은 그대로예요: 올릴 수만 있다는 표시가 붙지 않아요.
     expect(list.slice(2).every((item) => item.select === undefined)).toBe(true);
     expect(list[2]).toEqual({ id: 'board-usb', object: 'board', within: 'usb-box' });
+  });
+
+  it('구역(설명이 따로인 핀 줄)은 몸체 다음, 눌러서 고르는 것 앞에 놓이고 올릴 수만 있어요', () => {
+    const picks = [{ id: 'board-digital', object: 'board', within: 'both-rows' }];
+    const around = [
+      { id: 'board:IOL', object: 'board', within: 'low-row' },
+      { id: 'board:IOH', object: 'board', within: 'high-row' },
+    ];
+    const list = pointables(bodies, picks, 'board', around);
+    expect(list.map((item) => item.id)).toEqual(['board:Y1', 'board:X2', 'board:IOL', 'board:IOH', 'board-digital', 'board']);
+    expect(list[2]).toEqual({ id: 'board:IOL', object: 'board', within: 'low-row', select: false });
+    // 줄의 둘레에서도 그 줄의 말풍선이 떠요. 누르기는 올릴 수만 있는 것을 건너뛰어서 "디지털 핀"을 골라요.
+    expect(tipOf(list[2].id, tour)?.name).toBe('디지털 핀 0~7');
+    expect(list.filter((item) => item.select !== false).map((item) => item.id)).toEqual(['board-digital']);
   });
 
   it('보드 전체의 카드가 있는 수업에는 기판을 따로 더하지 않아요', () => {

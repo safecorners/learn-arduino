@@ -89,8 +89,7 @@ describe('수업 목록', () => {
     expect(partsOf(board, undefined).map((part) => part.id)).toEqual([
       'board-usb',
       'board-mcu',
-      'board-digital-low',
-      'board-digital-high',
+      'board-digital',
       'board-jack',
       'board-power',
       'board-analog',
@@ -270,12 +269,18 @@ describe('부품 카드와 값의 자리', () => {
     for (const part of partsOf(lesson, view)) {
       expect(part.name.length, part.id).toBeGreaterThan(0);
       expect(part.name.length, part.id).toBeLessThanOrEqual(14);
-      expect(part.about.length, part.id).toBeGreaterThan(0);
-      expect(part.about.length, part.id).toBeLessThanOrEqual(64);
+      // 설명은 그 부분의 것 하나이거나, 구역마다 따로예요 (디지털 핀의 두 줄: 이름표에는 이름만 보여요).
+      const abouts = part.areas ? part.areas.map((area) => area.about) : [part.about ?? ''];
+      expect(part.areas ? part.about : undefined, part.id).toBeUndefined();
+      for (const about of abouts) {
+        expect(about.length, part.id).toBeGreaterThan(0);
+        expect(about.length, part.id).toBeLessThanOrEqual(64);
+      }
+      const shown = [part.name, ...abouts, ...(part.areas ?? []).map((area) => area.name)].join('');
       // 카드는 코드 표시(`)를 풀어 주지 않아요. 자세한 글(detail)은 조작 카드가 풀어 줘요.
-      expect(`${part.name}${part.about}`, part.id).not.toContain('`');
+      expect(shown, part.id).not.toContain('`');
       // 상표는 보드 설계의 출처를 밝히는 곳에만 적어요.
-      expect(`${part.name}${part.about}${part.detail ?? ''}`, part.id).not.toMatch(/arduino|아두이노/i);
+      expect(`${shown}${part.detail ?? ''}`, part.id).not.toMatch(/arduino|아두이노/i);
     }
   });
 
@@ -303,8 +308,7 @@ describe('부품 카드와 값의 자리', () => {
       '마이크로컨트롤러',
       'USB 포트',
       '전원 잭',
-      '디지털 핀 0~7',
-      '디지털 핀 8~13',
+      '디지털 핀',
       '아날로그 입력',
       '전원 핀',
       '리셋 버튼',

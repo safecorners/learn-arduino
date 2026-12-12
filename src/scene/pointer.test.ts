@@ -84,6 +84,23 @@ describe('광선이 닿은 곳에서 올린 것과 누를 것 찾기', () => {
     expect(matchHit(list, { object: pcb, point: at(11, 0, 9) })).toEqual({ hover: 'board', select: null });
   });
 
+  it('구역이 있는 부분(디지털 핀의 두 줄)은 둘레의 기판에서도 그 구역으로 올려지고, 누르면 그 부분이 골라져요', () => {
+    const { board, pcb } = scene();
+    const box = (from: number, to: number) => new THREE.Box3(new THREE.Vector3(from, 0, 0), new THREE.Vector3(to, 10, 10));
+    const list: Selectable[] = [
+      // 올릴 수만 있는 구역 둘 (줄과 줄 사이에서는 둘레가 겹쳐요), 그 뒤에 눌러서 고르는 부분 전체
+      { id: 'board:IOH', object: board, within: box(0, 11), select: false },
+      { id: 'board:IOL', object: board, within: box(9, 20), select: false },
+      { id: 'board-digital', object: board, within: box(0, 20) },
+      { id: 'board', object: board, select: false },
+    ];
+    expect(matchHit(list, { object: pcb, point: at(3, 0, 9) })).toEqual({ hover: 'board:IOH', select: 'board-digital' });
+    expect(matchHit(list, { object: pcb, point: at(15, 0, 9) })).toEqual({ hover: 'board:IOL', select: 'board-digital' });
+    // 겹치는 자리는 앞에 적은 구역이에요. 어느 쪽이든 그 부분 전체의 이름으로 올려지지는 않아요.
+    expect(matchHit(list, { object: pcb, point: at(10, 0, 9) })).toEqual({ hover: 'board:IOH', select: 'board-digital' });
+    expect(matchHit(list, { object: pcb, point: at(25, 0, 9) })).toEqual({ hover: 'board', select: null });
+  });
+
   it('작은 부품이 큰 부분의 상자 안에 있어도 작은 부품의 이름이 먼저예요', () => {
     const { board, crystal, can, usbBox } = scene();
     const list: Selectable[] = [

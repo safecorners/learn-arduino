@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { drawnParts } from '@/scene/board';
 import layoutJson from '@/scene/uno-layout.json';
 import { BOARD, BOARD_HINT, BOARD_PARTS, BOARD_SMALL, boardTip } from './board-parts';
+import type { PartInfo } from './types';
 
 const layout = layoutJson as unknown as {
   pins: Record<string, [number, number]>;
@@ -19,7 +20,7 @@ describe('보드 위 부품의 말풍선 글', () => {
   });
 
   it('카드가 있는 부분 9개와 작은 부품 39개가 겹치지 않고 그려진 부품을 꼭 맞게 덮어요', () => {
-    expect(Object.keys(BOARD_PARTS)).toHaveLength(9);
+    expect(Object.keys(BOARD_PARTS)).toHaveLength(8);
     expect(carded).toHaveLength(9);
     expect(small).toHaveLength(39);
     expect(new Set([...carded, ...small]).size).toBe(48);
@@ -36,10 +37,21 @@ describe('보드 위 부품의 말풍선 글', () => {
     expect(boardTip('X2')).toEqual({ name: BOARD_PARTS.usb.name, about: BOARD_PARTS.usb.about });
   });
 
-  it('디지털 핀은 핀 줄마다 따로예요: 0~7번 줄과 8~13번 줄', () => {
-    expect(boardTip('IOL')).toEqual({ name: '디지털 핀 0~7', about: BOARD_PARTS.digitalLow.about });
-    expect(boardTip('IOH')).toEqual({ name: '디지털 핀 8~13', about: BOARD_PARTS.digitalHigh.about });
-    expect(BOARD_PARTS.digitalLow.about).not.toBe(BOARD_PARTS.digitalHigh.about);
+  it('디지털 핀은 점과 이름표가 하나이고, 설명은 핀 줄마다 따로예요: 0~7번 줄과 8~13번 줄', () => {
+    const digital: PartInfo = BOARD_PARTS.digital;
+    // 이름표에는 이름만 보여요 (제 설명이 없어요). 설명은 두 줄의 것 둘뿐이에요.
+    expect(digital.name).toBe('디지털 핀');
+    expect(digital.about).toBeUndefined();
+    expect(digital.areas?.map((area) => area.name)).toEqual(['디지털 핀 0~7', '디지털 핀 8~13']);
+    expect(digital.areas?.flatMap((area) => area.onBoard)).toEqual(digital.onBoard);
+    const [low, high] = digital.areas!;
+    expect(boardTip('IOL')).toEqual({ name: '디지털 핀 0~7', about: low.about });
+    expect(boardTip('IOH')).toEqual({ name: '디지털 핀 8~13', about: high.about });
+    expect(low.about).not.toBe(high.about);
+    for (const area of digital.areas!) {
+      expect(area.about.length, area.name).toBeLessThanOrEqual(40);
+      expect(area.about, area.name).toMatch(/요\.$/);
+    }
     // 줄에 꽂힌 핀이 이름과 맞는지 설계 파일의 핀 자리로 확인해요.
     const along = (layoutName: string) => {
       const pads = layout.parts.find((part) => part.name === layoutName)!.pads.map((pad) => pad.x);
@@ -53,9 +65,16 @@ describe('보드 위 부품의 말풍선 글', () => {
     expect(along('IOH')).toEqual(['D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'GND.1', 'AREF', 'SDA', 'SCL']);
   });
 
-  it('카드가 있는 부분의 이름과 id는 서로 겹치지 않아요', () => {
-    const names = Object.values(BOARD_PARTS).map((part) => part.name);
-    expect(new Set(names).size).toBe(names.length);
+  it('구역이 없는 부분은 모두 제 설명이 있어요', () => {
+    for (const part of Object.values<PartInfo>(BOARD_PARTS)) {
+      if (!part.areas) expect(part.about?.length, part.id).toBeGreaterThan(0);
+    }
+  });
+
+  it('카드가 있는 부분과 그 구역의 이름과 id는 서로 겹치지 않아요', () => {
+    const names = Object.values<PartInfo>(BOARD_PARTS).flatMap((part) => [part.name, ...(part.areas ?? []).map((area) => area.name)]);
+    expect(names).toHaveLength(10);
+    expect(new Set([...names, ...BOARD_SMALL.map((part) => part.name)]).size).toBe(names.length + BOARD_SMALL.length);
     const ids = Object.values(BOARD_PARTS).map((part) => part.id);
     expect(new Set(ids).size).toBe(ids.length);
   });

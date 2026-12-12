@@ -78,7 +78,18 @@ export function Inspector({
         </button>
       </header>
       <div className="inspector-body" ref={body}>
-        <p className="inspector-about">{part.about}</p>
+        {part.about ? <p className="inspector-about">{part.about}</p> : null}
+        {part.areas ? (
+          // 설명이 구역마다 따로인 부분(디지털 핀의 두 줄): 구역의 이름과 설명을 차례로 보여 줘요.
+          <dl className="inspector-areas">
+            {part.areas.map((area) => (
+              <div key={area.name}>
+                <dt>{area.name}</dt>
+                <dd>{area.about}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
         {part.detail ? (
           <p className="inspector-detail">
             <InlineText text={part.detail} />

@@ -25,12 +25,11 @@ export const board: SceneLesson = {
     { id: 'board-1', label: 'USB 포트, 전원 잭, 마이크로컨트롤러의 자리와 하는 일을 찾았어요.' },
     { id: 'board-2', label: '디지털 핀, 아날로그 입력, 전원 핀(5V, GND)의 자리를 찾았어요.' },
   ],
-  // 보드의 큰 부분 일곱이 설명 카드가 돼요 (디지털 핀은 줄마다 하나씩). L LED와 리셋 버튼은 다음 수업(내 첫 코드 업로드하기)에서 만나요.
+  // 보드의 큰 부분 여섯이 설명 카드가 돼요. L LED와 리셋 버튼은 다음 수업(내 첫 코드 업로드하기)에서 만나요.
   parts: [
     BOARD_PARTS.usb,
     BOARD_PARTS.mcu,
-    BOARD_PARTS.digitalLow,
-    BOARD_PARTS.digitalHigh,
+    BOARD_PARTS.digital,
     BOARD_PARTS.jack,
     BOARD_PARTS.power,
     BOARD_PARTS.analog,

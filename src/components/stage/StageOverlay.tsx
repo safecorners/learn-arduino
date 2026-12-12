@@ -6,7 +6,7 @@ import { pinLabel } from '@/circuit/pins';
 import type { Param, PartInfo, Value, Values, WireInfo, Wiring } from '@/lessons/types';
 import type { Rect } from '@/lib/callouts';
 import type { LabelMode } from '@/lib/labels';
-import { pointables } from '@/lib/tips';
+import { bodyId, pointables } from '@/lib/tips';
 import type { Inset, Stage } from '@/scene/stage';
 import { CalloutLayer, type Callout } from './CalloutLayer';
 import { Inspector } from './Inspector';
@@ -48,6 +48,9 @@ const SHORT = 520;
 /** 이보다 긴 배선 안내는 처음에 접어 둬요 (글자 수) */
 const LONG_INTRO = 150;
 
+/** 보드 위의 한 부분을 가리킬 때 그 둘레에 두는 여유 (mm). 핀 줄 앞의 핀 번호가 적힌 자리도 그 부분으로 쳐요. */
+const AROUND = 1.2;
+
 /** 부품이 3D 화면에서 차지하는 자리를 구해요. 화면에 없는 부품은 빼요. */
 function shapesOf(stage: Stage, scene: SimScene, parts: readonly PartInfo[]): Shape[] {
   const boardBox = new THREE.Box3().setFromObject(stage.board.group);
@@ -62,7 +65,7 @@ function shapesOf(stage: Stage, scene: SimScene, parts: readonly PartInfo[]): Sh
           object: stage.board.group,
           box,
           anchor: new THREE.Vector3(centre.x, box.max.y, centre.z),
-          within: box.clone().expandByScalar(1.2),
+          within: box.clone().expandByScalar(AROUND),
           keepOff: boardBox,
         },
       ];
@@ -179,7 +182,7 @@ export function StageOverlay({
         backdrop: BACKDROPS.has(info.id),
         keepOff,
         title: info.name,
-        text: info.about,
+        text: info.about ?? '',
         icon: info.icon,
         // 보드 위의 한 부분은 보드의 다른 부분(헤더, 칩) 뒤로 숨을 수 있어요.
         occluder: info.onBoard ? object : undefined,
@@ -232,8 +235,16 @@ export function StageOverlay({
   // 마우스를 올리면 말풍선이 뜨는 것도 여기서 정해요 (목록의 순서는 pointables()).
   useEffect(() => {
     const picks = shapes.map(({ info, object, within }) => ({ id: info.id, object, within }));
+    // 설명이 구역마다 따로인 부분(디지털 핀의 두 줄)은 구역의 둘레에서도 그 구역의 말풍선이 뜨게 해요.
+    const around = shapes.flatMap(({ info, object }) =>
+      (info.areas ?? []).map((area) => ({
+        id: bodyId(area.onBoard[0]),
+        object,
+        within: stage.board.bounds(area.onBoard).expandByScalar(AROUND),
+      })),
+    );
     // 점퍼선은 가리킬 수 없지만 뒤의 부품을 가려요. 그 위에서는 뒤의 부품 이름을 대지 않아요.
-    stage.pointer.setSelectables(pointables(stage.board.parts(), picks, stage.board.group), [stage.lessonGroup]);
+    stage.pointer.setSelectables(pointables(stage.board.parts(), picks, stage.board.group, around), [stage.lessonGroup]);
     stage.pointer.onSelect = (id) => (id ? selectPart(id) : onInspect(null));
     return () => {
       stage.pointer.setSelectables([]);

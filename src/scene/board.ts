@@ -17,6 +17,8 @@ export interface Board {
   led(name: BoardLed): { setLevel(level: number): void };
   /** 설계 파일의 부품 이름(X2, ZU4, IOH …)으로 부품들을 감싸는 월드 상자를 구해요. */
   bounds(names: string[]): THREE.Box3;
+  /** 3D로 그린 부품 하나하나의 몸체예요. name은 설계 파일의 부품 이름이에요. */
+  parts(): { name: string; object: THREE.Object3D }[];
   /** 기판 윗면의 월드 높이(y) */
   surface(): number;
 }
@@ -369,48 +371,43 @@ function sot223(): THREE.Group {
 }
 
 /** 패키지 이름 → 부품 모양 (패키지 좌표계: x가 길이 방향) */
-function packageBody(pkg: string): THREE.Object3D | null {
-  switch (pkg) {
-    case 'C0603-ROUND':
-    case 'CT/CN0603':
-      return chipPart(1.6, 0.8, 0.8, mat.flat('#b08b5a'));
-    case 'R0603-ROUND':
-      return chipPart(1.6, 0.5, 0.8, mat.chip());
-    case '0805':
-      return chipPart(2.0, 0.9, 1.25, mat.flat('#3c4048'));
-    case 'CAY16':
-      return chipPart(3.2, 0.5, 1.6, mat.chip());
-    case 'L1812':
-      return chipPart(4.5, 1.2, 3.2, mat.flat('#4a4f57'));
-    case 'SMB': {
-      const g = icBody(4.6, 2.2, 3.6);
-      const band = block(0.7, 2.21, 3.61, mat.flat('#c9ced6'), 0.05);
-      band.position.x = -1.6;
-      g.add(band);
-      return g;
-    }
-    case 'SOT-23':
-    case 'SOT23-DBV':
-      return icBody(2.9, 1.1, 1.6, 3, 'z');
-    case 'MSOP08':
-      return icBody(3, 0.95, 3, 4, 'z');
-    case 'MLF32':
-      return icBody(5, 0.9, 5);
-    case 'SOT223':
-      return sot223();
-    case 'RESONATOR':
-      return block(3.4, 1.3, 1.4, mat.flat('#8ea6b4'), 0.3);
-    case 'QS':
-      return hc49();
-    case 'PANASONIC_D':
-      return electrolytic();
-    case 'TS42':
-      return tactSwitch();
-    case 'MINIMELF':
-      return melf();
-    default:
-      return null;
-  }
+const BODIES: Record<string, () => THREE.Object3D> = {
+  'C0603-ROUND': () => chipPart(1.6, 0.8, 0.8, mat.flat('#b08b5a')),
+  'CT/CN0603': () => chipPart(1.6, 0.8, 0.8, mat.flat('#b08b5a')),
+  'R0603-ROUND': () => chipPart(1.6, 0.5, 0.8, mat.chip()),
+  '0805': () => chipPart(2.0, 0.9, 1.25, mat.flat('#3c4048')),
+  CAY16: () => chipPart(3.2, 0.5, 1.6, mat.chip()),
+  L1812: () => chipPart(4.5, 1.2, 3.2, mat.flat('#4a4f57')),
+  SMB: () => {
+    const g = icBody(4.6, 2.2, 3.6);
+    const band = block(0.7, 2.21, 3.61, mat.flat('#c9ced6'), 0.05);
+    band.position.x = -1.6;
+    g.add(band);
+    return g;
+  },
+  'SOT-23': () => icBody(2.9, 1.1, 1.6, 3, 'z'),
+  'SOT23-DBV': () => icBody(2.9, 1.1, 1.6, 3, 'z'),
+  MSOP08: () => icBody(3, 0.95, 3, 4, 'z'),
+  MLF32: () => icBody(5, 0.9, 5),
+  SOT223: sot223,
+  RESONATOR: () => block(3.4, 1.3, 1.4, mat.flat('#8ea6b4'), 0.3),
+  QS: hc49,
+  PANASONIC_D: electrolytic,
+  TS42: tactSwitch,
+  MINIMELF: melf,
+};
+
+/** 모양을 createBoard()에서 따로 만드는 패키지: 핀 헤더, 칩 소켓, USB 포트, 전원 잭, LED. 여기에 적으면 거기에 만드는 곳도 있어야 해요. */
+const BUILT_IN_PLACE = new Set(['1X06', '1X08', '1X10', '2X03', 'DIL28-3', 'PN61729', 'POWERSUPPLY_DC-21MM', 'CHIP-LED0805']);
+
+/** 이 패키지의 부품을 3D로 그리는지. 모양이 없는 패키지(2X02: 비어 있는 점퍼 자리)는 그리지 않아요. */
+export function isDrawn(pkg: string): boolean {
+  return Object.hasOwn(BODIES, pkg) || BUILT_IN_PLACE.has(pkg);
+}
+
+/** 3D로 그리는 부품의 이름들 (설계 파일의 이름). 화면 없이도 알 수 있어요. */
+export function drawnParts(): string[] {
+  return layout.parts.filter((part) => isDrawn(part.package)).map((part) => part.name);
 }
 
 // ───────────────────────── 핀 헤더, 칩, 커넥터 ─────────────────────────
@@ -540,6 +537,7 @@ export function createBoard(): Board {
   const LED_COLORS: Record<BoardLed, string> = { ON: '#39e06b', L: '#ffa31a', TX: '#ffcc33', RX: '#ffcc33' };
 
   for (const part of layout.parts) {
+    if (!isDrawn(part.package)) continue; // 모양이 없는 패키지 (비어 있는 점퍼 자리)
     switch (part.package) {
       case '1X06':
       case '1X08':
@@ -552,11 +550,9 @@ export function createBoard(): Board {
       case 'DIL28-3':
         group.add(track(part, dip(part)));
         continue;
-      case '2X02': // 비어 있는 점퍼 자리
-        continue;
     }
 
-    let body: THREE.Object3D | null;
+    let body: THREE.Object3D;
     let at: [number, number] = [part.x, part.y];
     let rot = part.rot;
     if (part.package === 'PN61729') {
@@ -592,9 +588,8 @@ export function createBoard(): Board {
         },
       };
     } else {
-      body = packageBody(part.package);
+      body = BODIES[part.package]();
     }
-    if (!body) continue;
     body.position.set(lx(at[0]), TOP, lz(at[1]));
     body.rotation.y = (rot * Math.PI) / 180;
     group.add(track(part, body));
@@ -626,5 +621,6 @@ export function createBoard(): Board {
       }
       return box;
     },
+    parts: () => [...bodies].map(([name, object]) => ({ name, object })),
   };
 }

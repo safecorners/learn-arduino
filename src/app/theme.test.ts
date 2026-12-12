@@ -38,6 +38,8 @@ const PAIRS: [string, string][] = [
   ['code-text', 'code-bg'],
   ['accent-bright', 'code-bg'],
   ['serial-text', 'serial-bg'],
+  // 말풍선의 설명 글
+  ['serial-text', 'code-bg'],
 ];
 
 describe('색 토큰', () => {

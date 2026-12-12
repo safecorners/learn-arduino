@@ -26,19 +26,19 @@
 | # | 변경 | 브랜치 | 상태 |
 |---|---|---|---|
 | 1 | `reset-to-day-01` 시작하기와 1일차만 남기기 | `chore/reset-to-day-01` | 완료 ([#22](https://github.com/safecorners/learn-arduino/pull/22)) |
-| 2 | `move-sketch-values-to-parts` 값은 부품 카드에서만 | `feat/values-on-parts` | 대기 |
-| 3 | `split-lesson-panel` 위아래로 나눈 수업 패널 | `feat/split-panel` | 대기 |
-| 4 | `add-board-tour-sketch` "보드 알아보기"에 실행 (R5) | `feat/board-tour-sketch` | 대기 |
+| 2 | `move-sketch-values-to-parts` 값은 부품 카드에서만 | `feat/values-on-parts` | 대기 (스펙 승인, 계획은 `tasks/`) |
+| 3 | `split-lesson-panel` 위아래로 나눈 수업 패널 | `feat/split-panel` | 대기 (스펙 승인) |
+| 4 | `add-board-tour-sketch` "보드 알아보기"에 실행 (R5) | `feat/board-tour-sketch` | 대기 (스펙 승인) |
 | 5 | `add-part-tooltips` 부품에 올리면 뜨는 말풍선 (R7) | `feat/part-tooltips` | 완료 ([#24](https://github.com/safecorners/learn-arduino/pull/24)). 2~4번보다 먼저 해서 main 위에 쌓음 |
-| 6 | `add-small-part-cards` 작은 부품과 점퍼선의 설명 카드 (R7) | `feat/small-part-cards` | 대기 (예전 제안서와 스펙 델타만, 태그에 있음) |
+| 6 | `add-small-part-cards` 작은 부품과 점퍼선의 설명 카드 (R7) | `feat/small-part-cards` | 대기 (스펙 승인) |
 | — | **멈춤: 보드 알아보기와 1일차 확인** | | |
 | 7~ | 2일차부터 하루에 변경 하나 | | 대기 |
 
 상태: 대기 → 진행 중 → 커밋 (PR 전) → 검토 중(PR 열림) → 완료(머지됨)
 
-4번의 제안서는 수업을 지우기 전의 바탕으로 쓰여 있습니다. 그 변경을 시작할 때 지금 바탕에 맞게 다시 씁니다. 5번은 2026-12-12에 지금 바탕에 맞게 고치면서 둘(5 · 6번)로 나눴습니다.
+4번의 예전 제안서는 수업을 지우기 전의 바탕으로 쓰여 있어서, 스펙은 지금 바탕에 맞게 다시 썼습니다. 5번은 2026-12-12에 지금 바탕에 맞게 고치면서 둘(5 · 6번)로 나눴습니다.
 
-대기 중인 `add-board-tour-sketch`(4번)와 `add-small-part-cards`(6번)의 예전 제안서는 태그 `openspec-final-2026-12-13`의 `openspec/changes/`에 있고, 차례가 오면 짧은 스펙(`SPEC-<변경>.md`)으로 다시 씁니다. 아래는 그때 반영할 것입니다.
+2 · 3 · 4 · 6번의 스펙은 2026-12-13에 승인했고 루트의 `SPEC-<변경>.md`에 있습니다(정해야 할 것은 모두 기본안). 4번과 6번은 태그 `openspec-final-2026-12-13`의 `openspec/changes/`에 있던 예전 제안서를 다시 쓴 것이고, 아래는 그 바탕이 된 기록입니다.
 
 - `add-board-tour-sketch`: 진도 "0/29"와 필수 · 선택 수업, `knob` · `millis-interval-blink`를 예로 든 시나리오, "시리얼로 보낼 때만 TX가 깜빡임"(TX 깜빡임은 4일차에 돌아옴), 머리글 "시작하기 · 1/1".
 - `add-part-tooltips`와 `add-small-part-cards`(2026-12-12에 정한 것):

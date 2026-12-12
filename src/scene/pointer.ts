@@ -18,6 +18,8 @@ export interface Hit {
 
 /** 누른 자리에서 이만큼(px) 안에서 떼면 끌기가 아니라 누르기로 봐요. */
 const CLICK_SLOP = 5;
+/** 시점의 행렬이 이만큼도 달라지지 않았으면 그대로인 것으로 봐요. 화면에서는 한 점에 한참 못 미쳐서 눈에 보이지 않아요. */
+const STILL = 1e-6;
 
 /**
  * 광선이 닿은 곳에서 올린 것과 누를 것을 찾아요. 목록의 앞에 적은 것이 먼저예요.
@@ -71,7 +73,7 @@ export class Pointer {
   private moved: { x: number; y: number } | null = null;
   /** 마지막으로 살펴본 마우스 자리. 시점이 바뀌면 여기서 다시 찾아요. 벗어나거나 누르면 잊어요. */
   private rest: { x: number; y: number } | null = null;
-  /** 마지막으로 살펴봤을 때의 시점 */
+  /** 마지막으로 시점이 바뀐 것을 봤을 때의 시점 */
   private readonly seenView = new THREE.Matrix4();
   private readonly seenLens = new THREE.Matrix4();
   private frame = 0;
@@ -104,7 +106,7 @@ export class Pointer {
    */
   refresh(): void {
     const { camera } = this;
-    if (this.seenView.equals(camera.matrixWorld) && this.seenLens.equals(camera.projectionMatrix)) return;
+    if (isStill(this.seenView, camera.matrixWorld) && this.seenLens.equals(camera.projectionMatrix)) return;
     this.seenView.copy(camera.matrixWorld);
     this.seenLens.copy(camera.projectionMatrix);
     // 이번 프레임에 마우스도 움직였으면 look()이 곧 찾아요.
@@ -208,6 +210,16 @@ export class Pointer {
     this.canvas.style.cursor = '';
     this.drop({ x: e.clientX, y: e.clientY });
   };
+}
+
+/**
+ * 시점이 눈에 보이게 바뀌지 않았는지. 위에서 똑바로 내려다볼 때는 시점이 멈춘 뒤에도 값이 아주 조금씩(1e-13쯤) 떨려서,
+ * 그것까지 바뀐 것으로 치면 프레임마다 다시 찾게 돼요. 마지막으로 바뀐 것을 봤을 때와 견주니까, 천천히 움직여도 쌓이면 다시 찾아요.
+ */
+function isStill(seen: THREE.Matrix4, now: THREE.Matrix4): boolean {
+  // 숫자가 아닌 값(NaN)이 섞여도 그대로인 것으로 치지 않게, "허용하는 만큼 안"이 아니면 바뀐 것으로 봐요.
+  for (let i = 0; i < 16; i += 1) if (!(Math.abs(seen.elements[i] - now.elements[i]) <= STILL)) return false;
+  return true;
 }
 
 /** node가 root이거나 그 안에 있는지 */

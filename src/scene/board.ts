@@ -402,7 +402,7 @@ const BUILT_IN_PLACE = new Set(['1X06', '1X08', '1X10', '2X03', 'DIL28-3', 'PN61
 
 /** 이 패키지의 부품을 3D로 그리는지. 모양이 없는 패키지(2X02: 비어 있는 점퍼 자리)는 그리지 않아요. */
 export function isDrawn(pkg: string): boolean {
-  return pkg in BODIES || BUILT_IN_PLACE.has(pkg);
+  return Object.hasOwn(BODIES, pkg) || BUILT_IN_PLACE.has(pkg);
 }
 
 /** 3D로 그리는 부품의 이름들 (설계 파일의 이름). 화면 없이도 알 수 있어요. */

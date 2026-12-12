@@ -101,12 +101,12 @@ export interface SmallPart {
  * 예: Y1(16MHz)은 USB 통신 칩의 XT1 · XT2에, Y2(세라믹 공진자)는 마이크로컨트롤러의 XTAL1 · XTAL2에 이어져 있어요.
  */
 export const BOARD_SMALL: readonly SmallPart[] = [
-  { kind: 'crystal', name: '수정 발진자', about: 'USB 통신 칩에 1초에 1600만 번 박자를 줘요.', onBoard: ['Y1'] },
-  { kind: 'resonator', name: '세라믹 공진자', about: '마이크로컨트롤러에 1초에 1600만 번 박자를 줘요.', onBoard: ['Y2'] },
+  { kind: 'crystal', name: '수정 발진자', about: 'USB 통신 칩이 일하는 박자를 1초에 1600만 번 맞춰 줘요.', onBoard: ['Y1'] },
+  { kind: 'resonator', name: '세라믹 공진자', about: '마이크로컨트롤러가 일하는 박자를 1초에 1600만 번 맞춰 줘요.', onBoard: ['Y2'] },
   { kind: 'ecap', name: '전해 커패시터', about: '전기를 담아 두어 전원 전압이 출렁이지 않게 해요.', onBoard: ['PC1', 'PC2'] },
   { kind: 'reg5', name: '5V 전압 조정기', about: '전원 잭으로 들어온 높은 전압을 5V로 낮춰요.', onBoard: ['U1'] },
   { kind: 'reg3', name: '3.3V 전압 조정기', about: '5V를 3.3V로 낮춰서 3.3V 핀으로 내보내요.', onBoard: ['U2'] },
-  { kind: 'usb-chip', name: 'USB 통신 칩', about: '컴퓨터와 마이크로컨트롤러 사이에서 신호를 옮겨 줘요.', onBoard: ['U3'] },
+  { kind: 'usb-chip', name: 'USB 통신 칩', about: '컴퓨터와 마이크로컨트롤러 사이에서 신호를 전해 줘요.', onBoard: ['U3'] },
   { kind: 'opamp', name: 'OP 앰프', about: '전원 잭과 USB 가운데 어느 전원을 쓸지 골라요.', onBoard: ['U5'] },
   { kind: 'transistor', name: '트랜지스터', about: '전원 잭을 쓰는 동안 USB 전원을 끊는 스위치예요.', onBoard: ['T1'] },
   { kind: 'power-diode', name: '전원 다이오드', about: '전원 잭에 +와 −를 거꾸로 꽂아도 보드를 지켜요.', onBoard: ['D1'] },
@@ -124,8 +124,8 @@ export const BOARD_SMALL: readonly SmallPart[] = [
     onBoard: ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11'],
     tiny: true,
   },
-  { kind: 'resistor', name: '저항', about: '전류가 정해진 만큼만 흐르게 막아요.', onBoard: ['R1', 'R2'], tiny: true },
-  { kind: 'varistor', name: '배리스터', about: '갑자기 높은 전압이 들어오면 옆으로 흘려보내요.', onBoard: ['Z1', 'Z2'], tiny: true },
+  { kind: 'resistor', name: '저항', about: '전류가 너무 많이 흐르지 않게 줄여 줘요.', onBoard: ['R1', 'R2'], tiny: true },
+  { kind: 'varistor', name: '배리스터', about: '갑자기 높은 전압이 들어오면 다른 길로 흘려보내 보드를 지켜요.', onBoard: ['Z1', 'Z2'], tiny: true },
   { kind: 'ferrite', name: '페라이트 비드', about: '빠르게 떨리는 전기 잡음을 걸러 내요.', onBoard: ['L1'], tiny: true },
   { kind: 'inductor', name: '인덕터', about: '전류가 갑자기 바뀌지 않게 해서 잡음을 줄여요.', onBoard: ['L2'], tiny: true },
 ];

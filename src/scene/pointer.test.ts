@@ -188,8 +188,12 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
 
     const pointer = new Pointer(canvas as unknown as HTMLCanvasElement, camera);
     const hovers: (string | null)[] = [];
+    const points: { x: number; y: number }[] = [];
     const selects: (string | null)[] = [];
-    pointer.onHover = (id) => hovers.push(id);
+    pointer.onHover = (id, point) => {
+      hovers.push(id);
+      points.push(point);
+    };
     pointer.onSelect = (id) => selects.push(id);
     const fire = (type: string, x: number, y: number, more: Partial<PointerEvent> = {}) =>
       listeners.get(type)?.({ clientX: x, clientY: y, button: 0, buttons: 0, pointerId: 1, pointerType: 'mouse', ...more });
@@ -198,7 +202,7 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
       { id: 'lamp', object: lamp },
       boardSelects ? { id: 'board', object: board } : { id: 'board', object: board, select: false },
     ];
-    return { pointer, canvas, camera, hovers, selects, fire, list, lesson, wire, listeners };
+    return { pointer, canvas, camera, hovers, points, selects, fire, list, lesson, wire, listeners };
   }
   /** 화면의 자리: 기판, 작은 부품, 장치, 빈 곳, 점퍼선 */
   const PCB = [250, 150] as const;
@@ -334,11 +338,90 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     camera.updateMatrixWorld();
     pointer.refresh();
     expect(hovers).toEqual(['board:Y1', 'board']);
+    // 반대쪽으로 되돌려도 (값이 커지는 쪽으로 바뀌어도) 다시 찾아요.
+    camera.position.x += 30;
+    camera.updateMatrixWorld();
+    pointer.refresh();
+    expect(hovers).toEqual(['board:Y1', 'board', 'board:Y1']);
     // 장면이 화면 밖으로 나가면 올린 것도 커서도 없어져요.
-    camera.position.x -= 400;
+    camera.position.x += 400;
     camera.updateMatrixWorld();
     pointer.refresh();
     expect([hovers.at(-1), canvas.style.cursor]).toEqual([null, '']);
+  });
+
+  it('알릴 때 마우스의 자리도 함께 알려요 (시점이 바뀌어 다시 찾을 때도 그 자리)', () => {
+    const { pointer, fire, camera, points, list } = rig();
+    pointer.setSelectables(list(true));
+    pointer.refresh();
+    fire('pointermove', ...PCB);
+    fire('pointermove', ...CRYSTAL);
+    nextFrame();
+    expect(points).toEqual([{ x: CRYSTAL[0], y: CRYSTAL[1] }]);
+    camera.position.x -= 30;
+    camera.updateMatrixWorld();
+    pointer.refresh();
+    expect(points).toEqual([
+      { x: CRYSTAL[0], y: CRYSTAL[1] },
+      { x: CRYSTAL[0], y: CRYSTAL[1] },
+    ]);
+  });
+
+  it('확대만 해도 (시점의 자리는 그대로) 다시 찾아요', () => {
+    const { pointer, fire, camera, hovers, list } = rig();
+    pointer.setSelectables(list(true));
+    pointer.refresh();
+    fire('pointermove', ...CRYSTAL);
+    nextFrame();
+    expect(hovers).toEqual(['board:Y1']);
+    // 두 배로 확대하면 같은 자리 아래는 세계의 (−25, −25), 기판이에요.
+    camera.zoom = 2;
+    camera.updateProjectionMatrix();
+    pointer.refresh();
+    expect(hovers).toEqual(['board:Y1', 'board']);
+  });
+
+  it('마우스도 움직이고 시점도 바뀐 프레임에는 한 번만 찾아요', () => {
+    const { pointer, fire, camera, hovers, list } = rig();
+    pointer.setSelectables(list(true));
+    pointer.refresh();
+    fire('pointermove', ...CRYSTAL);
+    nextFrame();
+    fire('pointermove', ...LAMP);
+    camera.position.x -= 30;
+    camera.updateMatrixWorld();
+    // 화면을 그리는 쪽이 먼저 불러요. 곧 마우스의 새 자리에서 찾을 테니 여기서는 찾지 않아요.
+    pointer.refresh();
+    expect(hovers).toEqual(['board:Y1']);
+    nextFrame();
+    // 장치의 자리(350, 200)는 이제 세계의 (120, 0), 장치와 기판 사이의 빈 곳이에요.
+    expect(hovers).toEqual(['board:Y1', null]);
+    pointer.refresh();
+    expect(hovers).toEqual(['board:Y1', null]);
+  });
+
+  it('눈에 보이지 않는 시점의 떨림은 바뀐 것으로 치지 않아요. 한쪽으로 쌓이면 다시 찾아요', () => {
+    const { pointer, fire, camera, hovers, list } = rig();
+    pointer.setSelectables(list(true));
+    pointer.refresh();
+    fire('pointermove', ...CRYSTAL);
+    nextFrame();
+    // 위에서 똑바로 내려다볼 때처럼, 멈춘 시점이 프레임마다 아주 조금씩 떨려요.
+    for (let i = 0; i < 1000; i += 1) {
+      camera.position.x += i % 2 ? 1e-9 : -1e-9;
+      camera.updateMatrixWorld();
+      pointer.refresh();
+    }
+    expect(hovers).toEqual(['board:Y1']);
+    // 프레임마다는 작아도 한쪽으로 움직이면, 마지막으로 찾았을 때와 견줘서 가끔 다시 찾아요.
+    // 아래의 걸음(4e-7)과 횟수는 허용하는 떨림이 1e-6쯤일 때에 맞춘 값이에요 (세 걸음마다 한 번 다시 찾아요).
+    for (let i = 0; i < 100; i += 1) {
+      camera.position.x -= 4e-7;
+      camera.updateMatrixWorld();
+      pointer.refresh();
+    }
+    expect(hovers.length).toBeGreaterThan(10);
+    expect(hovers.length).toBeLessThan(60);
   });
 
   it('벗어났거나 누른 뒤에는 시점이 바뀌어도 찾지 않아요', () => {
@@ -380,6 +463,42 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     fire('pointermove', ...LAMP);
     nextFrame();
     expect(hovers.at(-1)).toBe('lamp');
+  });
+
+  it('수업을 치우면 가리킬 것도, 누르던 것도, 커서도 없어져요', () => {
+    const { pointer, fire, hovers, selects, canvas, list } = rig();
+    pointer.setSelectables(list(true));
+    fire('pointermove', ...LAMP);
+    nextFrame();
+    expect([hovers.at(-1), canvas.style.cursor]).toEqual(['lamp', 'pointer']);
+    fire('pointerdown', ...LAMP);
+    pointer.clear();
+    expect(canvas.style.cursor).toBe('');
+    // 누르던 것은 잊었으니, 떼도 고르지 않아요.
+    fire('pointerup', ...LAMP);
+    expect(selects).toEqual([]);
+    fire('pointermove', ...LAMP);
+    nextFrame();
+    expect([hovers.at(-1), canvas.style.cursor]).toEqual([null, '']);
+    fire('pointerdown', ...LAMP);
+    fire('pointerup', ...LAMP);
+    expect(selects).toEqual([null]);
+  });
+
+  it('누른 손가락이 아닌 것을 떼거나, 누르기가 취소되면 고르지 않아요', () => {
+    const { pointer, fire, selects, list } = rig();
+    pointer.setSelectables(list(true));
+    fire('pointerdown', ...LAMP, { pointerId: 1 });
+    fire('pointerup', ...LAMP, { pointerId: 2 });
+    expect(selects).toEqual([]);
+    // 다른 손가락의 취소는 상관없어요.
+    fire('pointercancel', ...LAMP, { pointerId: 2 });
+    fire('pointerup', ...LAMP, { pointerId: 1 });
+    expect(selects).toEqual(['lamp']);
+    fire('pointerdown', ...LAMP, { pointerId: 1 });
+    fire('pointercancel', ...LAMP, { pointerId: 1 });
+    fire('pointerup', ...LAMP, { pointerId: 1 });
+    expect(selects).toEqual(['lamp']);
   });
 
   it('치우면 이벤트를 더 듣지 않고 올린 것을 내려요', () => {

@@ -682,9 +682,13 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
   background: var(--code-bg);
   color: var(--serial-text);
   border-radius: 9px;
-  box-shadow: 0 2px 0 rgba(42, 37, 32, 0.28);
+  /* 어두운 부품(핀 소켓, 칩, 전원 잭) 위에서도 상자의 가장자리가 보이게 옅은 테를 둘러요. 크기는 그대로예요. */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--code-text) 26%, transparent), 0 2px 0 rgba(42, 37, 32, 0.28);
   font-size: 12.5px;
   line-height: 1.45;
+  /* 카드의 설명처럼 낱말 가운데에서 줄을 바꾸지 않아요. */
+  word-break: keep-all;
+  overflow-wrap: break-word;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.15s ease;

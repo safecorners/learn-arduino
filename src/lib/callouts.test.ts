@@ -13,14 +13,15 @@ const rectOf = (items: readonly CalloutItem[], placed: { id: string; x: number; 
 const overlaps = (a: Rect, b: Rect) =>
   Math.min(a.x + a.width, b.x + b.width) > Math.max(a.x, b.x) && Math.min(a.y + a.height, b.y + b.height) > Math.max(a.y, b.y);
 
-/** 보드 위에 흩어진 여덟 부분 (1일차 "보드 만나기"와 비슷한 모양) */
+/** 보드 위에 흩어진 아홉 부분 (1일차 "내 첫 코드 업로드하기"와 비슷한 모양). 디지털 핀은 위쪽 가장자리에 두 줄이 나란히 있어요. */
 const BOARD: Rect = { x: 250, y: 220, width: 400, height: 260 };
-const EIGHT: CalloutItem[] = [
+const NINE: CalloutItem[] = [
   item('led', 470, 300),
   item('mcu', 520, 400),
   item('usb', 270, 290),
   item('jack', 270, 430),
-  item('digital', 500, 235),
+  item('digital-low', 560, 235),
+  item('digital-high', 440, 235),
   item('analog', 580, 465),
   item('power', 460, 465),
   item('reset', 300, 240),
@@ -28,27 +29,27 @@ const EIGHT: CalloutItem[] = [
 
 describe('이름표 자리 잡기', () => {
   it('받은 순서대로 하나씩 자리를 돌려줘요', () => {
-    const placed = layoutCallouts(EIGHT, AREA);
-    expect(placed.map((p) => p.id)).toEqual(EIGHT.map((i) => i.id));
+    const placed = layoutCallouts(NINE, AREA);
+    expect(placed.map((p) => p.id)).toEqual(NINE.map((i) => i.id));
   });
 
   it('같은 입력에는 늘 같은 자리가 나와요', () => {
-    expect(layoutCallouts(EIGHT, AREA)).toEqual(layoutCallouts([...EIGHT], AREA));
+    expect(layoutCallouts(NINE, AREA)).toEqual(layoutCallouts([...NINE], AREA));
   });
 
   it('이름표끼리 겹치지 않아요', () => {
-    const placed = layoutCallouts(EIGHT, AREA);
-    for (const a of EIGHT) {
-      for (const b of EIGHT) {
-        if (a.id < b.id) expect(overlaps(rectOf(EIGHT, placed, a.id), rectOf(EIGHT, placed, b.id)), `${a.id} × ${b.id}`).toBe(false);
+    const placed = layoutCallouts(NINE, AREA);
+    for (const a of NINE) {
+      for (const b of NINE) {
+        if (a.id < b.id) expect(overlaps(rectOf(NINE, placed, a.id), rectOf(NINE, placed, b.id)), `${a.id} × ${b.id}`).toBe(false);
       }
     }
   });
 
   it('화면 밖으로 나가지 않아요', () => {
-    const placed = layoutCallouts(EIGHT, AREA);
-    for (const it of EIGHT) {
-      const r = rectOf(EIGHT, placed, it.id);
+    const placed = layoutCallouts(NINE, AREA);
+    for (const it of NINE) {
+      const r = rectOf(NINE, placed, it.id);
       expect(r.x).toBeGreaterThanOrEqual(AREA.margin);
       expect(r.y).toBeGreaterThanOrEqual(AREA.margin);
       expect(r.x + r.width).toBeLessThanOrEqual(AREA.width - AREA.margin);
@@ -57,10 +58,10 @@ describe('이름표 자리 잡기', () => {
   });
 
   it('다른 점과 자기 점을 덮지 않아요', () => {
-    const placed = layoutCallouts(EIGHT, AREA);
-    for (const card of EIGHT) {
-      const r = rectOf(EIGHT, placed, card.id);
-      for (const dot of EIGHT) {
+    const placed = layoutCallouts(NINE, AREA);
+    for (const card of NINE) {
+      const r = rectOf(NINE, placed, card.id);
+      for (const dot of NINE) {
         const inside = dot.x > r.x && dot.x < r.x + r.width && dot.y > r.y && dot.y < r.y + r.height;
         expect(inside, `${card.id}의 이름표가 ${dot.id}의 점을 덮음`).toBe(false);
       }
@@ -108,12 +109,12 @@ describe('이름표 자리 잡기', () => {
   });
 
   it('점선이 다른 이름표 밑으로 지나가지 않아요', () => {
-    const placed = layoutCallouts(EIGHT, AREA);
-    for (const a of EIGHT) {
-      const from = nearestOnRect(rectOf(EIGHT, placed, a.id), a.x, a.y);
-      for (const b of EIGHT) {
+    const placed = layoutCallouts(NINE, AREA);
+    for (const a of NINE) {
+      const from = nearestOnRect(rectOf(NINE, placed, a.id), a.x, a.y);
+      for (const b of NINE) {
         if (a.id === b.id) continue;
-        const r = rectOf(EIGHT, placed, b.id);
+        const r = rectOf(NINE, placed, b.id);
         // 점선 위의 점을 촘촘히 찍어 다른 이름표 안에 들어가는지 봐요.
         for (let t = 0; t <= 1; t += 0.05) {
           const x = from.x + (a.x - from.x) * t;
@@ -126,8 +127,8 @@ describe('이름표 자리 잡기', () => {
   });
 
   it('보드 위의 부분은 되도록 보드 바깥에 이름표를 둬요', () => {
-    const placed = layoutCallouts(EIGHT, AREA);
-    const outside = EIGHT.filter((it) => !overlaps(rectOf(EIGHT, placed, it.id), { ...BOARD, x: BOARD.x + 40, y: BOARD.y + 40, width: BOARD.width - 80, height: BOARD.height - 80 }));
+    const placed = layoutCallouts(NINE, AREA);
+    const outside = NINE.filter((it) => !overlaps(rectOf(NINE, placed, it.id), { ...BOARD, x: BOARD.x + 40, y: BOARD.y + 40, width: BOARD.width - 80, height: BOARD.height - 80 }));
     expect(outside.length).toBeGreaterThanOrEqual(6);
   });
 
@@ -164,10 +165,10 @@ describe('이름표 자리 잡기', () => {
   });
 
   it('다른 점 바로 옆에는 이름표를 두지 않아요 (그 점의 이름표처럼 보여요)', () => {
-    const placed = layoutCallouts(EIGHT, AREA);
-    for (const a of EIGHT) {
-      const r = rectOf(EIGHT, placed, a.id);
-      for (const b of EIGHT) {
+    const placed = layoutCallouts(NINE, AREA);
+    for (const a of NINE) {
+      const r = rectOf(NINE, placed, a.id);
+      for (const b of NINE) {
         if (a.id === b.id) continue;
         const gap = Math.hypot(nearestOnRect(r, b.x, b.y).x - b.x, nearestOnRect(r, b.x, b.y).y - b.y);
         expect(gap, `${a.id}의 이름표가 ${b.id}의 점에 붙음`).toBeGreaterThan(10);

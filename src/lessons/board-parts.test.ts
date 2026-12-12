@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { drawnParts } from '@/scene/board';
+import layoutJson from '@/scene/uno-layout.json';
 import { BOARD, BOARD_HINT, BOARD_PARTS, BOARD_SMALL, boardTip } from './board-parts';
+
+const layout = layoutJson as unknown as {
+  pins: Record<string, [number, number]>;
+  parts: { name: string; pads: { x: number }[] }[];
+};
 
 describe('보드 위 부품의 말풍선 글', () => {
   const drawn = drawnParts();
@@ -13,6 +19,7 @@ describe('보드 위 부품의 말풍선 글', () => {
   });
 
   it('카드가 있는 부분 9개와 작은 부품 39개가 겹치지 않고 그려진 부품을 꼭 맞게 덮어요', () => {
+    expect(Object.keys(BOARD_PARTS)).toHaveLength(9);
     expect(carded).toHaveLength(9);
     expect(small).toHaveLength(39);
     expect(new Set([...carded, ...small]).size).toBe(48);
@@ -27,8 +34,30 @@ describe('보드 위 부품의 말풍선 글', () => {
 
   it('카드가 있는 부분은 카드와 같은 글을 써요', () => {
     expect(boardTip('X2')).toEqual({ name: BOARD_PARTS.usb.name, about: BOARD_PARTS.usb.about });
-    expect(boardTip('IOL')).toEqual(boardTip('IOH'));
-    expect(boardTip('IOL')?.name).toBe('디지털 핀');
+  });
+
+  it('디지털 핀은 핀 줄마다 따로예요: 0~7번 줄과 8~13번 줄', () => {
+    expect(boardTip('IOL')).toEqual({ name: '디지털 핀 0~7', about: BOARD_PARTS.digitalLow.about });
+    expect(boardTip('IOH')).toEqual({ name: '디지털 핀 8~13', about: BOARD_PARTS.digitalHigh.about });
+    expect(BOARD_PARTS.digitalLow.about).not.toBe(BOARD_PARTS.digitalHigh.about);
+    // 줄에 꽂힌 핀이 이름과 맞는지 설계 파일의 핀 자리로 확인해요.
+    const along = (layoutName: string) => {
+      const pads = layout.parts.find((part) => part.name === layoutName)!.pads.map((pad) => pad.x);
+      const [from, to] = [Math.min(...pads) - 0.1, Math.max(...pads) + 0.1];
+      return Object.entries(layout.pins)
+        .filter(([, [x, y]]) => Math.abs(y - 50.8) < 0.1 && x > from && x < to)
+        .sort(([, a], [, b]) => b[0] - a[0])
+        .map(([pin]) => pin);
+    };
+    expect(along('IOL')).toEqual(['D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7']);
+    expect(along('IOH')).toEqual(['D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'GND.1', 'AREF', 'SDA', 'SCL']);
+  });
+
+  it('카드가 있는 부분의 이름과 id는 서로 겹치지 않아요', () => {
+    const names = Object.values(BOARD_PARTS).map((part) => part.name);
+    expect(new Set(names).size).toBe(names.length);
+    const ids = Object.values(BOARD_PARTS).map((part) => part.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('같은 종류의 작은 부품은 같은 글을 써요', () => {

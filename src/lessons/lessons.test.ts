@@ -89,7 +89,8 @@ describe('수업 목록', () => {
     expect(partsOf(board, undefined).map((part) => part.id)).toEqual([
       'board-usb',
       'board-mcu',
-      'board-digital',
+      'board-digital-low',
+      'board-digital-high',
       'board-jack',
       'board-power',
       'board-analog',
@@ -297,7 +298,17 @@ describe('부품 카드와 값의 자리', () => {
   it('보드만 보는 수업은 보드의 각 부분이 카드예요', () => {
     const meet = lessons.find((lesson) => lesson.id === 'meet')!;
     const parts = partsOf(meet, undefined);
-    expect(parts).toHaveLength(8);
+    expect(parts.map((part) => part.name)).toEqual([
+      'L LED',
+      '마이크로컨트롤러',
+      'USB 포트',
+      '전원 잭',
+      '디지털 핀 0~7',
+      '디지털 핀 8~13',
+      '아날로그 입력',
+      '전원 핀',
+      '리셋 버튼',
+    ]);
     expect(parts.every((part) => part.onBoard?.length)).toBe(true);
     expect(meet.params.map((param) => param.key)).not.toContain('part');
   });

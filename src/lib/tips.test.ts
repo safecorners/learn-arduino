@@ -4,7 +4,7 @@ import type { PartInfo } from '../lessons/types';
 import { placeTip, pointables, tipOf } from './tips';
 
 /** 보드만 보는 수업: 카드가 있는 부분들 */
-const tour: PartInfo[] = [BOARD_PARTS.usb, BOARD_PARTS.mcu, BOARD_PARTS.digital];
+const tour: PartInfo[] = [BOARD_PARTS.usb, BOARD_PARTS.mcu, BOARD_PARTS.digitalLow, BOARD_PARTS.digitalHigh];
 /** 회로 수업: 보드 전체가 카드 하나 */
 const circuit: PartInfo[] = [BOARD, BREADBOARD, { id: 'led', name: 'LED와 저항', icon: 'led', about: '불을 켜요.' }];
 
@@ -29,7 +29,9 @@ describe('말풍선의 글', () => {
 
   it('이 수업에 카드가 있는 보드의 부분은 그 카드를 가리켜요', () => {
     expect(tipOf('board:X2', tour)).toEqual({ name: 'USB 포트', about: BOARD_PARTS.usb.about, part: 'board-usb' });
-    expect(tipOf('board:IOH', tour)?.part).toBe('board-digital');
+    // 디지털 핀은 줄마다 카드가 따로예요.
+    expect(tipOf('board:IOL', tour)).toEqual({ name: '디지털 핀 0~7', about: BOARD_PARTS.digitalLow.about, part: 'board-digital-low' });
+    expect(tipOf('board:IOH', tour)).toEqual({ name: '디지털 핀 8~13', about: BOARD_PARTS.digitalHigh.about, part: 'board-digital-high' });
   });
 
   it('수업이 그 부분의 글을 바꿔 쓰면 말풍선도 카드와 같은 글이에요', () => {

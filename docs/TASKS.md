@@ -28,7 +28,7 @@
 | 2 | `move-sketch-values-to-parts` 값은 부품 카드에서만 | `feat/values-on-parts` | 대기 |
 | 3 | `split-lesson-panel` 위아래로 나눈 수업 패널 | `feat/split-panel` | 대기 |
 | 4 | `add-board-tour-sketch` "보드 알아보기"에 실행 (R5) | `feat/board-tour-sketch` | 대기 |
-| 5 | `add-part-tooltips` 부품에 올리면 뜨는 말풍선 (R7) | `feat/part-tooltips` | 커밋 (PR 전). 2~4번보다 먼저 해서 main 위에 쌓음 |
+| 5 | `add-part-tooltips` 부품에 올리면 뜨는 말풍선 (R7) | `feat/part-tooltips` | 완료 ([#24](https://github.com/safecorners/learn-arduino/pull/24)). 2~4번보다 먼저 해서 main 위에 쌓음 |
 | 6 | `add-small-part-cards` 작은 부품과 점퍼선의 설명 카드 (R7) | `feat/small-part-cards` | 대기 (제안서와 스펙 델타만) |
 | — | **멈춤: 보드 알아보기와 1일차 확인** | | |
 | 7~ | 2일차부터 하루에 변경 하나 | | 대기 |
@@ -135,7 +135,7 @@
 | R4 | 초음파 센서의 장애물 | 내림 (7일차 뒤) |
 | R5 | "보드 알아보기"에 L LED를 켜는 스케치, 실행과 확인을 모두 해야 끝냄 | 4번 변경 |
 | R6 | 전류 흐름, 선마다 신호 꼬리표, 3D 위의 측정값 | 내림 |
-| R7 | 부품에 올렸을 때의 말풍선(5번 변경), 작은 부품과 점퍼선의 설명 카드(6번 변경) | 5번 변경은 커밋 (PR 전), 6번 변경은 대기 |
+| R7 | 부품에 올렸을 때의 말풍선(5번 변경), 작은 부품과 점퍼선의 설명 카드(6번 변경) | 5번 변경은 완료 (#24), 6번 변경은 대기 |
 | R8 | 회로 선언에서 자동으로 그리는 회로도 | 내림 |
 
 **R1 키보드 단축키**에서 정한 것
@@ -195,3 +195,4 @@
 | `add-part-card-sketch-values` 부품 카드의 스케치 값 (R2) | [#20](https://github.com/safecorners/learn-arduino/pull/20) |
 | `add-panel-expand` 실행 기록의 높이 손잡이 (R3) | [#21](https://github.com/safecorners/learn-arduino/pull/21) |
 | `reset-to-day-01` 시작하기와 1일차만 남기기 | [#22](https://github.com/safecorners/learn-arduino/pull/22) |
+| `add-part-tooltips` 부품에 올리면 뜨는 말풍선 (R7) | [#24](https://github.com/safecorners/learn-arduino/pull/24) |

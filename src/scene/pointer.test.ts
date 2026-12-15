@@ -316,6 +316,21 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     expect(selects).toEqual(['lamp', null]);
   });
 
+  it('점은 3D 화면 안의 자리로 물어요 (3D 화면이 목록과 위쪽 바만큼 밀려 있어도)', () => {
+    const { pointer, fire, canvas, selects, list } = rig();
+    canvas.getBoundingClientRect = () => ({ left: 240, top: 56, width: 400, height: 400 });
+    pointer.setSelectables(list(true));
+    const asked: [number, number][] = [];
+    pointer.spotAt = (x, y) => {
+      asked.push([x, y]);
+      return 'lamp';
+    };
+    fire('pointerdown', 240 + PCB[0], 56 + PCB[1]);
+    fire('pointerup', 240 + PCB[0], 56 + PCB[1]);
+    expect(asked).toEqual([[...PCB]]);
+    expect(selects).toEqual(['lamp']);
+  });
+
   it('점 위에서 시작해도 끌면 고르지 않아요', () => {
     const { pointer, fire, selects, list } = rig();
     pointer.setSelectables(list(true));

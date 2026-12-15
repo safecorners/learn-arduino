@@ -538,7 +538,7 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 
 /* 파라미터 */
 .param-list { display: grid; gap: 14px; }
-/* 스케치 값: 코드 바로 위에서 코드 속의 숫자를 바꿔요. */
+/* 스케치 값: 놓일 조작 카드가 없을 때(3D 화면이 없을 때) 코드 바로 위에 놓여요. */
 .sketch-values { margin-bottom: 12px; padding: 12px 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
 .sub-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .sub-head h4 { margin: 0; font-size: 12.5px; font-weight: 700; color: var(--muted); }

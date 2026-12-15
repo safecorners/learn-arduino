@@ -126,13 +126,13 @@ Source spec: SPEC-move-sketch-values-to-parts.md · 계획: `tasks/plan.md`
 **설명:** 짝인 값이 패널과 카드 "두 곳"에 있다고 적은 곳을 모두 고칩니다. 3D 화면이 없을 때만 패널에 값 묶음이 남는다는 것을 적습니다.
 
 **받아들이는 조건:**
-- [ ] `README.md`(화면 설명의 "스케치"와 "부품의 카드에도 보이는 스케치 값", 구조 설명, 수업 추가 순서의 `on` · `pair`)와 `AGENTS.md`(틀리기 쉬운 것의 값 줄)가 지금 동작을 말함
-- [ ] `docs/TASKS.md`: 변경 표의 2번, "지금 있는 것"의 값 줄, "2번 변경의 규칙", R2 행, R2 검토에서 남긴 것(눕힌 휴대폰은 고침, 폭 600~1024px의 깔림은 지운 수업의 것이라 그 일차를 되살릴 때 봄)
-- [ ] 코드 주석(`src/lessons/types.ts`의 `on` · `pair`, `ParamPanel.tsx`, `Workbench.tsx`의 `reset` · `showControl` · `revealSketch`, `Inspector.tsx`)에 "스케치 값에도"나 "두 곳" 같은 말이 남지 않음
+- [x] `README.md`(화면 설명의 "스케치"와 "부품의 카드에도 보이는 스케치 값", 구조 설명, 수업 추가 순서의 `on` · `pair`)와 `AGENTS.md`(틀리기 쉬운 것의 값 줄)가 지금 동작을 말함
+- [x] `docs/TASKS.md`: 변경 표의 2번, "지금 있는 것"의 값 줄, "2번 변경의 규칙", R2 행, R2 검토에서 남긴 것(눕힌 휴대폰은 고침, 폭 600~1024px의 깔림은 지운 수업의 것이라 그 일차를 되살릴 때 봄)
+- [x] 코드 주석(`src/lessons/types.ts`의 `on` · `pair`, `ParamPanel.tsx`, `Workbench.tsx`의 `reset` · `showControl` · `revealSketch`, `Inspector.tsx`)에 "스케치 값에도"나 "두 곳" 같은 말이 남지 않음
 
 **확인:**
-- [ ] `grep -rn "두 곳\|에도 놓여\|에도 보여\|함께 놓여" src README.md AGENTS.md docs/TASKS.md`에 이 변경 전의 동작을 말하는 줄이 없음
-- [ ] `npm run check`
+- [x] `grep -rn "두 곳\|에도 놓여\|에도 보여\|함께 놓여" src README.md AGENTS.md docs/TASKS.md`에 이 변경 전의 동작을 말하는 줄이 없음
+- [x] `npm run check`
 
 **의존:** 작업 1~5
 

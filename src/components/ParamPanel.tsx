@@ -26,7 +26,7 @@ interface ParamPanelProps {
   onChange(key: string, value: Value): void;
 }
 
-/** 값을 슬라이더, 스위치, 선택 버튼으로 그려요. */
+/** 수업 패널에 남은 값(3D 화면이 없을 때)을 슬라이더, 스위치, 선택 버튼으로 그려요. */
 export function ParamPanel({ params, values, onChange }: ParamPanelProps) {
   return (
     <div className="param-list" id="param-list">
@@ -39,12 +39,11 @@ export function ParamPanel({ params, values, onChange }: ParamPanelProps) {
   );
 }
 
-/** 조절기가 놓인 자리: 수업 패널(스케치 값)이나 부품의 조작 카드 */
+/** 조절기가 놓인 자리: 부품의 조작 카드(card), 놓일 카드가 없으면 수업 패널(panel) */
 type ParamScope = 'panel' | 'card';
 
 /**
- * 조절기의 DOM id. 부품과 짝인 스케치 값은 수업 패널과 조작 카드에 함께 보여서 자리에 따라 나눠요.
- * 수업 패널은 `param-<key>`, 조작 카드는 `card-param-<key>`예요.
+ * 조절기의 DOM id. 놓인 자리에 따라 달라요: 조작 카드는 `card-param-<key>`, 수업 패널은 `param-<key>`예요.
  */
 const paramId = (key: string, scope: ParamScope = 'panel') => (scope === 'card' ? `card-param-${key}` : `param-${key}`);
 
@@ -55,7 +54,7 @@ interface ParamControlProps {
   scope?: ParamScope;
 }
 
-/** 값 하나의 조절기. 수업 패널의 "스케치 값"과 3D 화면의 조작 카드가 함께 써요. */
+/** 값 하나의 조절기. 부품의 조작 카드가 쓰고, 3D 화면이 없을 때는 수업 패널이 써요. */
 export function ParamControl({ param, value, onChange, scope }: ParamControlProps) {
   const id = paramId(param.key, scope);
 

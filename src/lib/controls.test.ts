@@ -30,7 +30,7 @@ describe('값의 자리', () => {
     expect(keys(placed.sketch)).toEqual(['onMs']);
   });
 
-  it('부품이 화면에 없으면 값을 잃지 않게 스케치 값에 남겨요', () => {
+  it('부품이 화면에 없으면 값을 잃지 않게 수업 패널에 남겨요', () => {
     const l = lesson([power, onMs]);
     const placed = routeParams(l, undefined, ['lamp']);
     expect(placed.byPart).toEqual({});

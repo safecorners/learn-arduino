@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type CSSProperties, type Ref } from 'react';
+import { useEffect, useEffectEvent, useRef, type CSSProperties, type Ref } from 'react';
 import { pinLabel } from '@/circuit/pins';
 import type { Param, PartInfo, Value, Values, WireInfo } from '@/lessons/types';
 import { InlineText } from '../InlineText';
@@ -30,6 +30,40 @@ interface InspectorProps {
   onClose(): void;
   /** 전선에 마우스를 올리거나 초점을 줬을 때. 3D 화면에서 그 핀을 가리켜요. */
   onPointWire(wire: WireInfo | null): void;
+}
+
+/** "이어진 선"의 한 줄. 마우스를 올리거나 초점을 주면 3D 화면에서 그 핀을 가리켜요. */
+function WireRow({ wire, onPoint }: { wire: WireInfo; onPoint: InspectorProps['onPointWire'] }) {
+  const pointing = useRef(false);
+  const point = (on: boolean) => {
+    pointing.current = on;
+    onPoint(on ? wire : null);
+  };
+  // 줄이 사라지면(카드를 닫거나 다른 부품으로 바꿔서) 벗어났다는 것(leave, blur)이 오지 않아요.
+  // 이 줄이 켜 둔 표시를 여기서 꺼요. 끄지 않으면 카드가 없는데도 핀 표시가 남아요.
+  const forget = useEffectEvent(() => {
+    if (pointing.current) point(false);
+  });
+  useEffect(() => () => forget(), []);
+
+  return (
+    <li
+      className="wire"
+      style={wireColor(wire.color)}
+      tabIndex={0}
+      onPointerEnter={() => point(true)}
+      onPointerLeave={() => point(false)}
+      onFocus={() => point(true)}
+      onBlur={() => point(false)}
+    >
+      <span className="wire-pin">{pinLabel(wire.pin)}</span>
+      <span className="wire-line" aria-hidden="true" />
+      <span className="wire-to">{wire.to}</span>
+      <span className="wire-note">
+        <b>{wire.colorName} 선</b> {wire.note}
+      </span>
+    </li>
+  );
 }
 
 /**
@@ -126,23 +160,7 @@ export function Inspector({
             <h4>이어진 선</h4>
             <ul className="wires" aria-label="이 부품에 이어진 선">
               {wires.map((wire) => (
-                <li
-                  key={`${wire.pin}:${wire.to}`}
-                  className="wire"
-                  style={wireColor(wire.color)}
-                  tabIndex={0}
-                  onPointerEnter={() => onPointWire(wire)}
-                  onPointerLeave={() => onPointWire(null)}
-                  onFocus={() => onPointWire(wire)}
-                  onBlur={() => onPointWire(null)}
-                >
-                  <span className="wire-pin">{pinLabel(wire.pin)}</span>
-                  <span className="wire-line" aria-hidden="true" />
-                  <span className="wire-to">{wire.to}</span>
-                  <span className="wire-note">
-                    <b>{wire.colorName} 선</b> {wire.note}
-                  </span>
-                </li>
+                <WireRow key={`${wire.pin}:${wire.to}`} wire={wire} onPoint={onPointWire} />
               ))}
             </ul>
           </>

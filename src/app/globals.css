@@ -425,6 +425,8 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
   pointer-events: auto;
   z-index: 2;
   animation: rise 0.16s ease-out;
+  /* 좁은 배치에서 카드가 보이는 곳까지 페이지를 옮길 때 남기는 여유. 6px 아래에서 올라오는 동안(rise)에 자리를 재도 위가 잘리지 않아요. */
+  scroll-margin-block: 14px;
 }
 .inspector:focus { outline: none; }
 @keyframes rise { from { opacity: 0; translate: 0 6px; } }

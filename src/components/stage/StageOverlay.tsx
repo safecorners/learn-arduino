@@ -18,10 +18,14 @@ export interface SimScene {
   wireAnchors: THREE.Vector3[];
 }
 
-/** 조작 카드로 보고 있는 부품. focus: 열자마자 초점을 줄 조절기 (nonce가 바뀌면 다시 가요) */
+/** 조작 카드로 보고 있는 부품. 코드의 값 단추로 열었으면 어느 단추였는지도 들고 있어요. */
 export interface Inspecting {
   part: string;
+  /** 누른 값 단추의 값. 열자마자 이 값의 조절기에 초점을 줘요. */
   focus?: string;
+  /** 누른 단추가 코드에 나오는 그 값의 단추 가운데 몇 번째인지(0부터) */
+  nth?: number;
+  /** 값 단추를 누를 때마다 늘어요. 카드가 이미 열려 있어도 조절기로 다시 가요. */
   nonce?: number;
 }
 
@@ -476,7 +480,7 @@ export function StageOverlay({
           params={params}
           values={values}
           wires={partWires}
-          focusKey={inspecting?.focus}
+          focusKey={focusKey}
           nonce={inspecting?.nonce}
           running={running}
           onChange={onChange}

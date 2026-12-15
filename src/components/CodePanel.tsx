@@ -36,8 +36,8 @@ interface CodePanelProps {
   values: Values;
   flash: Flash | null;
   active: Store<ActiveLine | null>;
-  /** 코드 안의 값 버튼을 눌렀을 때 */
-  onParamClick(key: string): void;
+  /** 코드 안의 값 버튼을 눌렀을 때. nth: 코드에 나오는 그 값의 버튼 가운데 몇 번째인지(0부터) */
+  onParamClick(key: string, nth: number): void;
 }
 
 /** 스케치를 문법 강조해서 보여 줘요. 값은 누를 수 있는 버튼이고, 실행 중인 줄을 강조해요. */
@@ -67,6 +67,7 @@ export function CodePanel({ lesson, values, flash, active, onParamClick }: CodeP
   }, [flash]);
 
   let flashed = false; // 같은 값이 여러 번 나오면 첫 번째 버튼만 깜빡여요.
+  const counts: Record<string, number> = {}; // 값마다 지금까지 그린 버튼의 수
   return (
     <pre className="code" id="code" aria-label="아두이노 코드" ref={root}>
       {lines.map((line, i) => {
@@ -107,6 +108,8 @@ export function CodePanel({ lesson, values, flash, active, onParamClick }: CodeP
                 const flashSeq = !flashed && flash?.key === key ? flash.seq : null;
                 const flashing = flashSeq !== null;
                 if (flashing) flashed = true;
+                const nth = counts[key] ?? 0;
+                counts[key] = nth + 1;
                 const label = param.label;
                 return (
                   <button
@@ -115,7 +118,7 @@ export function CodePanel({ lesson, values, flash, active, onParamClick }: CodeP
                     className={flashing ? 'code-param is-flash' : 'code-param'}
                     data-param={key}
                     title={`${label} 바꾸기`}
-                    onClick={() => onParamClick(key)}
+                    onClick={() => onParamClick(key, nth)}
                   >
                     {String(values[key] ?? '')}
                   </button>

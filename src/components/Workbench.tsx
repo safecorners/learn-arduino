@@ -190,10 +190,10 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
    * 코드의 값 단추를 누르면 그 값의 조절기로 가요. 수업 패널(스케치 값)에 있으면 그리로 가고,
    * 조작 카드에만 있는 값이면 그 부품의 카드를 열어요.
    */
-  function showControl(key: string) {
+  function showControl(key: string, nth: number) {
     const inPanel = controls.sketch.some((param) => param.key === key);
     const part = inPanel ? undefined : Object.keys(controls.byPart).find((id) => controls.byPart[id].some((param) => param.key === key));
-    if (part && stage) setInspecting({ part, focus: key, nonce: (inspecting?.nonce ?? 0) + 1, view });
+    if (part && stage) setInspecting({ part, focus: key, nth, nonce: (inspecting?.nonce ?? 0) + 1, view });
     else revealParam(panel.current, key);
   }
 

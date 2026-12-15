@@ -447,6 +447,8 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .inspector-areas + .inspector-detail { margin-top: 8px; }
 .inspector-params { display: grid; gap: 13px; margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
 .inspector-params .param-row { font-size: 13.5px; }
+/* 조절기가 보이는 곳까지 몸통을 옮길 때 아래쪽의 흐림(16px)에 덮이지 않게 해요. 값 단추는 줄을, Tab은 초점이 간 조절기를 기준으로 옮겨요. */
+.inspector-params .param-row, .inspector-params input, .inspector-params button { scroll-margin-bottom: 16px; }
 .inspector-body h4 { margin: 14px 0 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .inspector-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 13px 11px; border-top: 1px solid var(--line); }
 .inspector-actions .primary { margin-left: auto; }
@@ -628,11 +630,12 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 .serial-lines div { white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 8; min-height: 1.6em; }
 
 @media (max-width: 1100px) {
-  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px auto 58vh auto; grid-template-areas: 'top' 'nav' 'stage' 'panel'; height: auto; min-height: 100vh; }
+  /* 3D 화면의 높이. 눕힌 휴대폰에서도 조작 카드에 머리와 아랫줄(두 줄로 접혀도), 조절기 한 줄이 들어가는 높이가 최소예요. */
+  .app { --stage-h: max(58vh, 340px); grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px auto var(--stage-h) auto; grid-template-areas: 'top' 'nav' 'stage' 'panel'; height: auto; min-height: 100vh; }
   /* 접으면 목록 띠가 사라지고, 패널을 접으면 3D 화면이 남은 높이를 다 써요. */
-  .app[data-nav='closed'] { grid-template-rows: 56px 58vh auto; grid-template-areas: 'top' 'stage' 'panel'; }
-  .app[data-panel='closed'] { grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px auto minmax(58vh, 1fr); grid-template-areas: 'top' 'nav' 'stage'; }
-  .app[data-nav='closed'][data-panel='closed'] { grid-template-rows: 56px minmax(58vh, 1fr); grid-template-areas: 'top' 'stage'; }
+  .app[data-nav='closed'] { grid-template-rows: 56px var(--stage-h) auto; grid-template-areas: 'top' 'stage' 'panel'; }
+  .app[data-panel='closed'] { grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px auto minmax(var(--stage-h), 1fr); grid-template-areas: 'top' 'nav' 'stage'; }
+  .app[data-nav='closed'][data-panel='closed'] { grid-template-rows: 56px minmax(var(--stage-h), 1fr); grid-template-areas: 'top' 'stage'; }
   .app[data-nav='closed'] .lessons { display: none; }
   .topbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; padding-right: 12px; }
   .lesson-switch { justify-content: center; gap: 6px; }

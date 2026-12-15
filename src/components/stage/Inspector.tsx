@@ -92,20 +92,10 @@ export function Inspector({
   // 카드가 열리면 카드 전체가 보이는 곳까지 가요(이미 다 보이면 그대로). 좁은 배치에서는 3D 화면이 페이지와 함께 스크롤돼서
   // 카드가 화면 밖에 걸릴 수 있어요. 코드의 값 단추로 열었으면 그 조절기에 초점도 주고, 카드가 이미 열려 있어도 누를 때마다 다시 가요.
   useEffect(() => {
-    const showCard = () => {
-      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      body.current?.closest('.inspector')?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
-    };
-    if (focusKey) {
-      // 차례가 바뀌면 조절기 쪽이 이겨서 카드의 머리가 화면 밖에 남아요.
-      revealParam(body.current, focusKey);
-      showCard();
-      return;
-    }
-    // 3D를 손가락으로 치면 카드가 뜬 다음(pointerup)에 click이 뒤따라요. 그 사이에 페이지가 움직이면
-    // click이 카드의 엉뚱한 단추를 눌러서, 지나갈 때까지 잠깐 기다려요.
-    const id = setTimeout(showCard, 100);
-    return () => clearTimeout(id);
+    // 조절기가 먼저, 카드가 나중이에요. 차례가 바뀌면 조절기 쪽이 이겨서 카드의 머리가 화면 밖에 남아요.
+    if (focusKey) revealParam(body.current, focusKey);
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    body.current?.closest('.inspector')?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
   }, [focusKey, nonce]);
 
   return (

@@ -75,6 +75,8 @@ export class Pointer {
   private roots: THREE.Object3D[] = [];
   /** 누른 자리 */
   private press: { x: number; y: number; pointerId: number } | null = null;
+  /** 방금 뗀 것이 끌기가 아니라 누르기였는지. 손가락이면 곧 touchend가 와요. */
+  private tapped = false;
   /** 아직 살펴보지 않은 마지막 마우스 자리. 한 프레임에 한 번만 찾아요. */
   private moved: { x: number; y: number } | null = null;
   /** 마지막으로 살펴본 마우스 자리. 시점이 바뀌면 여기서 다시 찾아요. 벗어나거나 누르면 잊어요. */
@@ -94,6 +96,7 @@ export class Pointer {
     canvas.addEventListener('pointerup', this.onUp);
     canvas.addEventListener('pointercancel', this.onCancel);
     canvas.addEventListener('pointerleave', this.onLeave);
+    canvas.addEventListener('touchend', this.onTouchEnd);
   }
 
   /**
@@ -138,6 +141,7 @@ export class Pointer {
     canvas.removeEventListener('pointerup', this.onUp);
     canvas.removeEventListener('pointercancel', this.onCancel);
     canvas.removeEventListener('pointerleave', this.onLeave);
+    canvas.removeEventListener('touchend', this.onTouchEnd);
   }
 
   /** 화면의 한 자리(화면 좌표) 아래에 있는 부품. 누를 것은 그 자리에 찍힌 점이 먼저예요. */
@@ -174,6 +178,7 @@ export class Pointer {
   }
 
   private readonly onDown = (e: PointerEvent): void => {
+    this.tapped = false;
     // 시점을 돌리는 조작은 그대로 두고, 제자리에서 떼는지만 지켜봐요.
     if (e.button === 0) this.press = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
     // 아직 살펴보지 않은 움직임이 있었으면 커서만은 누른 자리에 맞춰 둬요 (끄는 동안 그대로 남아요).
@@ -207,7 +212,21 @@ export class Pointer {
     const press = this.press;
     if (!press || e.pointerId !== press.pointerId) return;
     this.press = null;
-    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) <= CLICK_SLOP) this.onSelect?.(this.pick(e.clientX, e.clientY).select);
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > CLICK_SLOP) return;
+    this.tapped = true;
+    this.onSelect?.(this.pick(e.clientX, e.clientY).select);
+  };
+
+  /**
+   * 손가락으로 톡 치면 카드가 뜬 다음(pointerup)에 브라우저가 mousedown과 click을 만들어요. 그 자리를 그때의 화면에서 다시 찾아서,
+   * 방금 뜬 카드의 단추가 눌려요. 고르기는 이미 끝났으니 만들지 않게 해요.
+   * 3D 화면을 누르면 초점이 풀리는 것은 mousedown이 하던 일이라 여기서 대신해요(그래야 이어서 누른 Space가 스케치를 실행해요).
+   */
+  private readonly onTouchEnd = (e: TouchEvent): void => {
+    if (!this.tapped) return;
+    this.tapped = false;
+    e.preventDefault();
+    (this.canvas.ownerDocument.activeElement as HTMLElement | null)?.blur();
   };
 
   private readonly onCancel = (e: PointerEvent): void => {

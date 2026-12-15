@@ -90,10 +90,12 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
   /** 3D 장면에 올라간 부품과 전선의 자리. 부품을 올리고 나서야 알 수 있어요. */
   const [scene] = useState(() => createStore<SimScene | null>(null));
   const mounted = useStore(scene);
-  /** 조작 카드로 보고 있는 부품. 보기를 바꾸면 닫혀요. */
-  const [picked, setPicked] = useState<(Inspecting & { view: CircuitView | undefined }) | null>(null);
-  const inspecting = picked && picked.view === view ? picked : null;
-  const inspect = useCallback((next: Inspecting | null) => setPicked(next && { ...next, view }), [view]);
+  /** 조작 카드로 보고 있는 부품과, 그 카드를 연 보기 */
+  const [inspecting, setInspecting] = useState<(Inspecting & { view: CircuitView | undefined }) | null>(null);
+  // 보기를 바꾸면 카드를 닫아요. 가려 두기만 하면 그 보기로 돌아왔을 때 저절로 다시 열려요.
+  // effect에서 비우면 예전 카드로 한 번 그린 뒤 다시 그리게 돼서, React 문서대로 그리는 중에 조건을 걸고 비워요.
+  if (inspecting && inspecting.view !== view) setInspecting(null);
+  const inspect = useCallback((next: Inspecting | null) => setInspecting(next && { ...next, view }), [view]);
 
   // effect 안에서 "지금" 값과 콜백을 읽어요. 값이 바뀔 때마다 부품을 다시 만들지 않으려는 거예요.
   const mountRig = useEffectEvent((target: Stage) => {
@@ -191,7 +193,7 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
   function showControl(key: string) {
     const inPanel = controls.sketch.some((param) => param.key === key);
     const part = inPanel ? undefined : Object.keys(controls.byPart).find((id) => controls.byPart[id].some((param) => param.key === key));
-    if (part && stage) setPicked({ part, focus: key, nonce: (picked?.nonce ?? 0) + 1, view });
+    if (part && stage) setInspecting({ part, focus: key, nonce: (inspecting?.nonce ?? 0) + 1, view });
     else revealParam(panel.current, key);
   }
 

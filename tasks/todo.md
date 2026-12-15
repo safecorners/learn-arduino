@@ -32,14 +32,14 @@ Source spec: SPEC-move-sketch-values-to-parts.md · 계획: `tasks/plan.md`
 **설명:** 지금은 `picked`가 보기와 함께 남아 있어서, 다른 보기로 갔다가 돌아오면 카드가 다시 열립니다. 보기가 바뀌면 `picked`를 비웁니다.
 
 **받아들이는 조건:**
-- [ ] `blink` 모듈 보기에서 카드를 연 채 브레드보드 보기로 바꾸면 카드가 닫힘
-- [ ] 다시 모듈 보기로 돌아와도 카드가 저절로 열리지 않음
-- [ ] 보기 단추로 닫혔을 때 초점은 보기 단추에 남음 (지금 동작)
+- [x] `blink` 모듈 보기에서 카드를 연 채 브레드보드 보기로 바꾸면 카드가 닫힘
+- [x] 다시 모듈 보기로 돌아와도 카드가 저절로 열리지 않음
+- [x] 보기 단추로 닫혔을 때 초점은 보기 단추에 남음 (지금 동작)
 
 **확인:**
-- [ ] `npm run check`
-- [ ] 브라우저 1440×900과 390px에서 위 세 가지
-- [ ] 문서로 확인 필요: 렌더 중에 state를 고치는 방법(react.dev "You Might Not Need an Effect"의 prop이 바뀔 때 state 조정)과 effect로 하는 방법 가운데 고른 까닭을 커밋 메시지에
+- [x] `npm run check`
+- [x] 브라우저 1440×900과 390px에서 위 세 가지
+- [x] 문서로 확인 필요: 렌더 중에 state를 고치는 방법(react.dev "You Might Not Need an Effect"의 prop이 바뀔 때 state 조정)과 effect로 하는 방법 가운데 고른 까닭을 커밋 메시지에
 
 **의존:** 작업 1
 
@@ -49,8 +49,8 @@ Source spec: SPEC-move-sketch-values-to-parts.md · 계획: `tasks/plan.md`
 **크기:** XS
 
 ## 확인 지점 A: 작업 1 · 2 뒤
-- [ ] `npm run check` 통과
-- [ ] 1440×900, 768px, 390px에서 네 수업을 한 번씩 열어 콘솔 오류 없음
+- [x] `npm run check` 통과
+- [x] 1440×900, 768px, 390px에서 네 수업을 한 번씩 열어 콘솔 오류 없음
 
 ## 작업 3: 값 단추로 열면 그 조절기에 초점이 가고 카드 전체가 보인다
 

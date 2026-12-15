@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { covered, hullOf, layoutCallouts, nearestOnRect, shapeArea, untangle, type CalloutArea, type CalloutItem, type Point, type Rect } from './callouts';
+import { covered, dotUnder, hullOf, layoutCallouts, nearestOnRect, shapeArea, untangle, type CalloutArea, type CalloutItem, type Point, type Rect } from './callouts';
 
 const AREA: CalloutArea = { width: 900, height: 700, margin: 10, blocked: [] };
 const CARD = { width: 200, height: 70 };
@@ -263,5 +263,35 @@ describe('untangle', () => {
     const placed = [spot(left, 480, 400), spot(right, 120, 400)];
     untangle([left, right], placed, { ...area, blocked: [{ x: 100, y: 380, width: 40, height: 40 }] });
     expect(placed[0].rect.x).toBe(480);
+  });
+});
+
+describe('누른 자리의 점 찾기', () => {
+  const dots = [
+    { id: 'board', x: 100, y: 100 },
+    { id: 'led', x: 300, y: 200 },
+  ];
+
+  it('점의 원 안이면 그 점이에요 (가운데, 안쪽, 테두리)', () => {
+    expect(dotUnder(dots, 300, 200)).toBe('led');
+    expect(dotUnder(dots, 292, 209)).toBe('led');
+    expect(dotUnder(dots, 314, 200)).toBe('led');
+    expect(dotUnder(dots, 100, 86)).toBe('board');
+  });
+
+  it('원 밖이면 없어요. 네모의 귀퉁이도 원 밖이에요', () => {
+    expect(dotUnder(dots, 315, 200)).toBeNull();
+    expect(dotUnder(dots, 312, 212)).toBeNull();
+    expect(dotUnder([], 0, 0)).toBeNull();
+  });
+
+  it('원이 겹치면 가까운 점이에요 (적은 순서와 상관없이)', () => {
+    const near = [
+      { id: 'a', x: 100, y: 100 },
+      { id: 'b', x: 112, y: 100 },
+    ];
+    expect(dotUnder(near, 104, 100)).toBe('a');
+    expect(dotUnder(near, 108, 100)).toBe('b');
+    expect(dotUnder([...near].reverse(), 104, 100)).toBe('a');
   });
 });

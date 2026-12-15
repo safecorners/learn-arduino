@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import * as THREE from 'three';
 import type { IconName } from '@/lessons/types';
-import { covered, hullOf, layoutCallouts, nearestOnRect, type CalloutItem, type Point, type Rect } from '@/lib/callouts';
+import { covered, dotUnder, hullOf, layoutCallouts, nearestOnRect, type CalloutItem, type Point, type Rect } from '@/lib/callouts';
 import type { Stage } from '@/scene/stage';
 import { Icon } from './Icon';
 
@@ -165,6 +165,17 @@ export function CalloutLayer({
         if (first && first.distance < depth - OCCLUDE_MM) hidden.add(item.id);
       }
     };
+    // 카드가 보일 때 점은 누르기를 받지 않아요(점 위에서 끌어도 시점이 돌아요). 대신 3D 화면이 누른 자리의 점을 여기에 물어요.
+    // 전선의 점은 부품이 아니라서 빼요. 가려져서 감춘 점도 빼요.
+    stage.pointer.spotAt = (x, y) =>
+      dotUnder(
+        items.flatMap(({ id, wire }) => {
+          const at = seen.get(id);
+          return at && !wire && !hidden.has(id) ? [{ id, ...at }] : [];
+        }),
+        x,
+        y,
+      );
     let movedAt = performance.now();
     let settled = false;
     stale.current = true;
@@ -282,7 +293,10 @@ export function CalloutLayer({
         }
       }
     });
-    return stop;
+    return () => {
+      stage.pointer.spotAt = null;
+      stop();
+    };
   }, [stage, items, tether, avoid, shun]);
 
   // 카드를 켜거나 끄거나, 3D 화면이나 핀 표시의 크기가 바뀌면 자리를 다시 잡아요.

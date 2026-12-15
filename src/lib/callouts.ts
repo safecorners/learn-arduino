@@ -52,6 +52,8 @@ export interface Placed {
 }
 
 const DOT = 10; // 점이 차지하는 자리의 반지름
+/** 점을 누른 것으로 치는 원의 반지름 (px). 점 단추의 크기(.hotspot, 지름 28px)와 같아요. */
+const DOT_REACH = 14;
 const SPACE = 8; // 이름표와 이름표 사이
 const HUG = 28; // 이만큼 안에 다른 부품이 있으면 그 부품에 붙은 이름표처럼 보여요 (px)
 /** 점에서 이름표까지의 거리. 가까운 자리부터 살펴봐요. */
@@ -174,6 +176,19 @@ function away(p: Point, a: Point, b: Point): number {
   const span = dx * dx + dy * dy;
   const t = span ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / span)) : 0;
   return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
+}
+
+/** 누른 자리(px)를 원 안에 품은 점. 원이 겹치면 가까운 점이고, 어느 원에도 들지 않으면 null이에요. */
+export function dotUnder(dots: readonly (Point & { id: string })[], x: number, y: number): string | null {
+  let found: string | null = null;
+  let nearest = Infinity;
+  for (const dot of dots) {
+    const distance = Math.hypot(dot.x - x, dot.y - y);
+    if (distance > DOT_REACH || distance >= nearest) continue;
+    nearest = distance;
+    found = dot.id;
+  }
+  return found;
 }
 
 /** 이름표의 테두리에서 점에 가장 가까운 곳. 점선이 여기서 시작해요. */

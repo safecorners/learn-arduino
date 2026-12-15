@@ -294,6 +294,35 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     expect(selects).toEqual([]);
   });
 
+  it('점이 있는 자리를 누르면 3D에서 닿은 것보다 그 점의 부품이 먼저예요. 올린 것은 3D에서 닿은 그대로예요', () => {
+    const { pointer, fire, canvas, hovers, selects, list } = rig();
+    pointer.setSelectables(list(false));
+    // 장치의 점이 기판 위의 허공에 찍혀 보여요.
+    pointer.spotAt = (x, y) => (x === PCB[0] && y === PCB[1] ? 'lamp' : null);
+    fire('pointermove', ...PCB);
+    nextFrame();
+    expect([hovers.at(-1), canvas.style.cursor]).toEqual(['board', 'pointer']);
+    fire('pointerdown', ...PCB);
+    fire('pointerup', ...PCB);
+    expect(selects).toEqual(['lamp']);
+    // 점이 없는 자리는 3D에서 닿은 것이에요.
+    fire('pointermove', ...CRYSTAL);
+    nextFrame();
+    expect([hovers.at(-1), canvas.style.cursor]).toEqual(['board:Y1', '']);
+    fire('pointerdown', ...CRYSTAL);
+    fire('pointerup', ...CRYSTAL);
+    expect(selects).toEqual(['lamp', null]);
+  });
+
+  it('점 위에서 시작해도 끌면 고르지 않아요', () => {
+    const { pointer, fire, selects, list } = rig();
+    pointer.setSelectables(list(true));
+    pointer.spotAt = () => 'lamp';
+    fire('pointerdown', ...PCB);
+    fire('pointerup', PCB[0] + 30, PCB[1]);
+    expect(selects).toEqual([]);
+  });
+
   it('누르거나, 끌거나, 벗어나면 올린 것이 없어져요', () => {
     const { pointer, fire, hovers, list } = rig();
     pointer.setSelectables(list(true));

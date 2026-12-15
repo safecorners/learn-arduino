@@ -64,6 +64,12 @@ export class Pointer {
    * 터치는 올리기로 치지 않아요.
    */
   onHover: ((id: string | null, point: { x: number; y: number }) => void) | null = null;
+  /**
+   * 3D 화면 안의 한 자리(왼쪽 위에서 잰 px)에 찍힌 점의 부품 id. 점이 없으면 null이에요.
+   * 점은 부품 위의 허공에 찍혀서 그 자리의 광선은 뒤의 것에 닿기도 해요. 그래서 누를 것은 점에 먼저 물어요.
+   * 올린 것(말풍선)은 묻지 않아요. 마우스 아래에 보이는 것의 이름을 대야 해서요.
+   */
+  spotAt: ((x: number, y: number) => string | null) | null = null;
   private selectables: Selectable[] = [];
   /** 광선을 쏠 물체. 다른 물체 안에 든 것은 빼서 같은 것을 두 번 훑지 않아요. */
   private roots: THREE.Object3D[] = [];
@@ -125,6 +131,7 @@ export class Pointer {
     this.clear();
     this.onSelect = null;
     this.onHover = null;
+    this.spotAt = null;
     const { canvas } = this;
     canvas.removeEventListener('pointerdown', this.onDown);
     canvas.removeEventListener('pointermove', this.onMove);
@@ -133,20 +140,21 @@ export class Pointer {
     canvas.removeEventListener('pointerleave', this.onLeave);
   }
 
-  /** 화면의 한 자리(화면 좌표) 아래에 있는 부품 */
+  /** 화면의 한 자리(화면 좌표) 아래에 있는 부품. 누를 것은 그 자리에 찍힌 점이 먼저예요. */
   private pick(clientX: number, clientY: number): { hover: string | null; select: string | null } {
     if (!this.selectables.length) return { hover: null, select: null };
     const box = this.canvas.getBoundingClientRect();
     const x = ((clientX - box.left) / box.width) * 2 - 1;
     const y = -((clientY - box.top) / box.height) * 2 + 1;
     this.ray.setFromCamera(new THREE.Vector2(x, y), this.camera);
-    return matchHits(
+    const found = matchHits(
       this.selectables,
       this.ray.intersectObjects(
         this.roots.filter((o) => o.visible),
         true,
       ),
     );
+    return { hover: found.hover, select: this.spotAt?.(clientX - box.left, clientY - box.top) ?? found.select };
   }
 
   /** 한 자리 아래의 부품을 찾아서 커서를 맞추고 알려요. */

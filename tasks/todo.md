@@ -9,14 +9,14 @@ Source spec: SPEC-move-sketch-values-to-parts.md · 계획: `tasks/plan.md`
 **설명:** `routeParams()`가 `pair`인 값을 그 보기에 있는 첫 부품의 카드에만 놓고 `sketch`에는 넣지 않습니다. `on`인 값은 지금처럼 그 부품의 카드입니다. 놓일 카드가 없는 값(3D 화면이 없거나, 가리킨 부품이 그 화면에 없음)만 `sketch`에 남습니다. `Workbench`는 `sketch`가 비면 이미 값 묶음을 그리지 않고, `showControl`은 패널에 없는 값이면 카드를 엽니다.
 
 **받아들이는 조건:**
-- [ ] 3D 화면이 있으면 수업 넷의 모든 보기에서, 그 보기에 보이는 값이 카드 한 곳에만 있고 `sketch`가 비어 있음 (새 테스트)
-- [ ] 3D 화면이 없으면(`partIds === null`) 그 보기에 보이는 값이 모두 `sketch`에 한 번씩 있음 (있는 테스트를 그대로 통과)
-- [ ] 코드 템플릿에 나오는 값(`{{key}}`)에 `view`가 없음 (새 테스트). 카드 안의 순서는 `on` 먼저, `pair` 뒤 그대로
+- [x] 3D 화면이 있으면 수업 넷의 모든 보기에서, 그 보기에 보이는 값이 카드 한 곳에만 있고 `sketch`가 비어 있음 (새 테스트)
+- [x] 3D 화면이 없으면(`partIds === null`) 그 보기에 보이는 값이 모두 `sketch`에 한 번씩 있음 (있는 테스트를 그대로 통과)
+- [x] 코드 템플릿에 나오는 값(`{{key}}`)에 `view`가 없음 (새 테스트). 카드 안의 순서는 `on` 먼저, `pair` 뒤 그대로
 
 **확인:**
-- [ ] `npm test -- src/lib/controls.test.ts src/lessons/lessons.test.ts`, 그다음 `npm run check`
-- [ ] 브라우저 1440×900: `meet`, `blink`(두 보기)의 패널에 값 묶음이 없고 "스케치" 제목 줄 바로 아래가 코드. 코드의 `200`을 누르면 카드가 열림
-- [ ] WebGL을 끈 Chromium: 3D 자리에 "3D 화면(WebGL)을 열 수 없어요"가 뜨고, `meet`와 `blink`의 패널에 값 묶음이 지금처럼 있으며, 값 단추가 그 조절기로 감
+- [x] `npm test -- src/lib/controls.test.ts src/lessons/lessons.test.ts`, 그다음 `npm run check`
+- [x] 브라우저 1440×900: `meet`, `blink`(두 보기)의 패널에 값 묶음이 없고 "스케치" 제목 줄 바로 아래가 코드. 코드의 `200`을 누르면 카드가 열림
+- [x] WebGL을 끈 Chromium: 3D 자리에 "3D 화면(WebGL)을 열 수 없어요"가 뜨고, `meet`와 `blink`의 패널에 값 묶음이 지금처럼 있으며, 값 단추가 그 조절기로 감
 
 **의존:** 없음
 

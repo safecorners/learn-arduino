@@ -114,11 +114,11 @@ export function CalloutLayer({
     setHot(id);
     onHover?.(id);
   };
-  // 조작 카드가 열리면 이름표가 사라져요. 사라진 이름표는 벗어났다는 것(leave, blur)을 알리지 않아서 여기서 지워요.
-  // 지우지 않으면 카드를 닫은 뒤에도 앞서 연 부품이 고른 것처럼 강조돼 있어요.
+  // 조작 카드가 열리면 이름표가 사라져요(부품은 이름표만, 배선은 이 층이 통째로). 사라진 이름표는 벗어났다는 것(leave, blur)을
+  // 알리지 않아서 여기서 지워요. 지우지 않으면 카드를 닫은 뒤에도 앞서 올려 둔 부품이나 핀이 고른 것처럼 강조돼 있어요.
   const forgetHover = useEffectEvent(() => hover(null));
   useEffect(() => {
-    if (!labels) forgetHover();
+    if (labels) return () => forgetHover();
   }, [labels]);
   const live = useRef({ labels, selected, blocked });
   useEffect(() => {

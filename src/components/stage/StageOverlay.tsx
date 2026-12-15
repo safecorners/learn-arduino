@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import * as THREE from 'three';
 import { pinLabel } from '@/circuit/pins';
 import type { Param, PartInfo, Value, Values, WireInfo, Wiring } from '@/lessons/types';
 import type { Rect } from '@/lib/callouts';
 import type { LabelMode } from '@/lib/labels';
+import { returnButton, type ClosedBy, type CodeButton } from '@/lib/return-focus';
 import { bodyId, pointables } from '@/lib/tips';
 import type { Inset, Stage } from '@/scene/stage';
 import { CalloutLayer, type Callout } from './CalloutLayer';
@@ -94,6 +95,12 @@ function shapesOf(stage: Stage, scene: SimScene, parts: readonly PartInfo[]): Sh
   });
 }
 
+/** 코드에서 이 값 단추를 찾아요. 없어졌거나 수업 패널을 접어서 보이지 않으면 undefined예요. */
+function findCodeButton({ key, nth }: CodeButton): HTMLElement | undefined {
+  const button = document.querySelectorAll<HTMLElement>(`#code .code-param[data-param="${CSS.escape(key)}"]`)[nth];
+  return button?.offsetParent ? button : undefined;
+}
+
 /** 3D 화면 위에 얹은 층의 너비를 따라가요. */
 function useWidth(host: HTMLElement): number {
   return useSize(host, () => host.clientWidth);
@@ -162,8 +169,10 @@ export function StageOverlay({
   const shapes = useMemo(() => shapesOf(stage, scene, parts), [stage, scene, parts]);
   const shown = inspecting ? shapes.find((shape) => shape.info.id === inspecting.part) : undefined;
   const card = useRef<HTMLElement>(null);
-  /** 조작 카드를 열기 전에 초점이 있던 곳. 닫으면 돌아가요. */
+  /** 조작 카드를 열기 전에 초점이 있던 곳. 닫으면 돌아가요. 코드의 값 단추로 열었으면 비워 둬요. */
   const opener = useRef<Element | null>(null);
+  /** 닫으면서 정해 둔, 초점을 돌려줄 값 단추 */
+  const returnTo = useRef<CodeButton | null>(null);
   const hostWidth = useWidth(host);
   const hostHeight = useHeight(host);
   const compact = hostWidth < COMPACT;
@@ -235,6 +244,14 @@ export function StageOverlay({
 
   const selectPart = useCallback((id: string) => onInspect({ part: id }), [onInspect]);
 
+  /** 조작 카드를 닫아요. 초점을 코드의 값 단추로 돌려줄지는 카드가 아직 있는 지금 정해 둬요. */
+  function close(by: ClosedBy) {
+    const opened = inspecting?.focus === undefined ? null : { key: inspecting.focus, nth: inspecting.nth ?? 0 };
+    returnTo.current = returnButton({ by, focusInside: Boolean(card.current?.contains(document.activeElement)), opened });
+    onInspect(null);
+  }
+  const closeFromEvent = useEffectEvent(close);
+
   // ── 3D에서 부품을 직접 눌러 고르기. 빈 곳을 누르면 조작 카드를 닫아요.
   // 마우스를 올리면 말풍선이 뜨는 것도 여기서 정해요 (목록의 순서는 pointables()).
   useEffect(() => {
@@ -249,12 +266,12 @@ export function StageOverlay({
     );
     // 점퍼선은 가리킬 수 없지만 뒤의 부품을 가려요. 그 위에서는 뒤의 부품 이름을 대지 않아요.
     stage.pointer.setSelectables(pointables(stage.board.parts(), picks, stage.board.group, around), [stage.lessonGroup]);
-    stage.pointer.onSelect = (id) => (id ? selectPart(id) : onInspect(null));
+    stage.pointer.onSelect = (id) => (id ? selectPart(id) : closeFromEvent('stage'));
     return () => {
       stage.pointer.setSelectables([]);
       stage.pointer.onSelect = null;
     };
-  }, [stage, shapes, onInspect, selectPart]);
+  }, [stage, shapes, selectPart]);
 
   // 고른 부품(없으면 카드에 올려 둔 부품)을 테두리로 둘러싸요.
   const framedShape = shown ?? (wireMode ? undefined : shapes.find((shape) => shape.info.id === hoveredPart));
@@ -334,15 +351,14 @@ export function StageOverlay({
 
   // Esc로 닫아요.
   const open = Boolean(shown);
-  const close = useCallback(() => onInspect(null), [onInspect]);
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
+      if (e.key === 'Escape') closeFromEvent('escape');
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, close]);
+  }, [open]);
 
   // 이 층이 화면에 있는지. 수업을 옮기면 이 층이 통째로 내려가고 새 수업의 층이 올라와요.
   const alive = useRef(false);
@@ -354,17 +370,24 @@ export function StageOverlay({
   }, []);
 
   // 열리면 조작 카드로 초점을 옮기고, 닫히면 열기 전에 있던 곳(없어졌으면 그 부품의 카드나 점)으로 돌려줘요.
+  // 코드의 값 단추로 열었으면 Inspector가 이미 조절기에 초점을 줬어요. 돌아갈 단추는 닫을 때 returnTo에 정해요.
   const focusKey = inspecting?.focus;
   useEffect(() => {
     if (!shownId) return;
+    if (focusKey) {
+      opener.current = null;
+      return;
+    }
     if (!card.current?.contains(document.activeElement)) opener.current = document.activeElement;
-    if (!focusKey) card.current?.focus({ preventScroll: true });
+    card.current?.focus({ preventScroll: true });
   }, [shownId, focusKey]);
   useEffect(() => {
     if (!shownId) return;
     return () => {
       // 다른 부품으로 바꿔 보는 동안에는 초점을 옮기지 않아요.
       queueMicrotask(() => {
+        const button = returnTo.current;
+        returnTo.current = null;
         if (document.getElementById('inspector')) return;
         // 카드를 연 채 수업을 옮겼으면 초점을 건드리지 않아요. 새 수업에 이름이 같은 부품이 있어도
         // 그 카드로 초점을 보내지 않아야, 옮긴 뒤의 Space가 그 카드를 여는 대신 스케치를 실행해요.
@@ -372,6 +395,14 @@ export function StageOverlay({
         // 닫히는 사이에 초점을 다른 곳에 뒀으면(보기 단추를 눌러 닫힘) 빼앗지 않아요.
         const now = document.activeElement;
         if (now && now !== document.body) return;
+        const code = button && findCodeButton(button);
+        if (code) {
+          // 좁은 배치에서는 카드를 보느라 페이지가 위로 올라와 있어요. 단추가 보이는 곳으로 돌아가요.
+          const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          code.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+          code.focus({ preventScroll: true });
+          return;
+        }
         const back = opener.current;
         const target =
           back instanceof HTMLElement && back.isConnected && back !== document.body
@@ -488,7 +519,7 @@ export function StageOverlay({
           // 좁은 화면은 카드를 열 때 이미 남은 자리에 맞춰 크게 다가가서, "여기로 확대"를 눌러도 달라지지 않아요.
           onZoom={compact ? undefined : () => stage.focus(shown.box)}
           onToggleRun={onToggleRun}
-          onClose={close}
+          onClose={() => close('button')}
           onPointWire={setPointed}
         />
       ) : null}

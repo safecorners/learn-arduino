@@ -194,7 +194,7 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
   function showControl(key: string, nth: number) {
     const inPanel = controls.sketch.some((param) => param.key === key);
     const part = inPanel ? undefined : Object.keys(controls.byPart).find((id) => controls.byPart[id].some((param) => param.key === key));
-    if (part && stage) setInspecting({ part, focus: key, nth, nonce: (inspecting?.nonce ?? 0) + 1, view });
+    if (part && stage) setInspecting({ part, from: { key, nth }, nonce: (inspecting?.nonce ?? 0) + 1, view });
     else revealParam(panel.current, key);
   }
 

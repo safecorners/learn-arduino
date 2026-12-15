@@ -22,10 +22,8 @@ export interface SimScene {
 /** 조작 카드로 보고 있는 부품. 코드의 값 단추로 열었으면 어느 단추였는지도 들고 있어요. */
 export interface Inspecting {
   part: string;
-  /** 누른 값 단추의 값. 열자마자 이 값의 조절기에 초점을 줘요. */
-  focus?: string;
-  /** 누른 단추가 코드에 나오는 그 값의 단추 가운데 몇 번째인지(0부터) */
-  nth?: number;
+  /** 누른 값 단추. 열자마자 그 값의 조절기에 초점을 주고, 닫으면 이 단추로 돌아와요. */
+  from?: CodeButton;
   /** 값 단추를 누를 때마다 늘어요. 카드가 이미 열려 있어도 조절기로 다시 가요. */
   nonce?: number;
 }
@@ -246,8 +244,8 @@ export function StageOverlay({
 
   /** 조작 카드를 닫아요. 초점을 코드의 값 단추로 돌려줄지는 카드가 아직 있는 지금 정해 둬요. */
   function close(by: ClosedBy) {
-    const opened = inspecting?.focus === undefined ? null : { key: inspecting.focus, nth: inspecting.nth ?? 0 };
-    returnTo.current = returnButton({ by, focusInside: Boolean(card.current?.contains(document.activeElement)), opened });
+    const focusInside = Boolean(card.current?.contains(document.activeElement));
+    returnTo.current = returnButton({ by, focusInside, opened: inspecting?.from ?? null });
     onInspect(null);
   }
   const closeFromEvent = useEffectEvent(close);
@@ -371,7 +369,7 @@ export function StageOverlay({
 
   // 열리면 조작 카드로 초점을 옮기고, 닫히면 열기 전에 있던 곳(없어졌으면 그 부품의 카드나 점)으로 돌려줘요.
   // 코드의 값 단추로 열었으면 Inspector가 이미 조절기에 초점을 줬어요. 돌아갈 단추는 닫을 때 returnTo에 정해요.
-  const focusKey = inspecting?.focus;
+  const focusKey = inspecting?.from?.key;
   useEffect(() => {
     if (!shownId) return;
     if (focusKey) {

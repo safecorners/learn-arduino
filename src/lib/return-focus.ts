@@ -7,7 +7,7 @@ export interface CodeButton {
 /** 조작 카드를 닫은 방법: Esc, 카드의 닫기 단추, 3D의 빈 곳 */
 export type ClosedBy = 'escape' | 'button' | 'stage';
 
-/** 조작 카드를 닫는 순간의 일. 카드가 사라진 뒤에는 초점이 늘 body라서 그때는 알 수 없어요. */
+/** 조작 카드를 닫는 순간의 일. 카드와 함께 초점도 사라져서(body로 떨어져요) 닫은 뒤에는 알 수 없어요. */
 export interface Closing {
   by: ClosedBy;
   /** 초점이 카드 안에 있었는지 */

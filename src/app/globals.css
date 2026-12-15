@@ -655,6 +655,8 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
   .panel-toggle span { rotate: 90deg; }
   .stage-toolbar { bottom: 34px; }
   .inspector { max-height: calc(100% - 128px); }
+  /* 값 단추로 열면 페이지가 카드까지 옮겨 가요. 카드가 보일 때쯤 조절기가 반짝이게 늦춰요. */
+  .inspector-params .param-row.is-pulse { animation-delay: 0.4s; }
 }
 /* 아주 좁은 화면: 위쪽 바에는 기호와 지금 수업만 남겨요. */
 @media (max-width: 640px) {

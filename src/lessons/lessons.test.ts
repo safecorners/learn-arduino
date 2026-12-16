@@ -105,6 +105,10 @@ describe('수업 목록', () => {
     expect(isComplete(board, ['board'], checked)).toBe(true);
   });
 
+  it('"보드 알아보기"의 확인 항목 id는 그대로예요 (체크가 이 id로 저장돼요)', () => {
+    expect(lessons[0].checks.map((check) => check.id)).toEqual(['board-1', 'board-2']);
+  });
+
   it('"보드 알아보기"만 끝냄의 조건을 따로 골라요', () => {
     expect(lessons.filter((lesson) => lesson.finish).map((lesson) => lesson.id)).toEqual(['board']);
   });
@@ -189,6 +193,10 @@ describe('원본 스케치', () => {
 
   it.each(each(sourced))('%s: 기본값을 채운 코드가 원본 스케치와 글자 하나까지 같아요', (_id, lesson) => {
     expect(sketchSource(lesson, defaults(lesson))).toBe(fixture(lesson.source!.file!));
+  });
+
+  it('원본 없이 새로 쓴 스케치는 "보드 알아보기" 하나예요', () => {
+    expect(withSketch.filter((lesson) => !sourced.includes(lesson)).map((lesson) => lesson.id)).toEqual(['board']);
   });
 
   it('원본 스케치 파일과 수업이 하나씩 짝을 이뤄요', () => {
@@ -396,7 +404,10 @@ describe('실행', () => {
     // 멈췄다가 다시 실행해도 처음부터 똑같이 해요.
     for (const times of [1, 2]) {
       rig.start(rec.io);
-      for (let t = 0; t < 5_000; t += 16) rig.update(t, 16);
+      // LED를 켠 줄을 눈으로 볼 수 있게 잠깐 강조해 둬요.
+      for (let t = 0; t < 500; t += 16) rig.update(t, 16);
+      expect(rec.lines.at(-1)!.snippet).toBe('digitalWrite(LED_BUILTIN, HIGH)');
+      for (let t = 500; t < 5_000; t += 16) rig.update(t, 16);
       rig.stop();
       expect(rec.pins).toEqual(Array(times).fill({ name: 'D13', level: 1 }));
       expect(rec.logs).toEqual(Array(times).fill('LED_BUILTIN(13) → HIGH'));

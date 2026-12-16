@@ -8,7 +8,7 @@ import { remaining, toggleCheck, type Remaining } from '@/lib/progress';
 const LEFT: Record<Remaining, string> = {
   run: '스케치를 한 번 실행하면 수업이 끝나요.',
   checks: '직접 해 본 것에 모두 체크하면 수업이 끝나요.',
-  both: '스케치를 실행하고 해 본 것에 모두 체크하면 끝나요.',
+  both: '스케치를 실행하고, 아래에 모두 체크하면 수업이 끝나요.',
 };
 
 /**

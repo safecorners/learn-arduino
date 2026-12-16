@@ -17,7 +17,10 @@ interface LessonInfoProps {
   heading: string;
 }
 
-/** 수업 제목과 설명. "개요 | 확인" 탭으로 나눠 보여 줘요. 배선은 3D 화면의 이름표가 보여 줘요. */
+/**
+ * 수업 제목과 설명. "개요 | 확인" 탭으로 나눠 보여 줘요. 배선은 3D 화면의 이름표가 보여 줘요.
+ * 넓은 배치에서는 패널의 위 구역이고, 길면 여기만 스크롤해요. 키보드로는 탭에 초점을 두고 ↓, PageDown, End로 내려요.
+ */
 export function LessonInfo({ lesson, kicker, heading }: LessonInfoProps) {
   const [tab, setTab] = useState<TabId>('overview');
   const buttons = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});

@@ -20,20 +20,11 @@ interface SerialMonitorProps {
   state: RunState;
 }
 
-/** 손잡이를 끄는 중: 잡은 곳(화면의 y)과 그때의 높이, 지금 높이 */
+/** 손잡이를 끄는 중: 잡은 곳(화면의 y)과 그때 보이던 높이, 지금 정한 높이 */
 interface Drag {
   fromY: number;
   from: number;
   height: number;
-}
-
-/** 위로 올라가며 실제로 넘쳐서 스크롤되는 영역을 찾아요. 없으면 페이지예요(좁은 배치). */
-function scrollerOf(el: HTMLElement | null): Element | null {
-  for (let node = el?.parentElement; node && node !== document.body; node = node.parentElement) {
-    const { overflowY } = getComputedStyle(node);
-    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) return node;
-  }
-  return document.scrollingElement;
 }
 
 /** 실행 기록의 이름. 손잡이의 이름에도 써요. */
@@ -50,6 +41,8 @@ export function SerialMonitor({ lines, state }: SerialMonitorProps) {
   // 끄는 동안의 높이는 여기에만 두고, 놓을 때 저장해요 (끄는 내내 localStorage에 쓰지 않게).
   const [drag, setDrag] = useState<Drag | null>(null);
   const height = drag?.height ?? saved;
+  /** 지금 보이는 높이. 낮은 창의 넓은 배치에서는 자리가 모자라서 정한 높이(height)보다 낮을 수 있어요. 손잡이는 여기서부터 움직여요. */
+  const visibleHeight = () => Math.round(box.current?.getBoundingClientRect().height ?? height);
 
   // 새 줄이 오면 맨 아래를 보여 줘요.
   useLayoutEffect(() => {
@@ -57,36 +50,36 @@ export function SerialMonitor({ lines, state }: SerialMonitorProps) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [items]);
 
-  // 손잡이로 높이를 바꾸면 칸의 아래쪽이 제자리에 있게 둘레의 스크롤을 그만큼 옮겨요.
+  /** 손잡이로 바꾸기 바로 전에 보이던 높이 */
+  const before = useRef<number | null>(null);
+  // 손잡이로 높이를 바꾸면 칸의 아래쪽이 제자리에 있게 페이지의 스크롤을 그만큼 옮겨요(좁은 배치).
   // 그래야 손잡이가 끄는 손을 따라오고, 키보드로 높였을 때 늘어난 곳이 화면 밖으로 나가지 않아요.
-  const shown = useRef(height);
-  const byHand = useRef(false);
+  // 넓은 배치에서는 위의 글과 코드 칸이 그만큼 줄거나 늘고, 페이지는 스크롤하지 않아서 옮길 것이 없어요.
   useLayoutEffect(() => {
-    const grown = height - shown.current;
-    shown.current = height;
-    if (!grown || !byHand.current) return;
-    byHand.current = false;
-    scrollerOf(box.current)?.scrollBy({ top: grown, behavior: 'instant' });
+    if (before.current === null || !box.current) return;
+    const grown = Math.round(box.current.getBoundingClientRect().height) - before.current;
+    before.current = null;
+    document.scrollingElement?.scrollBy({ top: grown, behavior: 'instant' });
     // 줄이 보이는 칸도 맨 아래(가장 새 줄)를 그대로 보여 줘요.
-    if (box.current) box.current.scrollTop = box.current.scrollHeight;
+    box.current.scrollTop = box.current.scrollHeight;
   }, [height]);
 
   function save(next: number) {
-    byHand.current = true;
+    before.current = visibleHeight();
     savedLayout.set({ ...layoutOf(savedLayout.get()), serialHeight: next });
   }
 
   function onPointerDown(e: PointerEvent<HTMLDivElement>) {
     if (e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    setDrag({ fromY: e.clientY, from: height, height });
+    setDrag({ fromY: e.clientY, from: visibleHeight(), height });
   }
 
   function onPointerMove(e: PointerEvent<HTMLDivElement>) {
     if (!drag) return;
-    const next = dragSerialHeight(drag.from, e.clientY - drag.fromY);
+    const next = dragSerialHeight(drag.from, e.clientY - drag.fromY, saved);
     if (next === drag.height) return;
-    byHand.current = true;
+    before.current = visibleHeight();
     setDrag({ ...drag, height: next });
   }
 
@@ -94,7 +87,7 @@ export function SerialMonitor({ lines, state }: SerialMonitorProps) {
   function endDrag(keep: boolean) {
     if (!drag) return;
     if (keep && drag.height !== saved) savedLayout.set({ ...layoutOf(savedLayout.get()), serialHeight: drag.height });
-    else if (!keep && drag.height !== saved) byHand.current = true;
+    else if (!keep && drag.height !== saved) before.current = visibleHeight();
     setDrag(null);
   }
 
@@ -102,9 +95,9 @@ export function SerialMonitor({ lines, state }: SerialMonitorProps) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const next =
       e.key === 'ArrowUp'
-        ? stepSerialHeight(height, 1)
+        ? stepSerialHeight(visibleHeight(), 1, height)
         : e.key === 'ArrowDown'
-          ? stepSerialHeight(height, -1)
+          ? stepSerialHeight(visibleHeight(), -1, height)
           : e.key === 'Home'
             ? SERIAL_HEIGHT.min
             : e.key === 'End'

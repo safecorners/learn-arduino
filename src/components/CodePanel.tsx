@@ -22,7 +22,7 @@ export interface Flash {
   from: ChangedFrom;
 }
 
-/** el이나 그 조상 가운데 페이지와 따로 스크롤되는 영역(넓은 배치의 수업 패널)이 있는지 */
+/** el이나 그 조상 가운데 페이지와 따로 스크롤되는 영역이 있는지. 넓은 배치에서 코드가 다 들어가지 않으면 코드 칸(el) 자신이에요. */
 function hasOwnScroller(el: Element | null): boolean {
   for (let node = el; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
     const { overflowY } = getComputedStyle(node);

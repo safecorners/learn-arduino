@@ -86,7 +86,6 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
 
   const sim = useRef<Sim | null>(null);
   const panel = useRef<HTMLElement>(null);
-  const sketchSection = useRef<HTMLElement>(null);
   /** 3D 장면에 올라간 부품과 전선의 자리. 부품을 올리고 나서야 알 수 있어요. */
   const [scene] = useState(() => createStore<SimScene | null>(null));
   const mounted = useStore(scene);
@@ -198,28 +197,8 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
     else revealParam(panel.current, key);
   }
 
-  /**
-   * 실행하면 실행 중인 코드 줄이 보이도록 오른쪽 패널을 내려요.
-   * 스케치의 머리(제목, 복사와 실행 단추)는 화면에 남기고, 위로는 올리지 않아요.
-   */
-  function revealSketch() {
-    const box = panel.current;
-    const sketch = sketchSection.current;
-    if (!box || !sketch) return;
-    const view = box.getBoundingClientRect();
-    const hidden = sketch.getBoundingClientRect().bottom - view.bottom;
-    const room = sketch.getBoundingClientRect().top - view.top;
-    const top = Math.min(hidden, room);
-    if (top <= 0) return;
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    box.scrollBy({ top, behavior: calm ? 'auto' : 'smooth' });
-  }
-
   function toggleRun() {
-    const runner = sim.current?.runner;
-    if (!runner) return;
-    runner.toggle();
-    if (runner.state !== 'idle') revealSketch();
+    sim.current?.runner.toggle();
   }
 
   const running = runState !== 'idle';
@@ -254,7 +233,7 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
 
         {/* 스케치 없는 수업(회로만 꾸미는 수업)은 스케치와 실행 단추, 실행 기록을 보여 주지 않아요. */}
         {hasSketch ? (
-          <section className="sketch" id="sketch" aria-labelledby="sketch-title" ref={sketchSection}>
+          <section className="sketch" id="sketch" aria-labelledby="sketch-title">
             <div className="section-head">
               <h3 id="sketch-title">스케치</h3>
               <div className="actions">

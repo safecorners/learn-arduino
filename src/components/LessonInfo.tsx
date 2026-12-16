@@ -17,7 +17,10 @@ interface LessonInfoProps {
   heading: string;
 }
 
-/** 수업 제목과 설명. "개요 | 확인" 탭으로 나눠 보여 줘요. 배선은 3D 화면의 이름표가 보여 줘요. */
+/**
+ * 수업 제목과 설명. "개요 | 확인" 탭으로 나눠 보여 줘요. 배선은 3D 화면의 이름표가 보여 줘요.
+ * 넓은 배치에서는 패널의 위 구역이고, 길면 여기만 스크롤해요.
+ */
 export function LessonInfo({ lesson, kicker, heading }: LessonInfoProps) {
   const [tab, setTab] = useState<TabId>('overview');
   const buttons = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
@@ -36,8 +39,9 @@ export function LessonInfo({ lesson, kicker, heading }: LessonInfoProps) {
     </>
   );
 
-  const tabs: { id: TabId; label: string; content: ReactNode }[] = [
-    { id: 'overview', label: '개요', content: overview },
+  /** textOnly: 글뿐이라 안에 초점을 받을 것이 없는지 */
+  const tabs: { id: TabId; label: string; content: ReactNode; textOnly?: boolean }[] = [
+    { id: 'overview', label: '개요', content: overview, textOnly: true },
     {
       id: 'checks',
       label: `확인 ${checkedCount(lesson, checks)}/${lesson.checks.length}`,
@@ -80,8 +84,16 @@ export function LessonInfo({ lesson, kicker, heading }: LessonInfoProps) {
           </button>
         ))}
       </div>
+      {/* 글뿐인 내용은 스스로 초점을 받아요. 그래야 마우스 없이도 여기로 와서 방향키로 끝까지 내려 읽을 수 있어요. */}
       {tabs.map((t) => (
-        <div key={t.id} role="tabpanel" id={`panel-${t.id}`} aria-labelledby={`tab-${t.id}`} hidden={t.id !== tab}>
+        <div
+          key={t.id}
+          role="tabpanel"
+          id={`panel-${t.id}`}
+          aria-labelledby={`tab-${t.id}`}
+          tabIndex={t.textOnly ? 0 : undefined}
+          hidden={t.id !== tab}
+        >
           {t.content}
         </div>
       ))}

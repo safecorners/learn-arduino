@@ -27,7 +27,7 @@ interface Drag {
   height: number;
 }
 
-/** 위로 올라가며 실제로 넘쳐서 스크롤되는 영역을 찾아요. 없으면 페이지예요(좁은 배치). */
+/** 위로 올라가며 실제로 넘쳐서 스크롤되는 영역을 찾아요(아주 낮은 창의 수업 패널). 없으면 페이지예요(좁은 배치). */
 function scrollerOf(el: HTMLElement | null): Element | null {
   for (let node = el?.parentElement; node && node !== document.body; node = node.parentElement) {
     const { overflowY } = getComputedStyle(node);
@@ -58,6 +58,7 @@ export function SerialMonitor({ lines, state }: SerialMonitorProps) {
   }, [items]);
 
   // 손잡이로 높이를 바꾸면 칸의 아래쪽이 제자리에 있게 둘레의 스크롤을 그만큼 옮겨요.
+  // 넓은 배치에서는 코드 칸이 그만큼 줄거나 늘어서 옮길 것이 없어요.
   // 그래야 손잡이가 끄는 손을 따라오고, 키보드로 높였을 때 늘어난 곳이 화면 밖으로 나가지 않아요.
   const shown = useRef(height);
   const byHand = useRef(false);

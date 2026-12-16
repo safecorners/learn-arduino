@@ -64,11 +64,19 @@ export class Pointer {
    * 터치는 올리기로 치지 않아요.
    */
   onHover: ((id: string | null, point: { x: number; y: number }) => void) | null = null;
+  /**
+   * 3D 화면 안의 한 자리(왼쪽 위에서 잰 px)에 찍힌 점의 부품 id. 점이 없으면 null이에요.
+   * 점은 부품 위의 허공에 찍혀서 그 자리의 광선은 뒤의 것에 닿기도 해요. 그래서 누를 것은 점에 먼저 물어요.
+   * 올린 것(말풍선)은 묻지 않아요. 마우스 아래에 보이는 것의 이름을 대야 해서요.
+   */
+  spotAt: ((x: number, y: number) => string | null) | null = null;
   private selectables: Selectable[] = [];
   /** 광선을 쏠 물체. 다른 물체 안에 든 것은 빼서 같은 것을 두 번 훑지 않아요. */
   private roots: THREE.Object3D[] = [];
   /** 누른 자리 */
   private press: { x: number; y: number; pointerId: number } | null = null;
+  /** 방금 뗀 것이 끌기가 아니라 누르기였는지. 손가락이면 곧 touchend가 와요. */
+  private tapped = false;
   /** 아직 살펴보지 않은 마지막 마우스 자리. 한 프레임에 한 번만 찾아요. */
   private moved: { x: number; y: number } | null = null;
   /** 마지막으로 살펴본 마우스 자리. 시점이 바뀌면 여기서 다시 찾아요. 벗어나거나 누르면 잊어요. */
@@ -88,6 +96,7 @@ export class Pointer {
     canvas.addEventListener('pointerup', this.onUp);
     canvas.addEventListener('pointercancel', this.onCancel);
     canvas.addEventListener('pointerleave', this.onLeave);
+    canvas.addEventListener('touchend', this.onTouchEnd);
   }
 
   /**
@@ -125,28 +134,31 @@ export class Pointer {
     this.clear();
     this.onSelect = null;
     this.onHover = null;
+    this.spotAt = null;
     const { canvas } = this;
     canvas.removeEventListener('pointerdown', this.onDown);
     canvas.removeEventListener('pointermove', this.onMove);
     canvas.removeEventListener('pointerup', this.onUp);
     canvas.removeEventListener('pointercancel', this.onCancel);
     canvas.removeEventListener('pointerleave', this.onLeave);
+    canvas.removeEventListener('touchend', this.onTouchEnd);
   }
 
-  /** 화면의 한 자리(화면 좌표) 아래에 있는 부품 */
+  /** 화면의 한 자리(화면 좌표) 아래에 있는 부품. 누를 것은 그 자리에 찍힌 점이 먼저예요. */
   private pick(clientX: number, clientY: number): { hover: string | null; select: string | null } {
     if (!this.selectables.length) return { hover: null, select: null };
     const box = this.canvas.getBoundingClientRect();
     const x = ((clientX - box.left) / box.width) * 2 - 1;
     const y = -((clientY - box.top) / box.height) * 2 + 1;
     this.ray.setFromCamera(new THREE.Vector2(x, y), this.camera);
-    return matchHits(
+    const found = matchHits(
       this.selectables,
       this.ray.intersectObjects(
         this.roots.filter((o) => o.visible),
         true,
       ),
     );
+    return { hover: found.hover, select: this.spotAt?.(clientX - box.left, clientY - box.top) ?? found.select };
   }
 
   /** 한 자리 아래의 부품을 찾아서 커서를 맞추고 알려요. */
@@ -166,6 +178,7 @@ export class Pointer {
   }
 
   private readonly onDown = (e: PointerEvent): void => {
+    this.tapped = false;
     // 시점을 돌리는 조작은 그대로 두고, 제자리에서 떼는지만 지켜봐요.
     if (e.button === 0) this.press = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
     // 아직 살펴보지 않은 움직임이 있었으면 커서만은 누른 자리에 맞춰 둬요 (끄는 동안 그대로 남아요).
@@ -199,7 +212,21 @@ export class Pointer {
     const press = this.press;
     if (!press || e.pointerId !== press.pointerId) return;
     this.press = null;
-    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) <= CLICK_SLOP) this.onSelect?.(this.pick(e.clientX, e.clientY).select);
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > CLICK_SLOP) return;
+    this.tapped = true;
+    this.onSelect?.(this.pick(e.clientX, e.clientY).select);
+  };
+
+  /**
+   * 손가락으로 톡 치면 카드가 뜬 다음(pointerup)에 브라우저가 mousedown과 click을 만들어요. 그 자리를 그때의 화면에서 다시 찾아서,
+   * 방금 뜬 카드의 단추가 눌려요. 고르기는 이미 끝났으니 만들지 않게 해요.
+   * 3D 화면을 누르면 초점이 풀리는 것은 mousedown이 하던 일이라 여기서 대신해요(그래야 이어서 누른 Space가 스케치를 실행해요).
+   */
+  private readonly onTouchEnd = (e: TouchEvent): void => {
+    if (!this.tapped) return;
+    this.tapped = false;
+    e.preventDefault();
+    (this.canvas.ownerDocument.activeElement as HTMLElement | null)?.blur();
   };
 
   private readonly onCancel = (e: PointerEvent): void => {

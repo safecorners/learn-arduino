@@ -171,8 +171,10 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
   /** 화면 400×400이 세계의 x −200~200, z −200~200을 위에서 내려다봐요. 화면의 (x, y)는 세계의 (x − 200, y − 200)이에요. */
   function rig() {
     const listeners = new Map<string, (e: unknown) => void>();
+    const blur = vi.fn();
     const canvas = {
       style: { cursor: '' },
+      ownerDocument: { activeElement: { blur } },
       addEventListener: (type: string, fn: (e: unknown) => void) => listeners.set(type, fn),
       removeEventListener: (type: string) => listeners.delete(type),
       getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 400 }),
@@ -219,7 +221,7 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
       { id: 'lamp', object: lamp },
       boardSelects ? { id: 'board', object: board } : { id: 'board', object: board, select: false },
     ];
-    return { pointer, canvas, camera, hovers, points, selects, fire, list, lesson, wire, listeners };
+    return { pointer, canvas, camera, hovers, points, selects, fire, list, lesson, wire, listeners, blur };
   }
   /** 화면의 자리: 기판, 작은 부품, 장치, 빈 곳, 점퍼선 */
   const PCB = [250, 150] as const;
@@ -294,6 +296,50 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     expect(selects).toEqual([]);
   });
 
+  it('점이 있는 자리를 누르면 3D에서 닿은 것보다 그 점의 부품이 먼저예요. 올린 것은 3D에서 닿은 그대로예요', () => {
+    const { pointer, fire, canvas, hovers, selects, list } = rig();
+    pointer.setSelectables(list(false));
+    // 장치의 점이 기판 위의 허공에 찍혀 보여요.
+    pointer.spotAt = (x, y) => (x === PCB[0] && y === PCB[1] ? 'lamp' : null);
+    fire('pointermove', ...PCB);
+    nextFrame();
+    expect([hovers.at(-1), canvas.style.cursor]).toEqual(['board', 'pointer']);
+    fire('pointerdown', ...PCB);
+    fire('pointerup', ...PCB);
+    expect(selects).toEqual(['lamp']);
+    // 점이 없는 자리는 3D에서 닿은 것이에요.
+    fire('pointermove', ...CRYSTAL);
+    nextFrame();
+    expect([hovers.at(-1), canvas.style.cursor]).toEqual(['board:Y1', '']);
+    fire('pointerdown', ...CRYSTAL);
+    fire('pointerup', ...CRYSTAL);
+    expect(selects).toEqual(['lamp', null]);
+  });
+
+  it('점은 3D 화면 안의 자리로 물어요 (3D 화면이 목록과 위쪽 바만큼 밀려 있어도)', () => {
+    const { pointer, fire, canvas, selects, list } = rig();
+    canvas.getBoundingClientRect = () => ({ left: 240, top: 56, width: 400, height: 400 });
+    pointer.setSelectables(list(true));
+    const asked: [number, number][] = [];
+    pointer.spotAt = (x, y) => {
+      asked.push([x, y]);
+      return 'lamp';
+    };
+    fire('pointerdown', 240 + PCB[0], 56 + PCB[1]);
+    fire('pointerup', 240 + PCB[0], 56 + PCB[1]);
+    expect(asked).toEqual([[...PCB]]);
+    expect(selects).toEqual(['lamp']);
+  });
+
+  it('점 위에서 시작해도 끌면 고르지 않아요', () => {
+    const { pointer, fire, selects, list } = rig();
+    pointer.setSelectables(list(true));
+    pointer.spotAt = () => 'lamp';
+    fire('pointerdown', ...PCB);
+    fire('pointerup', PCB[0] + 30, PCB[1]);
+    expect(selects).toEqual([]);
+  });
+
   it('누르거나, 끌거나, 벗어나면 올린 것이 없어져요', () => {
     const { pointer, fire, hovers, list } = rig();
     pointer.setSelectables(list(true));
@@ -337,6 +383,42 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     nextFrame();
     expect(hovers.every((id) => id === null)).toBe(true);
     expect(selects).toEqual(['lamp']);
+  });
+
+  it('손가락으로 톡 치면 뒤따르는 click을 막아요 (방금 뜬 카드의 단추가 눌리지 않게). 초점은 전처럼 풀어요', () => {
+    const { pointer, fire, selects, list, blur } = rig();
+    pointer.setSelectables(list(true));
+    const touch = { pointerType: 'touch' } as const;
+    const preventDefault = vi.fn();
+    fire('pointerdown', ...LAMP, touch);
+    fire('pointerup', ...LAMP, touch);
+    // 고르는 때는 전처럼 손을 떼는 순간이에요.
+    expect(selects).toEqual(['lamp']);
+    expect(blur).not.toHaveBeenCalled();
+    fire('touchend', ...LAMP, { preventDefault });
+    expect(preventDefault).toHaveBeenCalledOnce();
+    expect(blur).toHaveBeenCalledOnce();
+    expect(selects).toEqual(['lamp']);
+  });
+
+  it('끌고 난 뒤의 touchend는 막지 않아요. 앞서 톡 친 것이나 마우스로 누른 것이 남아 있지도 않아요', () => {
+    const { pointer, fire, selects, list, blur } = rig();
+    pointer.setSelectables(list(true));
+    const touch = { pointerType: 'touch' } as const;
+    const preventDefault = vi.fn();
+    // 마우스로 누른 것은 touchend가 없어요. 그다음에 손가락으로 끌어요.
+    fire('pointerdown', ...PCB);
+    fire('pointerup', ...PCB);
+    fire('pointerdown', ...PCB, touch);
+    fire('pointerup', PCB[0] + 30, PCB[1], touch);
+    fire('touchend', PCB[0] + 30, PCB[1], { preventDefault });
+    // 브라우저가 손가락을 가져가서 끝난 것(pointercancel)도 톡 친 것이 아니에요.
+    fire('pointerdown', ...PCB, touch);
+    fire('pointercancel', ...PCB, touch);
+    fire('touchend', ...PCB, { preventDefault });
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(blur).not.toHaveBeenCalled();
+    expect(selects).toEqual(['board']);
   });
 
   it('시점이 바뀌면 마우스가 가만히 있어도 그 자리에서 다시 찾아요', () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type CSSProperties, type Ref } from 'react';
+import { useEffect, useEffectEvent, useRef, type CSSProperties, type Ref } from 'react';
 import { pinLabel } from '@/circuit/pins';
 import type { Param, PartInfo, Value, Values, WireInfo } from '@/lessons/types';
 import { InlineText } from '../InlineText';
@@ -32,6 +32,40 @@ interface InspectorProps {
   onPointWire(wire: WireInfo | null): void;
 }
 
+/** "이어진 선"의 한 줄. 마우스를 올리거나 초점을 주면 3D 화면에서 그 핀을 가리켜요. */
+function WireRow({ wire, onPoint }: { wire: WireInfo; onPoint: InspectorProps['onPointWire'] }) {
+  const pointing = useRef(false);
+  const point = (on: boolean) => {
+    pointing.current = on;
+    onPoint(on ? wire : null);
+  };
+  // 줄이 사라지면(카드를 닫거나 다른 부품으로 바꿔서) 벗어났다는 것(leave, blur)이 오지 않아요.
+  // 이 줄이 켜 둔 표시를 여기서 꺼요. 끄지 않으면 카드가 없는데도 핀 표시가 남아요.
+  const forget = useEffectEvent(() => {
+    if (pointing.current) point(false);
+  });
+  useEffect(() => () => forget(), []);
+
+  return (
+    <li
+      className="wire"
+      style={wireColor(wire.color)}
+      tabIndex={0}
+      onPointerEnter={() => point(true)}
+      onPointerLeave={() => point(false)}
+      onFocus={() => point(true)}
+      onBlur={() => point(false)}
+    >
+      <span className="wire-pin">{pinLabel(wire.pin)}</span>
+      <span className="wire-line" aria-hidden="true" />
+      <span className="wire-to">{wire.to}</span>
+      <span className="wire-note">
+        <b>{wire.colorName} 선</b> {wire.note}
+      </span>
+    </li>
+  );
+}
+
 /**
  * 조작 카드: 3D 화면에서 고른 부품의 설명, 그 부품을 조작하는 값과 그 부품과 짝인 스케치 값, 그 부품에 닿는 전선을 보여 줘요.
  * 3D 화면이 있으면 값을 바꾸는 자리는 여기뿐이에요.
@@ -58,20 +92,10 @@ export function Inspector({
   // 카드가 열리면 카드 전체가 보이는 곳까지 가요(이미 다 보이면 그대로). 좁은 배치에서는 3D 화면이 페이지와 함께 스크롤돼서
   // 카드가 화면 밖에 걸릴 수 있어요. 코드의 값 단추로 열었으면 그 조절기에 초점도 주고, 카드가 이미 열려 있어도 누를 때마다 다시 가요.
   useEffect(() => {
-    const showCard = () => {
-      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      body.current?.closest('.inspector')?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
-    };
-    if (focusKey) {
-      // 차례가 바뀌면 조절기 쪽이 이겨서 카드의 머리가 화면 밖에 남아요.
-      revealParam(body.current, focusKey);
-      showCard();
-      return;
-    }
-    // 3D를 손가락으로 치면 카드가 뜬 다음(pointerup)에 click이 뒤따라요. 그 사이에 페이지가 움직이면
-    // click이 카드의 엉뚱한 단추를 눌러서, 지나갈 때까지 잠깐 기다려요.
-    const id = setTimeout(showCard, 100);
-    return () => clearTimeout(id);
+    // 조절기가 먼저, 카드가 나중이에요. 차례가 바뀌면 조절기 쪽이 이겨서 카드의 머리가 화면 밖에 남아요.
+    if (focusKey) revealParam(body.current, focusKey);
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    body.current?.closest('.inspector')?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
   }, [focusKey, nonce]);
 
   return (
@@ -126,23 +150,7 @@ export function Inspector({
             <h4>이어진 선</h4>
             <ul className="wires" aria-label="이 부품에 이어진 선">
               {wires.map((wire) => (
-                <li
-                  key={`${wire.pin}:${wire.to}`}
-                  className="wire"
-                  style={wireColor(wire.color)}
-                  tabIndex={0}
-                  onPointerEnter={() => onPointWire(wire)}
-                  onPointerLeave={() => onPointWire(null)}
-                  onFocus={() => onPointWire(wire)}
-                  onBlur={() => onPointWire(null)}
-                >
-                  <span className="wire-pin">{pinLabel(wire.pin)}</span>
-                  <span className="wire-line" aria-hidden="true" />
-                  <span className="wire-to">{wire.to}</span>
-                  <span className="wire-note">
-                    <b>{wire.colorName} 선</b> {wire.note}
-                  </span>
-                </li>
+                <WireRow key={`${wire.pin}:${wire.to}`} wire={wire} onPoint={onPointWire} />
               ))}
             </ul>
           </>

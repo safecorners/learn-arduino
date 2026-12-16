@@ -164,6 +164,11 @@ interface LessonBase {
   tips: string[];
   /** 직접 해 보고 표시하는 확인 항목. 수업마다 하나 이상 있어요. */
   checks: Check[];
+  /**
+   * 끝냄의 조건. 'run-and-checks'면 스케치를 한 번 실행하고 확인 항목도 모두 체크해야 끝나요.
+   * 적지 않으면 스케치가 있는 수업은 실행만, 없는 수업은 확인만 봐요 (lib/progress.ts).
+   */
+  finish?: 'run-and-checks';
   source?: LessonSource;
   params: Param[];
   /** {{key}} 자리표시자가 들어간 아두이노 코드 템플릿. 없으면 스케치 없는 수업이에요. */

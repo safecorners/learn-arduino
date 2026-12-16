@@ -26,11 +26,11 @@
 | # | 변경 | 브랜치 | 상태 |
 |---|---|---|---|
 | 1 | `reset-to-day-01` 시작하기와 1일차만 남기기 | `chore/reset-to-day-01` | 완료 ([#22](https://github.com/safecorners/learn-arduino/pull/22)) |
-| 2 | `move-sketch-values-to-parts` 값은 부품 카드에서만 | `feat/values-on-parts` | 커밋 (PR 전) |
-| 3 | `split-lesson-panel` 위아래로 나눈 수업 패널 | `feat/split-panel` | 커밋 (PR 전). `fix-stage-pointing` 위에 쌓음 |
+| 2 | `move-sketch-values-to-parts` 값은 부품 카드에서만 | `feat/values-on-parts` | 완료 ([#28](https://github.com/safecorners/learn-arduino/pull/28)) |
+| 3 | `split-lesson-panel` 위아래로 나눈 수업 패널 | `feat/split-lesson-panel` | 완료 ([#30](https://github.com/safecorners/learn-arduino/pull/30)) |
 | 4 | `add-board-tour-sketch` "보드 알아보기"에 실행 (R5) | `feat/board-tour-sketch` | 대기 (스펙 승인) |
 | 5 | `add-part-tooltips` 부품에 올리면 뜨는 말풍선 (R7) | `feat/part-tooltips` | 완료 ([#24](https://github.com/safecorners/learn-arduino/pull/24)). 2~4번보다 먼저 해서 main 위에 쌓음 |
-| — | `fix-stage-pointing` 3D 화면에서 누른 것이 어긋나는 문제 셋(점, 핀 표시, 손가락으로 치기) | `claude/youthful-mahavira-ce120e` | 커밋 (PR 전). 2번 변경 위에 쌓음 |
+| — | `fix-stage-pointing` 3D 화면에서 누른 것이 어긋나는 문제 셋(점, 핀 표시, 손가락으로 치기) | `fix/stage-pointing` | 완료 ([#29](https://github.com/safecorners/learn-arduino/pull/29)) |
 | 6 | `add-small-part-cards` 작은 부품과 점퍼선의 설명 카드 (R7) | `feat/small-part-cards` | 대기 (스펙 승인) |
 | — | **멈춤: 보드 알아보기와 1일차 확인** | | |
 | 7~ | 2일차부터 하루에 변경 하나 | | 대기 |

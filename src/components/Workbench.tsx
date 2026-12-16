@@ -42,7 +42,7 @@ function useLessonValues(lesson: Lesson) {
     return next;
   }
 
-  /** 적어 준 값만 기본값으로 되돌려요. 조작 카드와 스케치 값이 각자 자기 값을 되돌려요. */
+  /** 적어 준 값만 기본값으로 되돌려요. 조작 카드는 그 카드에 보이는 값만 되돌려요. */
   function reset(keys: readonly string[]): void {
     save(resetValues(lesson, values, keys));
   }
@@ -60,7 +60,7 @@ interface WorkbenchProps {
   view: CircuitView | undefined;
   /** 3D 장면. 준비되기 전에는 null이에요. */
   stage: Stage | null;
-  /** 3D 화면을 열 수 없는지 (WebGL이 없을 때). 그러면 부품의 값도 수업 패널에 놓아요. */
+  /** 3D 화면을 열 수 없는지 (WebGL이 없을 때). 그러면 조작 카드가 없어서 값을 모두 수업 패널에 놓아요. */
   stageFailed: boolean;
   /** 3D 화면 위에 얹은 층. 부품 카드와 조작 카드를 여기에 그려요. */
   overlay: HTMLElement | null;
@@ -90,10 +90,12 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
   /** 3D 장면에 올라간 부품과 전선의 자리. 부품을 올리고 나서야 알 수 있어요. */
   const [scene] = useState(() => createStore<SimScene | null>(null));
   const mounted = useStore(scene);
-  /** 조작 카드로 보고 있는 부품. 보기를 바꾸면 닫혀요. */
-  const [picked, setPicked] = useState<(Inspecting & { view: CircuitView | undefined }) | null>(null);
-  const inspecting = picked && picked.view === view ? picked : null;
-  const inspect = useCallback((next: Inspecting | null) => setPicked(next && { ...next, view }), [view]);
+  /** 조작 카드로 보고 있는 부품과, 그 카드를 연 보기 */
+  const [inspecting, setInspecting] = useState<(Inspecting & { view: CircuitView | undefined }) | null>(null);
+  // 보기를 바꾸면 카드를 닫아요. 가려 두기만 하면 그 보기로 돌아왔을 때 저절로 다시 열려요.
+  // effect에서 비우면 예전 카드로 한 번 그린 뒤 다시 그리게 돼서, React 문서대로 그리는 중에 조건을 걸고 비워요.
+  if (inspecting && inspecting.view !== view) setInspecting(null);
+  const inspect = useCallback((next: Inspecting | null) => setInspecting(next && { ...next, view }), [view]);
 
   // effect 안에서 "지금" 값과 콜백을 읽어요. 값이 바뀔 때마다 부품을 다시 만들지 않으려는 거예요.
   const mountRig = useEffectEvent((target: Stage) => {
@@ -106,7 +108,7 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
   // 배선 카드는 3D 전선과 같은 계획에서 나와요. 보기를 바꾸면 함께 바뀌어요.
   const wiring = useMemo(() => wiringOf(lesson, view), [lesson, view]);
   const parts = useMemo(() => partsOf(lesson, view), [lesson, view]);
-  // 값이 놓일 자리: 부품의 조작 카드, 스케치 값
+  // 값이 놓일 자리: 부품의 조작 카드. 놓일 카드가 없으면(3D 화면이 없을 때) 수업 패널
   const controls = useMemo(
     () => routeParams(lesson, view, stageFailed ? null : parts.map((part) => part.id)),
     [lesson, view, stageFailed, parts],
@@ -185,19 +187,20 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
   }
 
   /**
-   * 코드의 값 단추를 누르면 그 값의 조절기로 가요. 수업 패널(스케치 값)에 있으면 그리로 가고,
-   * 조작 카드에만 있는 값이면 그 부품의 카드를 열어요.
+   * 코드의 값 단추를 누르면 그 값이 있는 부품의 조작 카드를 열고 조절기로 가요.
+   * 놓일 카드가 없어서 수업 패널에 남은 값이면(3D 화면이 없을 때) 패널의 조절기로 가요.
+   * nth: 누른 단추가 코드에 나오는 그 값의 단추 가운데 몇 번째인지. 카드를 닫으면 그 단추로 돌아와요.
    */
-  function showControl(key: string) {
+  function showControl(key: string, nth: number) {
     const inPanel = controls.sketch.some((param) => param.key === key);
     const part = inPanel ? undefined : Object.keys(controls.byPart).find((id) => controls.byPart[id].some((param) => param.key === key));
-    if (part && stage) setPicked({ part, focus: key, nonce: (picked?.nonce ?? 0) + 1, view });
+    if (part && stage) setInspecting({ part, from: { key, nth }, nonce: (inspecting?.nonce ?? 0) + 1, view });
     else revealParam(panel.current, key);
   }
 
   /**
    * 실행하면 실행 중인 코드 줄이 보이도록 오른쪽 패널을 내려요.
-   * 값을 계속 바꿀 수 있게 "스케치 값"은 화면에 남기고, 위로는 올리지 않아요.
+   * 스케치의 머리(제목, 복사와 실행 단추)는 화면에 남기고, 위로는 올리지 않아요.
    */
   function revealSketch() {
     const box = panel.current;
@@ -231,7 +234,7 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
     if (!hasSketch) return;
     return onShortcut('run', (_, event) => runFromKey(event));
   }, [hasSketch]);
-  // 조작 카드에만 있는 값을 뺀 모두를 여기서 기본값으로 되돌려요 (부품과 짝인 스케치 값, 지금 보이지 않는 값도 함께).
+  // 놓일 카드가 없는 값의 자리. 3D 화면이 있으면 지금 수업에는 그런 값이 없어서 보이지 않아요.
   const otherKeys = panelKeys(lesson, controls);
   const valuesBlock = controls.sketch.length ? (
     <div className="sketch-values" id="params" role="group" aria-labelledby="params-title">

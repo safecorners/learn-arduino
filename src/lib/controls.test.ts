@@ -30,7 +30,7 @@ describe('값의 자리', () => {
     expect(keys(placed.sketch)).toEqual(['onMs']);
   });
 
-  it('부품이 화면에 없으면 값을 잃지 않게 스케치 값에 남겨요', () => {
+  it('부품이 화면에 없으면 값을 잃지 않게 수업 패널에 남겨요', () => {
     const l = lesson([power, onMs]);
     const placed = routeParams(l, undefined, ['lamp']);
     expect(placed.byPart).toEqual({});
@@ -63,23 +63,22 @@ describe('부품과 짝인 스케치 값', () => {
   const interval: Param = { ...onMs, key: 'interval', pair: 'board-led' };
   const blink: Param = { ...onMs, pair: ['led', 'board-led'] };
 
-  it('짝인 부품이 화면에 있으면 스케치 값과 그 부품의 조작 카드에 함께 놓여요', () => {
+  it('짝인 부품이 화면에 있으면 그 부품의 조작 카드에만 놓이고 수업 패널에는 남지 않아요', () => {
     const l = lesson([interval, offMs], { code: 'delay({{interval}}); delay({{offMs}});' });
     const placed = routeParams(l, undefined, ['board', 'board-led']);
-    expect(keys(placed.sketch)).toEqual(['interval', 'offMs']);
     expect(keys(placed.byPart['board-led'])).toEqual(['interval']);
-    // 같은 값이에요. 조절기만 두 곳에 있어요.
-    expect(placed.byPart['board-led'][0]).toBe(placed.sketch[0]);
+    // 짝이 없는 값은 놓일 카드가 없어서 수업 패널에 남아요.
+    expect(keys(placed.sketch)).toEqual(['offMs']);
   });
 
   it('조작 카드에는 그 부품만 조작하는 값이 먼저, 짝인 스케치 값이 뒤에 놓여요', () => {
     const l = lesson([blink, color]);
     const placed = routeParams(l, 'breadboard', ['led']);
     expect(keys(placed.byPart.led)).toEqual(['color', 'onMs']);
-    expect(keys(placed.sketch)).toEqual(['onMs']);
+    expect(placed.sketch).toEqual([]);
   });
 
-  it('짝인 부품이 화면에 없으면 스케치 값에만 있어요', () => {
+  it('짝인 부품이 화면에 없으면 값을 잃지 않게 수업 패널에 남아요', () => {
     const l = lesson([interval]);
     const placed = routeParams(l, undefined, ['board', 'lamp']);
     expect(placed.byPart).toEqual({});
@@ -96,7 +95,7 @@ describe('부품과 짝인 스케치 값', () => {
     expect(pairedPart(onMs, ['led'])).toBeUndefined();
   });
 
-  it('3D 화면을 띄우지 못했으면 스케치 값에 한 번만 나와요', () => {
+  it('3D 화면을 띄우지 못했으면 수업 패널에 한 번만 나와요', () => {
     const l = lesson([blink, power]);
     const placed = routeParams(l, undefined, null);
     expect(placed.byPart).toEqual({});
@@ -115,11 +114,11 @@ describe('부품과 짝인 스케치 값', () => {
 describe('기본값으로 되돌리는 범위', () => {
   const blink: Param = { ...onMs, pair: ['led', 'board-led'] };
 
-  it('수업 패널의 기본값은 조작 카드에만 있는 값을 빼고 모두 되돌려요', () => {
+  it('수업 패널의 기본값은 조작 카드에 놓인 값을 빼고 모두 되돌려요', () => {
     const l = lesson([power, blink, offMs, color], { code: 'delay({{onMs}}); delay({{offMs}});' });
     const placed = routeParams(l, 'module', ['board', 'board-led']);
-    // USB 전원은 보드의 카드에만 있어요. 짝인 켜져 있는 시간, 지금 보기에 없는 LED 색은 패널에서 되돌려요.
-    expect(panelKeys(l, placed)).toEqual(['onMs', 'offMs', 'color']);
+    // USB 전원과 켜져 있는 시간은 부품의 카드에서 되돌려요. 카드가 없는 꺼져 있는 시간, 지금 보기에 없는 LED 색은 패널에서 되돌려요.
+    expect(panelKeys(l, placed)).toEqual(['offMs', 'color']);
   });
 
   it('3D 화면이 없으면 모든 값이 패널에 있으니 모두 되돌려요', () => {

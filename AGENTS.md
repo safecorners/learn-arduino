@@ -49,7 +49,7 @@
 - 수업이 넷(시작하기와 1일차)뿐인 것은 의도입니다. 2~9일차는 내렸고 하나씩 다시 넣습니다. 일차를 되살릴 때는 태그 `all-lessons-2026-12-11`에서 그 일차의 수업, 기능, 테스트를 꺼냅니다.
 - 수업을 만드는 방식이 둘(`circuitLesson`, `SceneLesson`)입니다. 새 수업은 회로를 선언하는 `circuitLesson`으로 만듭니다.
 - `src/scene/uno-layout.json`과 `src/lessons/__fixtures__/sketches/`는 스크립트가 만든 파일입니다. `node scripts/extract-board.mjs`, `node scripts/sync-sketches.mjs <일차>`로 다시 만듭니다.
-- 값은 부품의 조작 카드에서만 바꾸는 쪽으로 갑니다. 지금은 수업 패널에 "스케치 값" 묶음이 남아 있고, 없애는 변경(`move-sketch-values-to-parts`)이 대기 중입니다.
+- 값은 부품의 조작 카드에서만 바꿉니다. 수업 패널의 "스케치 값" 묶음은 3D 화면을 띄우지 못했을 때만 나오는 자리라서 지우지 않습니다. 새 값에는 `on`이나 `pair`로 그 화면에 있는 부품을 적습니다(테스트가 확인합니다).
 - 구조의 자세한 설명과 수업을 추가하는 순서는 `README.md`에 있습니다.
 
 ## 작업 방식

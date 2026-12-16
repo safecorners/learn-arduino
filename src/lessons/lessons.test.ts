@@ -142,6 +142,13 @@ describe('스케치 템플릿', () => {
     for (const [, key] of lesson.code!.matchAll(/\{\{(\w+)\}\}/g)) expect(known, `{{${key}}}`).toContain(key);
   });
 
+  it.each(each(withSketch))('%s: 코드에 나오는 값은 모든 보기에서 바꿀 수 있어요 (view를 적지 않아요)', (_id, lesson) => {
+    // 코드는 보기와 상관없이 같아서, 어느 보기에서든 값 단추를 누르면 열 카드가 있어야 해요.
+    const inCode = new Set([...lesson.code!.matchAll(/\{\{(\w+)\}\}/g)].map(([, key]) => key));
+    const limited = lesson.params.filter((param) => inCode.has(param.key) && param.view !== undefined);
+    expect(limited.map((param) => param.key)).toEqual([]);
+  });
+
   it.each(each(withSketch))('%s: 기본값을 채운 코드에 자리표시자가 남지 않아요', (_id, lesson) => {
     expect(sketchSource(lesson, defaults(lesson))).not.toContain('{{');
   });
@@ -257,6 +264,15 @@ describe('부품 카드와 값의 자리', () => {
     for (const param of shown) if (param.on) expect(ids, param.key).toContain(param.on);
   });
 
+  it.each(screens)('%s (%s): 보이는 값은 모두 조작 카드 한 곳에만 놓이고, 수업 패널에는 남지 않아요', (_id, _view, lesson, view) => {
+    const ids = partsOf(lesson, view).map((part) => part.id);
+    const placed = routeParams(lesson, view, ids);
+    const inCards = Object.values(placed.byPart).flatMap((list) => list.map((param) => param.key));
+    const visible = lesson.params.filter((param) => isVisible(param, view)).map((param) => param.key);
+    expect(inCards.sort()).toEqual(visible.sort());
+    expect(placed.sketch.map((param) => param.key)).toEqual([]);
+  });
+
   it.each(screens)('%s (%s): 전선이 닿는 부품(part)은 그 화면에 있는 부품이에요', (_id, _view, lesson, view) => {
     const ids = partsOf(lesson, view).map((part) => part.id);
     for (const wire of wiringOf(lesson, view)?.wires ?? []) {
@@ -353,7 +369,7 @@ describe('실행', () => {
   });
 });
 
-/** 부품과 짝인 스케치 값: 수업 → 부품 → 값. 그 부품의 조작 카드에도 보여요. */
+/** 부품과 짝인 스케치 값: 수업 → 부품 → 값. 그 부품의 조작 카드에 놓여요. */
 const PAIRS: Record<string, Record<string, string[]>> = {
   meet: { 'board-led': ['interval'] },
   // 모듈 보기에서는 L LED, 브레드보드 보기에서는 꽂은 LED
@@ -380,13 +396,12 @@ describe('부품과 짝인 스케치 값', () => {
     }
   });
 
-  it('짝인 값은 보기마다 그 부품의 조작 카드와 "스케치 값"에 함께 놓여요', () => {
+  it('짝인 값은 보기마다 그 부품의 조작 카드 한 곳에만 놓여요', () => {
     for (const lesson of lessons) {
       const wanted = PAIRS[lesson.id] ?? {};
       for (const view of viewsFor(lesson)) {
         const ids = idsOf(lesson, view);
         const placed = routeParams(lesson, view, ids);
-        const sketch = new Set(placed.sketch.map((param) => param.key));
         const actual = Object.fromEntries(
           Object.entries(placed.byPart)
             .map(([part, list]) => [part, list.filter((param) => param.pair !== undefined).map((param) => param.key)] as const)
@@ -394,10 +409,9 @@ describe('부품과 짝인 스케치 값', () => {
         );
         const expected = Object.fromEntries(Object.entries(wanted).filter(([part]) => ids.includes(part)));
         expect(actual, `${lesson.id} (${view ?? '보기 없음'})`).toEqual(expected);
-        for (const list of Object.values(actual)) for (const key of list) expect(sketch.has(key), `${lesson.id}.${key}`).toBe(true);
-        // 한 값의 조절기는 조작 카드 한 곳에만 있어요.
-        const inCards = Object.values(placed.byPart).flatMap((list) => list.map((param) => param.key));
-        expect(new Set(inCards).size, lesson.id).toBe(inCards.length);
+        // 한 값의 조절기는 하나뿐이에요: 다른 카드에도, 수업 패널에도 없어요.
+        const everywhere = [...Object.values(placed.byPart).flat(), ...placed.sketch].map((param) => param.key);
+        expect(new Set(everywhere).size, lesson.id).toBe(everywhere.length);
       }
     }
   });
@@ -411,13 +425,14 @@ describe('부품과 짝인 스케치 값', () => {
     }
   });
 
-  it('3D 화면을 쓸 수 없으면 모든 값이 수업 패널에 한 번씩만 나와요', () => {
+  it('3D 화면을 쓸 수 없으면 그 보기에 보이는 값이 모두 수업 패널에 한 번씩만 나와요', () => {
     for (const lesson of lessons) {
       for (const view of viewsFor(lesson)) {
         const placed = routeParams(lesson, view, null);
         expect(placed.byPart, lesson.id).toEqual({});
         const shown = placed.sketch.map((param) => param.key);
         expect(new Set(shown).size, lesson.id).toBe(shown.length);
+        expect(shown, lesson.id).toEqual(lesson.params.filter((param) => isVisible(param, view)).map((param) => param.key));
       }
     }
   });

@@ -11,7 +11,7 @@ const wireColor = (color: string) => ({ '--wire': color }) as CSSProperties;
 
 interface InspectorProps {
   part: PartInfo;
-  /** 이 부품을 조작하는 값과, 이 부품과 짝인 스케치 값 */
+  /** 이 카드에서 바꾸는 값: 이 부품을 조작하는 값이 먼저, 이 부품과 짝인 스케치 값이 뒤 */
   params: readonly Param[];
   values: Values;
   /** 이 부품에 닿는 전선 */
@@ -34,6 +34,7 @@ interface InspectorProps {
 
 /**
  * 조작 카드: 3D 화면에서 고른 부품의 설명, 그 부품을 조작하는 값과 그 부품과 짝인 스케치 값, 그 부품에 닿는 전선을 보여 줘요.
+ * 3D 화면이 있으면 값을 바꾸는 자리는 여기뿐이에요.
  * 화면을 막지 않는 대화상자라서, 떠 있는 동안에도 3D 화면과 수업 패널을 쓸 수 있어요.
  */
 export function Inspector({
@@ -54,9 +55,23 @@ export function Inspector({
 }: InspectorProps) {
   const body = useRef<HTMLDivElement>(null);
 
-  // 코드의 값 단추로 열었으면 그 조절기로 가요.
+  // 카드가 열리면 카드 전체가 보이는 곳까지 가요(이미 다 보이면 그대로). 좁은 배치에서는 3D 화면이 페이지와 함께 스크롤돼서
+  // 카드가 화면 밖에 걸릴 수 있어요. 코드의 값 단추로 열었으면 그 조절기에 초점도 주고, 카드가 이미 열려 있어도 누를 때마다 다시 가요.
   useEffect(() => {
-    if (focusKey) revealParam(body.current, focusKey);
+    const showCard = () => {
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      body.current?.closest('.inspector')?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+    };
+    if (focusKey) {
+      // 차례가 바뀌면 조절기 쪽이 이겨서 카드의 머리가 화면 밖에 남아요.
+      revealParam(body.current, focusKey);
+      showCard();
+      return;
+    }
+    // 3D를 손가락으로 치면 카드가 뜬 다음(pointerup)에 click이 뒤따라요. 그 사이에 페이지가 움직이면
+    // click이 카드의 엉뚱한 단추를 눌러서, 지나갈 때까지 잠깐 기다려요.
+    const id = setTimeout(showCard, 100);
+    return () => clearTimeout(id);
   }, [focusKey, nonce]);
 
   return (

@@ -5,7 +5,7 @@ import { defaults, isVisible, type Lesson, type Param, type Values } from '../le
 export interface Controls {
   /** 부품 id → 그 부품의 조작 카드에 놓이는 값: 그 부품만 조작하는 값(on)이 먼저, 그 부품과 짝인 스케치 값(pair)이 뒤 */
   byPart: Record<string, Param[]>;
-  /** 수업 패널의 "스케치 값": 스케치를 바꾸는 값. 부품과 짝인 값은 여기에도, 그 부품의 조작 카드에도 있어요. */
+  /** 놓일 조작 카드가 없어서 수업 패널에 남는 값. 3D 화면이 없거나, 값이 가리키는 부품이 그 화면에 없을 때예요. */
   sketch: Param[];
 }
 
@@ -17,10 +17,10 @@ export function pairedPart(param: Param, partIds: readonly string[] | null): str
 }
 
 /**
- * 지금 보이는 실험 값을 자리별로 나눠요.
- * - 부품을 조작하는 값(on)은 그 부품이 3D 화면에 있으면 조작 카드로 가요.
- * - 나머지는 스케치 값이에요. 부품이 화면에 없을 때(3D를 못 띄웠을 때)도 값을 잃지 않게 여기로 와요.
- * - 스케치 값 가운데 부품과 짝인 값(pair)은 그 부품이 화면에 있으면 조작 카드에도 놓여요. 값은 하나이고 조절기만 둘이에요.
+ * 지금 보이는 실험 값을 자리별로 나눠요. 값 하나의 조절기는 한 곳에만 있어요.
+ * - 부품을 조작하는 값(on)은 그 부품의 조작 카드로 가요.
+ * - 부품과 짝인 스케치 값(pair)은 짝인 부품 가운데 화면에 있는 첫 부품의 조작 카드로 가요.
+ * - 놓일 카드가 없는 값(3D를 못 띄웠거나, 가리킨 부품이 화면에 없음)만 잃지 않게 수업 패널에 남겨요.
  *
  * partIds: 3D 화면에 있는 부품의 id. 3D 화면이 없으면 null이에요.
  */
@@ -34,27 +34,25 @@ export function routeParams(lesson: Lesson, view: CircuitView | undefined, partI
       (controls.byPart[param.on] ??= []).push(param);
       continue;
     }
-    controls.sketch.push(param);
     const part = pairedPart(param, partIds);
     if (part) paired.push([part, param]);
+    else controls.sketch.push(param);
   }
   for (const [part, param] of paired) (controls.byPart[part] ??= []).push(param);
   return controls;
 }
 
 /**
- * 수업 패널의 "기본값"이 되돌리는 값: 조작 카드에만 있는 값을 뺀 모두예요.
- * 부품과 짝인 스케치 값, 지금 보이지 않는 값도 들어가요.
+ * 수업 패널의 "기본값"이 되돌리는 값: 조작 카드에 놓인 값을 뺀 모두예요. 지금 보이지 않는 값도 들어가요.
+ * 이 단추는 패널에 남은 값(Controls.sketch)이 있을 때만 보여요.
  */
 export function panelKeys(lesson: Lesson, controls: Controls): string[] {
-  const inPanel = new Set(controls.sketch.map((param) => param.key));
-  const cardOnly = new Set(
+  const inCards = new Set(
     Object.values(controls.byPart)
       .flat()
-      .map((param) => param.key)
-      .filter((key) => !inPanel.has(key)),
+      .map((param) => param.key),
   );
-  return lesson.params.filter((param) => !cardOnly.has(param.key)).map((param) => param.key);
+  return lesson.params.filter((param) => !inCards.has(param.key)).map((param) => param.key);
 }
 
 /** 값을 바꾼 곳: 수업 패널의 조절기, 3D 화면 위 조작 카드의 조절기 */

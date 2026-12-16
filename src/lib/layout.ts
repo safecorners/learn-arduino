@@ -23,7 +23,8 @@ export function clampSerialHeight(height: unknown): number {
 /**
  * 손잡이를 끌 때의 높이. down은 잡은 곳에서 아래로 움직인 거리(px)예요. 위로 끌면 높아져요.
  * from은 잡았을 때 보이던 높이예요. 창이 낮으면 정한 높이(set)보다 낮을 수 있어요.
- * 그때는 위로 끌어도 더 높일 자리가 없으니 정한 높이를 지켜요. 아래로 끌 때만 보이던 높이에서 낮아져요.
+ * 그때는 위로 끌어도 더 높일 자리가 없으니 정한 높이를 지키고, 정한 높이를 넘게 끌 때만 그만큼 높아져요.
+ * 아래로 끌면 보이던 높이에서 낮아져요.
  */
 export function dragSerialHeight(from: number, down: number, set = from): number {
   const next = clampSerialHeight(from - down);

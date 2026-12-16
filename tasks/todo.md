@@ -22,8 +22,8 @@ Source spec: SPEC-split-lesson-panel.md · 계획: `tasks/plan.md`
 
 ## 작업 2: 문서와 스크린샷
 
-- [ ] `README.md`의 화면 설명, `docs/TASKS.md`의 현황표
-- [ ] 2 · 3번 변경 뒤로 미뤄 둔 스크린샷(`docs/screenshots/`)
+- [x] `README.md`의 화면 설명, `docs/TASKS.md`의 현황표
+- [x] 2 · 3번 변경 뒤로 미뤄 둔 스크린샷(`docs/screenshots/`)
 
 ## 작업 3: 두 검토에서 나온 것을 고친다 (2026-12-16에 더함)
 
@@ -40,5 +40,5 @@ Source spec: SPEC-split-lesson-panel.md · 계획: `tasks/plan.md`
 
 ## 확인 지점
 
-- [ ] 바뀌면 안 되는 것: 저장된 배치, 패널 접기와 폭, 탭, Space, DOM id, 복사 결과
-- [ ] 화면만 보는 검토와 코드를 보는 검토가 사소한 것만 남았다고 할 때까지 고침
+- [x] 바뀌면 안 되는 것: 저장된 배치, 패널 접기와 폭, 탭, Space, DOM id, 복사 결과
+- [x] 화면만 보는 검토와 코드를 보는 검토가 사소한 것만 남았다고 할 때까지 고침

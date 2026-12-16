@@ -26,7 +26,7 @@ Source spec: SPEC-add-board-tour-sketch.md
 ## 작업 순서
 
 - [x] 작업 1: 끝냄의 조건 (`finish`, `remaining`, `isComplete`)
-- [ ] 작업 2: `board`의 스케치와 동작, L LED 카드, 안내 글
+- [x] 작업 2: `board`의 스케치와 동작, L LED 카드, 안내 글
 - [ ] 작업 3: "확인" 탭의 남은 일 안내
 - [ ] 작업 4: 문서와 스크린샷
 - [ ] 확인 지점: 성공 기준 전부, 바뀌면 안 되는 것, 화면 검토와 코드 검토

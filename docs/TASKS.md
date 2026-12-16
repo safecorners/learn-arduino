@@ -27,7 +27,7 @@
 |---|---|---|---|
 | 1 | `reset-to-day-01` 시작하기와 1일차만 남기기 | `chore/reset-to-day-01` | 완료 ([#22](https://github.com/safecorners/learn-arduino/pull/22)) |
 | 2 | `move-sketch-values-to-parts` 값은 부품 카드에서만 | `feat/values-on-parts` | 커밋 (PR 전) |
-| 3 | `split-lesson-panel` 위아래로 나눈 수업 패널 | `feat/split-panel` | 대기 (스펙 승인) |
+| 3 | `split-lesson-panel` 위아래로 나눈 수업 패널 | `feat/split-panel` | 커밋 (PR 전). `fix-stage-pointing` 위에 쌓음 |
 | 4 | `add-board-tour-sketch` "보드 알아보기"에 실행 (R5) | `feat/board-tour-sketch` | 대기 (스펙 승인) |
 | 5 | `add-part-tooltips` 부품에 올리면 뜨는 말풍선 (R7) | `feat/part-tooltips` | 완료 ([#24](https://github.com/safecorners/learn-arduino/pull/24)). 2~4번보다 먼저 해서 main 위에 쌓음 |
 | — | `fix-stage-pointing` 3D 화면에서 누른 것이 어긋나는 문제 셋(점, 핀 표시, 손가락으로 치기) | `claude/youthful-mahavira-ce120e` | 커밋 (PR 전). 2번 변경 위에 쌓음 |
@@ -172,6 +172,7 @@
 | 화면 | 3D 배경의 모눈 | 화면에 붙은 모눈(24px, 다섯 칸마다 굵은 선). 시점을 돌려도 그대로 |
 | 화면 | 접힌 수업 목록 | 52px 레일(지금 묶음의 이름과 수업 번호). 좁은 화면에서는 목록 띠가 사라짐 |
 | 화면 | 접는 단추의 자리 | 목록은 위쪽 바 왼쪽(☰), 패널은 3D 화면의 오른쪽 가장자리 가운데(좁은 화면은 아래 가장자리) |
+| 화면 | 수업 패널의 두 구역 (넓은 배치) | 위는 수업 정보(혼자 스크롤), 아래는 스케치(늘 보임). 자리가 모자라면 수업 정보(글 두 줄 반까지) → 코드 칸(네 줄 반까지) → 수업 정보(제목과 탭까지) → 실행 기록의 차례로 줄어듦. 아래에 더 있으면 칸의 끝에 그림자가 짐. 두 구역 사이의 손잡이와 펼치기 단추는 없음 |
 | 화면 | 코드 창 | 어두운 바탕을 유지하되 따뜻한 먹색. 창보다 긴 줄은 줄바꿈 |
 | 화면 | 카드의 자리 | 부품의 점 가까이에서 보드와 부품을 덮지 않는 빈 자리 |
 | 화면 | 조작 카드가 떴을 때의 장면 | 카드가 없는 쪽으로 비켜 서고, 긴 부품은 양 끝이 보일 만큼만 물러남 |
@@ -181,7 +182,7 @@
 
 검토에서 남긴 사소한 문제(다음에 손볼 수 있는 것): 지운 수업의 주소가 돌아갈 길 없는 기본 404 화면(영어)에 닿음, 키보드로 "다음"을 눌러 마지막 수업(`blink`)에 닿으면 초점이 사라짐, 부품 카드가 점퍼선의 일부를 가림, 조작 카드의 점선이 보드를 가로지름, "UNO 보드" 점이 전원 잭 위에 있음, 도구 막대의 "카드" 이름표와 안내 글, 좁은 화면에서 출처 표기의 자리, 작은 글자, `meet`의 리셋 단추 이름표가 자리를 잡지 못함.
 
-스크린샷: [`docs/screenshots/board-tour/`](screenshots/board-tour/), [`docs/screenshots/day-01/`](screenshots/day-01/), [`docs/screenshots/ui/`](screenshots/ui/), [`docs/screenshots/serial-height/`](screenshots/serial-height/), [`docs/screenshots/part-tooltips/`](screenshots/part-tooltips/)(말풍선 여섯 장: 작은 부품, 빈 기판, 이름표 숨김, 조작 카드를 연 채, 구석에서 뒤집힘, 이름표는 하나인 디지털 핀의 줄에 뜬 말풍선. headless 화면에는 마우스가 찍히지 않아서 마우스의 자리에 화살표를 그려 넣었습니다). 수업 패널의 배치가 바뀌는 2 · 3번 변경 뒤에 다시 찍습니다.
+스크린샷: [`docs/screenshots/board-tour/`](screenshots/board-tour/), [`docs/screenshots/day-01/`](screenshots/day-01/), [`docs/screenshots/ui/`](screenshots/ui/), [`docs/screenshots/serial-height/`](screenshots/serial-height/), [`docs/screenshots/part-tooltips/`](screenshots/part-tooltips/)(말풍선 여섯 장: 작은 부품, 빈 기판, 이름표 숨김, 조작 카드를 연 채, 구석에서 뒤집힘, 이름표는 하나인 디지털 핀의 줄에 뜬 말풍선. headless 화면에는 마우스가 찍히지 않아서 마우스의 자리에 화살표를 그려 넣었습니다). 2026-12-16에 2 · 3번 변경 뒤의 화면으로 다시 찍었습니다(말풍선은 스케치가 보이는 "이름표 숨김" 한 장만. 나머지 다섯 장은 패널이 달라지지 않음).
 
 ## 지난 기록
 

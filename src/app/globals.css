@@ -633,18 +633,37 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 
 /*
  * 패널이 옆에 있는 배치: 패널을 위아래로 나눠요. 위의 수업 정보는 혼자 스크롤하고, 아래의 스케치는 늘 보여요.
- * 자리가 모자라면 코드 칸이 먼저 네 줄까지 줄고, 그다음 수업 정보가 제목과 탭만 남을 때까지 줄어요.
- * 그래도 모자란 아주 낮은 창에서만 패널이 통째로 스크롤해요.
+ * 스케치가 내용만큼 자리를 잡고, 남는 자리는 모두 수업 정보가 써요. 자리가 모자라면 이 차례로 줄어요.
+ *   1. 수업 정보: 180px까지 (제목과 탭, 글 두 줄 반)
+ *   2. 코드 칸: 네 줄 반까지
+ *   3. 수업 정보: 126px까지 (제목과 탭)
+ *   4. 실행 기록: 줄이 보이는 칸 80px까지
+ * 2~4의 차례는 flex의 줄어드는 비율로 정해요. 앞의 것이 다 줄고 나서야 다음 것이 줄 만큼 차이를 크게 뒀어요.
  */
 @media (width > 1100px) {
-  /* 180px: 제목과 탭, 글 두 줄 반(줄이 중간에서 끊겨서 아래에 더 있다는 것이 보여요). 126px: 제목과 탭. 남는 자리는 모두 여기로 와요. */
-  .lesson-info { flex: 1 1 180px; min-height: 126px; overflow: auto; }
-  /* 코드 칸과 수업 정보가 줄어드는 차례를 함께 정하려고 스케치의 상자를 없애요. 안의 것이 바로 패널에 놓여요. */
+  .lesson-info { flex: 1 1000 180px; min-height: 126px; overflow: auto; }
+  /* 수업 정보와 함께 줄어드는 차례를 정하려고 스케치의 상자를 없애요. 안의 것이 바로 패널에 놓여요. */
   .sketch { display: contents; }
   .sketch > * { flex: none; margin-inline: 20px; }
   .sketch > .section-head { margin-top: 18px; }
-  .sketch > .code { flex: 0 10000 auto; min-height: calc(4lh + 14px); }
-  .sketch > .serial { margin-bottom: 18px; }
+  .sketch > .code { flex: 0 1000000 auto; min-height: calc(4.5lh + 14px); }
+  .sketch > .serial { flex: 0 1 auto; min-height: 124px; display: flex; flex-direction: column; margin-bottom: 18px; }
+  .serial > * { flex: none; }
+  .serial > .serial-lines { flex: 0 1 auto; }
+  /* Tab으로 확인 칸에 가면 그 항목의 글까지 보이게 해요. */
+  .lesson-info input { scroll-margin-block: 14px 44px; }
+  /*
+   * 아래에 더 있으면 아래쪽 끝에 그림자가 져요. 그림자(scroll)는 칸의 끝에 붙어 있고,
+   * 바탕색의 덮개(local)는 내용의 끝에 붙어 있어서 끝까지 내리거나 내용이 다 보이면 그림자를 가려요.
+   */
+  .lesson-info, .sketch > .code {
+    background:
+      linear-gradient(transparent, var(--cover) 70%) bottom / 100% 34px no-repeat local,
+      linear-gradient(transparent, var(--more)) bottom / 100% 12px no-repeat scroll,
+      var(--cover);
+  }
+  .lesson-info { --cover: var(--surface); --more: rgba(42, 37, 32, 0.2); }
+  .sketch > .code { --cover: var(--code-bg); --more: rgba(235, 228, 214, 0.2); }
 }
 
 @media (max-width: 1100px) {

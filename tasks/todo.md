@@ -25,6 +25,17 @@ Source spec: SPEC-split-lesson-panel.md · 계획: `tasks/plan.md`
 - [ ] `README.md`의 화면 설명, `docs/TASKS.md`의 현황표
 - [ ] 2 · 3번 변경 뒤로 미뤄 둔 스크린샷(`docs/screenshots/`)
 
+## 작업 3: 두 검토에서 나온 것을 고친다 (2026-12-16에 더함)
+
+**받아들이는 조건:**
+- [x] 낮은 창(1366×768, 1280×600)에서 실행 기록을 가장 높여도 실행 단추, 코드, 탭이 보이고 패널이 넘치지 않음. 손잡이는 보이는 높이에서 바로 움직이고, 창을 키우면 정한 높이로 돌아옴
+- [x] 좁은 배치에서 손잡이의 움직임(끌기, 키보드, 두 번 누르기)과 저장되는 값이 고치기 전과 같음
+- [x] 아래에 더 있을 때만 칸의 끝에 그림자가 있고, 끝까지 내리거나 다 보이면 없음 (Chromium, WebKit)
+- [x] 확인 탭에서 Tab으로 닿은 항목이 온전히 보임
+- [x] 개요의 글에 줬던 초점을 빼고, 탭 단추에서 ↓ · PageDown · End로 끝까지 내려감 (Chromium, WebKit)
+
+**고칠 파일:** `src/app/globals.css`, `SerialMonitor.tsx`, `LessonInfo.tsx`
+
 ## 확인 지점
 
 - [ ] 바뀌면 안 되는 것: 저장된 배치, 패널 접기와 폭, 탭, Space, DOM id, 복사 결과

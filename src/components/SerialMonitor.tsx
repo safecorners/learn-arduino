@@ -20,20 +20,11 @@ interface SerialMonitorProps {
   state: RunState;
 }
 
-/** 손잡이를 끄는 중: 잡은 곳(화면의 y)과 그때 보이던 높이, 지금 높이 */
+/** 손잡이를 끄는 중: 잡은 곳(화면의 y)과 그때 보이던 높이, 지금 정한 높이 */
 interface Drag {
   fromY: number;
   from: number;
   height: number;
-}
-
-/** 위로 올라가며 실제로 넘쳐서 스크롤되는 영역을 찾아요(아주 낮은 창의 수업 패널). 없으면 페이지예요(좁은 배치). */
-function scrollerOf(el: HTMLElement | null): Element | null {
-  for (let node = el?.parentElement; node && node !== document.body; node = node.parentElement) {
-    const { overflowY } = getComputedStyle(node);
-    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) return node;
-  }
-  return document.scrollingElement;
 }
 
 /** 실행 기록의 이름. 손잡이의 이름에도 써요. */
@@ -61,14 +52,14 @@ export function SerialMonitor({ lines, state }: SerialMonitorProps) {
 
   /** 손잡이로 바꾸기 바로 전에 보이던 높이 */
   const before = useRef<number | null>(null);
-  // 손잡이로 높이를 바꾸면 칸의 아래쪽이 제자리에 있게 둘레의 스크롤을 그만큼 옮겨요.
+  // 손잡이로 높이를 바꾸면 칸의 아래쪽이 제자리에 있게 페이지의 스크롤을 그만큼 옮겨요(좁은 배치).
   // 그래야 손잡이가 끄는 손을 따라오고, 키보드로 높였을 때 늘어난 곳이 화면 밖으로 나가지 않아요.
-  // 넓은 배치에서는 코드 칸이 그만큼 줄거나 늘어요. 더 줄일 수 없어서 패널이 넘칠 때만 옮길 것이 있어요.
+  // 넓은 배치에서는 위의 글과 코드 칸이 그만큼 줄거나 늘고, 페이지는 스크롤하지 않아서 옮길 것이 없어요.
   useLayoutEffect(() => {
     if (before.current === null || !box.current) return;
     const grown = Math.round(box.current.getBoundingClientRect().height) - before.current;
     before.current = null;
-    scrollerOf(box.current)?.scrollBy({ top: grown, behavior: 'instant' });
+    document.scrollingElement?.scrollBy({ top: grown, behavior: 'instant' });
     // 줄이 보이는 칸도 맨 아래(가장 새 줄)를 그대로 보여 줘요.
     box.current.scrollTop = box.current.scrollHeight;
   }, [height]);
@@ -86,7 +77,7 @@ export function SerialMonitor({ lines, state }: SerialMonitorProps) {
 
   function onPointerMove(e: PointerEvent<HTMLDivElement>) {
     if (!drag) return;
-    const next = dragSerialHeight(drag.from, e.clientY - drag.fromY);
+    const next = dragSerialHeight(drag.from, e.clientY - drag.fromY, saved);
     if (next === drag.height) return;
     before.current = visibleHeight();
     setDrag({ ...drag, height: next });
@@ -104,9 +95,9 @@ export function SerialMonitor({ lines, state }: SerialMonitorProps) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const next =
       e.key === 'ArrowUp'
-        ? Math.max(height, stepSerialHeight(visibleHeight(), 1)) // 자리가 모자라 더 못 높이면 정한 높이를 그대로 둬요.
+        ? stepSerialHeight(visibleHeight(), 1, height)
         : e.key === 'ArrowDown'
-          ? stepSerialHeight(visibleHeight(), -1)
+          ? stepSerialHeight(visibleHeight(), -1, height)
           : e.key === 'Home'
             ? SERIAL_HEIGHT.min
             : e.key === 'End'

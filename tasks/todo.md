@@ -32,9 +32,11 @@ Source spec: SPEC-split-lesson-panel.md · 계획: `tasks/plan.md`
 - [x] 좁은 배치에서 손잡이의 움직임(끌기, 키보드, 두 번 누르기)과 저장되는 값이 고치기 전과 같음
 - [x] 아래에 더 있을 때만 칸의 끝에 그림자가 있고, 끝까지 내리거나 다 보이면 없음 (Chromium, WebKit)
 - [x] 확인 탭에서 Tab으로 닿은 항목이 온전히 보임
+- [x] 1280×600에서도 확인 탭을 열면 첫 항목의 글이 보임 (코드 칸의 최소를 세 줄 반으로)
+- [x] 낮은 창에서 손잡이를 위로 끌거나 제자리에서 놓아도 정한 높이가 그대로이고, 내리면 보이던 높이에서 낮아짐 (`layout.test.ts`)
 - [x] 개요의 글에 줬던 초점을 빼고, 탭 단추에서 ↓ · PageDown · End로 끝까지 내려감 (Chromium, WebKit)
 
-**고칠 파일:** `src/app/globals.css`, `SerialMonitor.tsx`, `LessonInfo.tsx`
+**고칠 파일:** `src/app/globals.css`, `src/lib/layout.ts`(테스트 포함), `SerialMonitor.tsx`, `LessonInfo.tsx`
 
 ## 확인 지점
 

@@ -635,7 +635,7 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
  * 패널이 옆에 있는 배치: 패널을 위아래로 나눠요. 위의 수업 정보는 혼자 스크롤하고, 아래의 스케치는 늘 보여요.
  * 스케치가 내용만큼 자리를 잡고, 남는 자리는 모두 수업 정보가 써요. 자리가 모자라면 이 차례로 줄어요.
  *   1. 수업 정보: 180px까지 (제목과 탭, 글 두 줄 반)
- *   2. 코드 칸: 네 줄 반까지
+ *   2. 코드 칸: 세 줄 반까지
  *   3. 수업 정보: 126px까지 (제목과 탭)
  *   4. 실행 기록: 줄이 보이는 칸 80px까지
  * 2~4의 차례는 flex의 줄어드는 비율로 정해요. 앞의 것이 다 줄고 나서야 다음 것이 줄 만큼 차이를 크게 뒀어요.
@@ -646,7 +646,7 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
   .sketch { display: contents; }
   .sketch > * { flex: none; margin-inline: 20px; }
   .sketch > .section-head { margin-top: 18px; }
-  .sketch > .code { flex: 0 1000000 auto; min-height: calc(4.5lh + 14px); }
+  .sketch > .code { flex: 0 1000000 auto; min-height: calc(3.5lh + 14px); }
   .sketch > .serial { flex: 0 1 auto; min-height: 124px; display: flex; flex-direction: column; margin-bottom: 18px; }
   .serial > * { flex: none; }
   .serial > .serial-lines { flex: 0 1 auto; }

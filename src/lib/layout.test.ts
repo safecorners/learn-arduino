@@ -85,3 +85,26 @@ describe('시리얼 모니터의 높이', () => {
     expect(layoutOf({ serialHeight: null }).serialHeight).toBe(150);
   });
 });
+
+describe('창이 낮아서 실행 기록이 정한 높이보다 낮게 보일 때', () => {
+  it('내리면 보이는 높이에서 바로 낮아져요', () => {
+    expect(stepSerialHeight(235, -1, 480)).toBe(219);
+    expect(dragSerialHeight(235, 40, 480)).toBe(195);
+  });
+
+  it('올리거나 제자리에 두면 더 높일 자리가 없으니 정한 높이를 지켜요', () => {
+    expect(stepSerialHeight(235, 1, 480)).toBe(480);
+    expect(dragSerialHeight(235, 0, 480)).toBe(480);
+    expect(dragSerialHeight(235, -40, 480)).toBe(480);
+  });
+
+  it('정한 높이보다 더 높이 끌면 그 높이예요', () => {
+    expect(dragSerialHeight(235, -100, 300)).toBe(335);
+  });
+
+  it('정한 높이가 그대로 보이면 보통 때와 같아요', () => {
+    expect(stepSerialHeight(150, 1, 150)).toBe(166);
+    expect(dragSerialHeight(150, -40, 150)).toBe(190);
+    expect(dragSerialHeight(150, 40, 150)).toBe(110);
+  });
+});

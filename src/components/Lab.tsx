@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { resolveView, viewsOf, wiringOf } from '@/circuit/views';
 import { lessons, locate, unitLabel } from '@/lessons';
 import type { Lesson } from '@/lessons/types';
@@ -42,8 +42,21 @@ interface StepProps {
   shortcut: string;
 }
 
-/** 위쪽 바의 "이전"과 "다음". 더 갈 곳이 없으면 누를 수 없는 글자로 남아요. */
+/**
+ * 위쪽 바의 "이전"과 "다음". 더 갈 곳이 없으면 누를 수 없는 링크(href가 없는 role="link")로 남아요.
+ * 키보드로 눌러 처음이나 끝에 닿으면 링크가 사라지면서 초점이 페이지 밖으로 떨어지니, 그 자리의 것이 초점을 이어받아요.
+ * Tab 순서에는 넣지 않고(tabIndex -1), 마우스로는 누르지 않아요(globals.css). 마우스로 누른 것과 [ ]로 옮긴 것은 초점을 건드리지 않아요.
+ */
 function Step({ id, to, label, arrow, lead = false, shortcut }: StepProps) {
+  /** 키보드로 눌렀는지. 키보드(Enter)와 읽기 도구로 누른 click은 detail이 0이에요. */
+  const pressed = useRef(false);
+  const end = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    // 그사이 사용자가 다른 곳에 초점을 뒀으면 빼앗지 않아요.
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (!to && pressed.current && lost) end.current?.focus({ preventScroll: true });
+    pressed.current = false;
+  }, [to]);
   const mark = <span aria-hidden="true">{arrow}</span>;
   const text = (
     <>
@@ -61,11 +74,15 @@ function Step({ id, to, label, arrow, lead = false, shortcut }: StepProps) {
       aria-label={`${label} 수업: ${to.title}`}
       aria-keyshortcuts={shortcut}
       title={`${to.title} · ${shortcut} 키`}
+      onClick={(e) => {
+        pressed.current = e.detail === 0;
+      }}
     >
       {text}
     </Link>
   ) : (
-    <span id={id} aria-disabled="true">
+    // 좁은 화면에서는 글자(.label)가 숨어서 이름을 따로 적어요.
+    <span id={id} ref={end} role="link" aria-disabled="true" aria-label={`${label} 수업`} tabIndex={-1}>
       {text}
     </span>
   );

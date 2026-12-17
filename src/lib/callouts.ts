@@ -367,6 +367,7 @@ export function layoutCallouts(items: readonly CalloutItem[], space: CalloutArea
  * - 양보하는 이름표(yields)는 그것 때문에 다른 이름표가 감춰지거나 다른 점이 덮일 때 빠져요.
  *   보이는 이름표는 그것이 처음부터 없을 때와 같아요. 점은 남으니 나머지는 그 점을 비켜서 다시 놓아요.
  *   비키느라 감춰지는 이름표나 덮이는 점이 생기면 비키지 않아요.
+ *   양보하는 이름표가 여럿이면 하나 때문이어도 함께 빠져요(지금은 리셋 버튼 하나뿐이에요).
  */
 export function showCallouts(items: readonly CalloutItem[], space: CalloutArea): Placed[] {
   const show = (list: readonly CalloutItem[], area = space) =>

@@ -135,6 +135,28 @@ export function hullOf(points: readonly Point[]): Point[] {
   return [...half(sorted), ...half([...sorted].reverse())];
 }
 
+/** 볼록한 다각형을 어느 쪽으로나 by만큼 넓혀요. 귀퉁이는 둥글게 돌아가요. */
+export function growHull(hull: readonly Point[], by: number): Point[] {
+  const turns = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
+  return hullOf(hull.flatMap((p) => turns.map((angle) => ({ x: p.x + Math.cos(angle) * by, y: p.y + Math.sin(angle) * by }))));
+}
+
+/** from에서 to로 긋는 선이 볼록한 다각형의 둘레에 처음 닿는 곳. 닿지 않으면 to예요. */
+export function enterHull(from: Point, to: Point, hull: readonly Point[]): Point {
+  let first = 1;
+  hull.forEach((a, i) => {
+    const b = hull[(i + 1) % hull.length];
+    const along = { x: to.x - from.x, y: to.y - from.y };
+    const edge = { x: b.x - a.x, y: b.y - a.y };
+    const turn = along.x * edge.y - along.y * edge.x;
+    if (!turn) return;
+    const onLine = ((a.x - from.x) * edge.y - (a.y - from.y) * edge.x) / turn;
+    const onEdge = ((a.x - from.x) * along.y - (a.y - from.y) * along.x) / turn;
+    if (onLine >= 0 && onLine < first && onEdge >= 0 && onEdge <= 1) first = onLine;
+  });
+  return first === 1 ? to : { x: from.x + (to.x - from.x) * first, y: from.y + (to.y - from.y) * first };
+}
+
 /** 이름표가 부품을 덮는 만큼의 벌점. 조금이라도 덮으면 한 칸 더 먼 자리를 고르게 해요. */
 function cover(rect: Rect, body: Shape, size: number): number {
   const hidden = covered(rect, body);

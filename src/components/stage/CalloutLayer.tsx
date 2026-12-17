@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import * as THREE from 'three';
 import type { IconName } from '@/lessons/types';
-import { beforeDot, covered, dotUnder, hullOf, layoutCallouts, nearestOnRect, type CalloutItem, type Point, type Rect } from '@/lib/callouts';
+import { beforeDot, covered, dotUnder, enterHull, growHull, hullOf, layoutCallouts, nearestOnRect, type CalloutItem, type Point, type Rect } from '@/lib/callouts';
 import type { Stage } from '@/scene/stage';
 import { Icon } from './Icon';
 
@@ -51,6 +51,12 @@ interface CalloutLayerProps {
   onHover?(id: string | null): void;
   /** 고른 점까지 점선을 그을 조작 카드. 없으면 긋지 않아요. */
   tether?: RefObject<HTMLElement | null>;
+  /**
+   * 고른 것이 items에 없을 때(설명 카드를 연 것) 점선이 닿을 자리 (세계 좌표).
+   * outline: 그 부품의 상자예요. 화면에 비친 윤곽을 따라 둘레를 그려요. 작은 부품은 이웃과 1mm도 떨어져 있지 않아서
+   * 기판에 그리는 테두리로는 이웃까지 둘러싸거나 이웃에 가려져요. 큰 부품 뒤에 숨은 것도 둘레는 보여요.
+   */
+  pinned?: { at: THREE.Vector3; outline?: THREE.Box3 };
   /** 카드를 놓지 않을 자리를 돌려줘요 (3D 화면 안의 좌표). */
   blocked(): Rect[];
   /** 카드가 되도록 덮지 않을 점 (세계 좌표). 점퍼선이 지나는 곳이에요. */
@@ -86,6 +92,8 @@ function isDrawn(object: THREE.Object3D): boolean {
   for (let at: THREE.Object3D | null = object; at; at = at.parent) if (!at.visible) return false;
   return true;
 }
+/** 부품의 윤곽과 그 둘레에 그리는 선 사이의 틈 (px) */
+const OUTLINE_PX = 4;
 /** 시점이 이만큼(ms) 가만히 있으면 카드의 자리를 다시 잡아요. */
 const SETTLE_MS = 140;
 
@@ -104,12 +112,14 @@ export function CalloutLayer({
   onSelect,
   onHover,
   tether,
+  pinned,
   blocked,
   avoid,
   shun,
 }: CalloutLayerProps) {
   const nodes = useRef(new Map<string, Nodes>());
   const tetherLine = useRef<SVGLineElement>(null);
+  const outlineShape = useRef<SVGPolygonElement>(null);
   // 마우스를 올리거나 초점을 준 이름표예요. 그 선과 점, 카드를 함께 강조해요.
   const [hot, setHot] = useState<string | null>(null);
   const hover = (id: string | null) => {
@@ -122,9 +132,9 @@ export function CalloutLayer({
   useEffect(() => {
     if (labels) return () => forgetHover();
   }, [labels]);
-  const live = useRef({ labels, selected, blocked });
+  const live = useRef({ labels, selected, blocked, pinned });
   useEffect(() => {
-    live.current = { labels, selected, blocked };
+    live.current = { labels, selected, blocked, pinned };
   });
   /** 카드의 자리를 다시 잡아 달라는 표시 (카드나 주변의 크기가 바뀌었을 때) */
   const stale = useRef(true);
@@ -275,18 +285,29 @@ export function CalloutLayer({
         line.classList.add('is-placed');
       }
 
+      // 설명 카드를 연 부품의 둘레
+      const { pinned: pin } = live.current;
+      const around = pin?.outline ? growHull(shapeOf(pin.outline), OUTLINE_PX) : [];
+      const shape = outlineShape.current;
+      if (shape) {
+        shape.style.display = around.length ? '' : 'none';
+        if (around.length) shape.setAttribute('points', around.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '));
+      }
+
       // 조작 카드에서 고른 점까지 잇는 점선
       const rope = tetherLine.current;
       if (rope) {
         const panel = tether?.current;
-        const target = picked ? seen.get(picked) : undefined;
+        const target = pin ? stage.toScreen(pin.at) : picked ? seen.get(picked) : undefined;
         if (panel && target) {
           const from = nearestOnRect(
             { x: panel.offsetLeft, y: panel.offsetTop, width: panel.offsetWidth, height: panel.offsetHeight },
             target.x,
             target.y,
           );
-          const to = items.find((item) => item.id === picked)?.noDot ? beforeDot(from, target) : target;
+          // 점이 없으면 부품을 덮지 않게 그 앞에서 멈춰요. 둘레가 있으면 둘레까지만 그어요.
+          const bare = pin || items.find((item) => item.id === picked)?.noDot;
+          const to = around.length ? enterHull(from, target, around) : bare ? beforeDot(from, target) : target;
           rope.setAttribute('x1', from.x.toFixed(1));
           rope.setAttribute('y1', from.y.toFixed(1));
           rope.setAttribute('x2', to.x.toFixed(1));
@@ -331,6 +352,7 @@ export function CalloutLayer({
           />
         ))}
         <line className="tether" ref={tetherLine} style={{ display: 'none' }} />
+        <polygon className="outline" ref={outlineShape} style={{ display: 'none' }} />
       </svg>
       {items.map((item, index) => (
         <button

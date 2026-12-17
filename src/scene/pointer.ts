@@ -84,6 +84,8 @@ export class Pointer {
   /** 마지막으로 시점이 바뀐 것을 봤을 때의 시점 */
   private readonly seenView = new THREE.Matrix4();
   private readonly seenLens = new THREE.Matrix4();
+  /** 목록이 바뀌어서, 가만히 있는 마우스 아래를 다시 찾아야 하는지 */
+  private changed = false;
   private frame = 0;
   private readonly ray = new THREE.Raycaster();
 
@@ -105,17 +107,19 @@ export class Pointer {
    */
   setSelectables(list: Selectable[], occluders: THREE.Object3D[] = []): void {
     this.selectables = list;
+    this.changed = true;
     const all = new Set([...list.map((s) => s.object), ...occluders]);
     this.roots = [...all].filter((object) => !hasAncestorIn(object, all));
   }
 
   /**
-   * 화면을 그릴 때마다 불러요 (시점이 정해진 뒤). 시점이 바뀌었으면 마우스가 가만히 있어도 그 아래의 부품이 달라지니까,
-   * 마지막 자리에서 다시 찾아요. 그래서 말풍선과 커서는 늘 지금 마우스 아래에 있는 것을 가리켜요.
+   * 화면을 그릴 때마다 불러요 (시점이 정해진 뒤). 시점이나 가리킬 것의 목록이 바뀌었으면 마우스가 가만히 있어도
+   * 그 아래의 부품이 달라지니까, 마지막 자리에서 다시 찾아요. 그래서 말풍선과 커서는 늘 지금 마우스 아래에 있는 것을 가리켜요.
    */
   refresh(): void {
     const { camera } = this;
-    if (isStill(this.seenView, camera.matrixWorld) && this.seenLens.equals(camera.projectionMatrix)) return;
+    if (!this.changed && isStill(this.seenView, camera.matrixWorld) && this.seenLens.equals(camera.projectionMatrix)) return;
+    this.changed = false;
     this.seenView.copy(camera.matrixWorld);
     this.seenLens.copy(camera.projectionMatrix);
     // 이번 프레임에 마우스도 움직였으면 look()이 곧 찾아요.
@@ -256,7 +260,7 @@ function isInside(node: THREE.Object3D, root: THREE.Object3D): boolean {
 }
 
 /** node와 그 위쪽(부모, 그 부모 …)이 모두 보이는지 */
-function isShown(node: THREE.Object3D): boolean {
+export function isShown(node: THREE.Object3D): boolean {
   for (let o: THREE.Object3D | null = node; o; o = o.parent) if (!o.visible) return false;
   return true;
 }

@@ -3,10 +3,10 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createBoard, type Board } from './board';
 import { createCallout, createFrame } from './callout';
-import { ease, fitScale, fitZoom, insetShift, ndcToScreen, orbitY, steerZoom } from './camera';
+import { ease, fitScale, fitZoom, insetShift, liftUntil, ndcToScreen, orbitY, steerZoom } from './camera';
 import { FX_LAYER, OutlinePass, type Backdrop } from './outlinePass';
 import { createBreadboard, type Breadboard } from './parts';
-import { Pointer } from './pointer';
+import { isShown, Pointer } from './pointer';
 
 /**
  * 보기 모드마다 가장 가까이 다가가는 축척(mm/px). 장면이 작아도 이보다 크게 보여 주지는 않아요.
@@ -56,6 +56,9 @@ export interface Inset {
   bottom?: number;
 }
 const SIDES = ['left', 'right', 'top', 'bottom'] as const;
+
+/** 부품에서 카메라까지 이만큼(mm)은 막혀 있어도 가려진 것으로 치지 않아요. 부품의 윗면 자신에 닿는 것이에요. */
+const SKIN = 0.2;
 
 /** 시점: 보는 점, 보는 방향(점에서 카메라 쪽), 확대 배율 */
 interface Pose {
@@ -296,8 +299,9 @@ export class Stage {
   /**
    * 상자가 (카드에 가려지지 않은 자리의) 가운데에 크게 보이도록 다가가요. 보는 방향은 그대로예요.
    * most: 이보다 크게는 다가가지 않아요 (둘레가 함께 보이게).
+   * reveal: 지금 방향에서 다른 것에 가려져 있으면 보일 때까지 시점을 위로 들어 올려요 (큰 부품 뒤의 작은 부품).
    */
-  focus(box: THREE.Box3, most = 4): void {
+  focus(box: THREE.Box3, most = 4, reveal = false): void {
     const sphere = box.getBoundingSphere(new THREE.Sphere());
     // 카드가 막 뜨는 중이어도, 다 뜬 뒤에 남을 자리에 맞춰요.
     const { freeW, freeH, perPx } = this.area(this.insetGoal);
@@ -305,7 +309,9 @@ export class Stage {
     // 카드가 덮은 만큼 장면 전체가 작게 맞춰지므로, 카드를 열기 전의 크기(keep)를 기준으로 해요.
     const before = this.area({ top: 0, right: 0, bottom: 0, left: 0 }).perPx;
     const keep = Math.min(cap, (this.camera.zoom * perPx) / before);
-    const { direction } = this.pose();
+    const now = this.pose().direction;
+    const lifted = reveal ? liftUntil(now, (from) => this.isCovered(box, from)) : now;
+    const direction = new THREE.Vector3(lifted.x, lifted.y, lifted.z);
     let zoom = fitZoom(sphere.radius, freeW * perPx, freeH * perPx, 0.7, keep, cap);
     // 긴 부품(브레드보드)은 그 크기로는 남은 자리에 다 들어오지 않아요. 화면에 비친 너비와 높이로 맞춰,
     // 양 끝이 카드 밑이나 화면 밖으로 나가지 않을 만큼만 물러나요.
@@ -356,6 +362,21 @@ export class Stage {
       controls.target.add(move);
       camera.position.add(move);
     }
+  }
+
+  /** 상자의 윗면을 direction 쪽에서 볼 때 절반 넘게 다른 것에 가려지는지. 가운데와 네 귀퉁이 안쪽의 다섯 곳을 봐요. */
+  private isCovered(box: THREE.Box3, direction: { x: number; y: number; z: number }): boolean {
+    const towards = new THREE.Vector3(direction.x, direction.y, direction.z).normalize();
+    const roots = [this.board.group, this.breadboard.group, this.lessonGroup];
+    const ray = new THREE.Raycaster();
+    ray.camera = this.camera; // 빛 번짐(Sprite)에 닿는지 볼 때 써요.
+    const at = (u: number, v: number) =>
+      new THREE.Vector3(THREE.MathUtils.lerp(box.min.x, box.max.x, u), box.max.y, THREE.MathUtils.lerp(box.min.z, box.max.z, v));
+    const covered = [at(0.5, 0.5), at(0.2, 0.2), at(0.8, 0.2), at(0.2, 0.8), at(0.8, 0.8)].filter((point) => {
+      ray.set(point.addScaledVector(towards, SKIN), towards);
+      return ray.intersectObjects(roots).some((hit) => isShown(hit.object));
+    });
+    return covered.length > 2;
   }
 
   /** 상자를 direction 쪽에서 볼 때 화면에 비치는 너비와 높이 (월드 단위) */

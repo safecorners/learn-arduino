@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import * as THREE from 'three';
 import { pinLabel } from '@/circuit/pins';
+import { BOARD } from '@/lessons/board-parts';
 import type { Param, PartInfo, Value, Values, WireInfo, Wiring } from '@/lessons/types';
 import type { Rect } from '@/lib/callouts';
 import type { LabelMode } from '@/lib/labels';
 import { returnButton, type ClosedBy, type CodeButton } from '@/lib/return-focus';
-import { bodyId, pointables } from '@/lib/tips';
+import { bodyId, noteOf, pointables } from '@/lib/tips';
 import type { Inset, Stage } from '@/scene/stage';
 import { CalloutLayer, type Callout } from './CalloutLayer';
 import { Inspector } from './Inspector';
@@ -19,8 +20,9 @@ export interface SimScene {
   wireAnchors: THREE.Vector3[];
 }
 
-/** 조작 카드로 보고 있는 부품. 코드의 값 단추로 열었으면 어느 단추였는지도 들고 있어요. */
+/** 카드로 보고 있는 것. 코드의 값 단추로 열었으면 어느 단추였는지도 들고 있어요. */
 export interface Inspecting {
+  /** 수업의 부품(`board-usb`)이면 조작 카드, 보드에 그린 부품 하나(`board:Y1`)면 설명 카드가 떠요. */
   part: string;
   /** 누른 값 단추. 열자마자 그 값의 조절기에 초점을 주고, 닫으면 이 단추로 돌아와요. */
   from?: CodeButton;
@@ -165,7 +167,15 @@ export function StageOverlay({
   onToggleRun,
 }: StageOverlayProps) {
   const shapes = useMemo(() => shapesOf(stage, scene, parts), [stage, scene, parts]);
-  const shown = inspecting ? shapes.find((shape) => shape.info.id === inspecting.part) : undefined;
+  // 보고 있는 것: 이 수업의 부품이거나(조작 카드), 카드가 없는 보드의 부품 하나예요(설명 카드).
+  const openId = inspecting?.part;
+  const { shown, isNote } = useMemo(() => {
+    const part = shapes.find((shape) => shape.info.id === openId);
+    const note = openId && !part ? noteOf(openId, parts) : null;
+    return { shown: part ?? (note ? shapesOf(stage, scene, [note])[0] : undefined), isNote: Boolean(note) };
+  }, [stage, scene, shapes, parts, openId]);
+  /** 설명 카드를 연 것의 자리와 둘레 */
+  const pinned = useMemo(() => (isNote && shown ? { at: shown.anchor, outline: shown.box } : undefined), [isNote, shown]);
   const card = useRef<HTMLElement>(null);
   /** 조작 카드를 열기 전에 초점이 있던 곳. 닫으면 돌아가요. 코드의 값 단추로 열었으면 비워 둬요. */
   const opener = useRef<Element | null>(null);
@@ -264,16 +274,16 @@ export function StageOverlay({
       })),
     );
     // 점퍼선은 가리킬 수 없지만 뒤의 부품을 가려요. 그 위에서는 뒤의 부품 이름을 대지 않아요.
-    stage.pointer.setSelectables(pointables(stage.board.parts(), picks, stage.board.group, around), [stage.lessonGroup]);
+    stage.pointer.setSelectables(pointables(stage.board.parts(), picks, stage.board.group, parts, around), [stage.lessonGroup]);
     stage.pointer.onSelect = (id) => (id ? selectPart(id) : closeFromEvent('stage'));
     return () => {
       stage.pointer.setSelectables([]);
       stage.pointer.onSelect = null;
     };
-  }, [stage, shapes, selectPart]);
+  }, [stage, shapes, parts, selectPart]);
 
-  // 고른 부품(없으면 카드에 올려 둔 부품)을 테두리로 둘러싸요.
-  const framedShape = shown ?? (wireMode ? undefined : shapes.find((shape) => shape.info.id === hoveredPart));
+  // 고른 부품(없으면 카드에 올려 둔 부품)을 테두리로 둘러싸요. 설명 카드를 연 것의 둘레는 CalloutLayer가 그려요.
+  const framedShape = isNote ? undefined : (shown ?? (wireMode ? undefined : shapes.find((shape) => shape.info.id === hoveredPart)));
   const framed = framedShape?.box;
   const framedOnBoard = Boolean(framedShape?.info.onBoard);
   useEffect(() => {
@@ -330,7 +340,7 @@ export function StageOverlay({
     if (!shownBox) return;
     home.current ??= stage.remember();
     // 카드의 높이가 정해진 뒤(가려진 자리를 알린 뒤)에 다가가요.
-    const id = requestAnimationFrame(() => stage.focus(shownBox, compact ? 4 : 1.8));
+    const id = requestAnimationFrame(() => stage.focus(shownBox, compact ? 4 : 1.8, isNote));
     return () => cancelAnimationFrame(id);
     // 부품이 바뀔 때만 다시 맞춰요. 상자는 값이 바뀔 때마다 새로 만들어져요.
   }, [stage, compact, shownId]);
@@ -498,6 +508,7 @@ export function StageOverlay({
           onSelect={selectPart}
           onHover={setHoveredPart}
           tether={card}
+          pinned={pinned}
           blocked={blocked}
           avoid={scene.wireAnchors}
         />
@@ -512,11 +523,14 @@ export function StageOverlay({
           wires={partWires}
           focusKey={focusKey}
           nonce={inspecting?.nonce}
-          running={running}
+          // 설명 카드는 무엇인지 알려 주기만 해요. 실행은 수업 패널과 조작 카드에서 해요.
+          running={isNote ? null : running}
+          isNote={isNote}
           onChange={onChange}
           onReset={() => onReset(params.map((param) => param.key))}
           // 좁은 화면은 카드를 열 때 이미 남은 자리에 맞춰 크게 다가가서, "여기로 확대"를 눌러도 달라지지 않아요.
-          onZoom={compact ? undefined : () => stage.focus(shown.box)}
+          onZoom={compact ? undefined : () => stage.focus(shown.box, undefined, isNote)}
+          onBoard={isNote && parts.some((part) => part.id === BOARD.id) ? () => selectPart(BOARD.id) : undefined}
           onToggleRun={onToggleRun}
           onClose={() => close('button')}
           onPointWire={setPointed}

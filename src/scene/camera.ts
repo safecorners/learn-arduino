@@ -64,3 +64,26 @@ export function steerZoom(zoom: number, direction: number, dt: number, rate: num
   const next = zoom * Math.pow(rate, (direction * dt) / 1000);
   return Math.min(max, Math.max(min, next));
 }
+
+/** 가려진 것을 찾아 시점을 들어 올릴 때의 한 걸음과 끝 (내려다보는 각도, 라디안) */
+const LIFT = { step: Math.PI / 18, top: (Math.PI * 80) / 180 } as const;
+
+/**
+ * 가려진 것이 보일 때까지, 보는 방향을 위에서 내려다보는 쪽으로 조금씩 들어 올려요. 도는 방향은 그대로예요.
+ * 이미 보이거나 끝까지 올려도 가려져 있으면 받은 방향을 그대로 돌려줘요.
+ * direction: 보는 점에서 카메라 쪽. hidden: 그 방향에서 볼 때 가려지는지
+ */
+export function liftUntil<D extends { x: number; y: number; z: number }>(
+  direction: D,
+  hidden: (direction: { x: number; y: number; z: number }) => boolean,
+): D | { x: number; y: number; z: number } {
+  if (!hidden(direction)) return direction;
+  const around = Math.atan2(direction.x, direction.z);
+  const from = Math.atan2(direction.y, Math.hypot(direction.x, direction.z));
+  for (let angle = from + LIFT.step; angle < LIFT.top + LIFT.step; angle += LIFT.step) {
+    const up = Math.min(angle, LIFT.top);
+    const lifted = { x: Math.cos(up) * Math.sin(around), y: Math.sin(up), z: Math.cos(up) * Math.cos(around) };
+    if (up > from && !hidden(lifted)) return lifted;
+  }
+  return direction;
+}

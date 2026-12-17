@@ -544,6 +544,28 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     expect(hovers).toEqual(['board:Y1', null, 'board', null]);
   });
 
+  it('가리킬 것의 목록이 바뀌면 마우스도 시점도 가만히 있어도 그 자리에서 다시 찾아요', () => {
+    const { pointer, fire, hovers, canvas, list } = rig();
+    pointer.setSelectables(list(false));
+    pointer.refresh();
+    fire('pointermove', ...CRYSTAL);
+    nextFrame();
+    expect([hovers.at(-1), canvas.style.cursor]).toEqual(['board:Y1', '']);
+    // 목록을 바꾸는 동안(비웠다가 새로 적기)에는 알리지 않고, 다음 그림에서 한 번만 찾아요.
+    pointer.setSelectables([]);
+    pointer.setSelectables(list(true).slice(1));
+    expect(hovers).toEqual(['board:Y1']);
+    pointer.refresh();
+    pointer.refresh();
+    expect(hovers).toEqual(['board:Y1', 'board']);
+    expect(canvas.style.cursor).toBe('pointer');
+    // 벗어난 뒤에는 찾지 않아요.
+    fire('pointerleave', 0, 0);
+    pointer.setSelectables(list(true));
+    pointer.refresh();
+    expect(hovers).toEqual(['board:Y1', 'board', null]);
+  });
+
   it('점퍼선 위에서는 뒤의 부품 이름을 대지 않고, 누르면 전처럼 뒤의 부품이 골라져요', () => {
     const { pointer, fire, hovers, selects, canvas, list, lesson, wire } = rig();
     pointer.setSelectables(list(true), [lesson]);

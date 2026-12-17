@@ -21,11 +21,15 @@ interface InspectorProps {
   nonce?: number;
   /** 스케치가 있는 수업이면 실행 상태. 없으면 실행 단추를 보여 주지 않아요. */
   running: boolean | null;
+  /** 값이 없는 설명 카드인지 (보드의 작은 부품). 읽을 것이 글뿐이라서 좁은 화면에서도 긴 설명을 보여 줘요. */
+  isNote?: boolean;
   ref?: Ref<HTMLElement>;
   onChange(key: string, value: Value): void;
   onReset(): void;
   /** 없으면 "여기로 확대"를 보여 주지 않아요(좁은 화면은 카드를 열 때 이미 그만큼 다가가요). */
   onZoom?(): void;
+  /** 설명 카드에서 "UNO 보드" 조작 카드로 가요. 그 카드가 없는 수업에서는 없어요. */
+  onBoard?(): void;
   onToggleRun(): void;
   onClose(): void;
   /** 전선에 마우스를 올리거나 초점을 줬을 때. 3D 화면에서 그 핀을 가리켜요. */
@@ -69,6 +73,7 @@ function WireRow({ wire, onPoint }: { wire: WireInfo; onPoint: InspectorProps['o
 /**
  * 조작 카드: 3D 화면에서 고른 부품의 설명, 그 부품을 조작하는 값과 그 부품과 짝인 스케치 값, 그 부품에 닿는 전선을 보여 줘요.
  * 3D 화면이 있으면 값을 바꾸는 자리는 여기뿐이에요.
+ * 카드가 따로 없는 보드의 작은 부품은 같은 자리에 글만 있는 설명 카드로 떠요 (isNote).
  * 화면을 막지 않는 대화상자라서, 떠 있는 동안에도 3D 화면과 수업 패널을 쓸 수 있어요.
  */
 export function Inspector({
@@ -79,10 +84,12 @@ export function Inspector({
   focusKey,
   nonce,
   running,
+  isNote = false,
   ref,
   onChange,
   onReset,
   onZoom,
+  onBoard,
   onToggleRun,
   onClose,
   onPointWire,
@@ -100,7 +107,7 @@ export function Inspector({
 
   return (
     <section
-      className="inspector"
+      className={isNote ? 'inspector is-note' : 'inspector'}
       id="inspector"
       role="dialog"
       aria-labelledby="inspector-title"
@@ -156,11 +163,16 @@ export function Inspector({
           </>
         ) : null}
       </div>
-      {onZoom || params.length || running !== null ? (
+      {onZoom || onBoard || params.length || running !== null ? (
         <footer className="inspector-actions">
           {onZoom ? (
             <button type="button" className="ghost" id="zoom-part" onClick={onZoom}>
               여기로 확대
+            </button>
+          ) : null}
+          {onBoard ? (
+            <button type="button" className="ghost" id="to-board" onClick={onBoard}>
+              UNO 보드
             </button>
           ) : null}
           {params.length ? (

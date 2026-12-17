@@ -58,6 +58,16 @@ React라서 테스트가 보지 못합니다. 브라우저 스크립트를 먼�
 
 **고칠 파일:** `src/lessons/types.ts`, `src/lessons/board-parts.ts`, `src/lib/callouts.ts`, `src/components/stage/CalloutLayer.tsx`, `src/components/stage/StageOverlay.tsx`, `src/app/globals.css`, 두 테스트
 
+## 작업 7: 켜진 L LED를 노랗게 (2026-12-17에 사용자가 더함)
+
+**받아들이는 조건:**
+- [x] 테스트: 켜진 몸통에서 나오는 빛의 합이 1을 넘지 않고 색의 비율이 그대로임(고치기 전에는 14.3). 끄면 꺼진 색으로 돌아옴
+- [x] 브라우저: `board`, `meet`, `blink`("보드만")에서 켜진 몸통이 노란색(색상 44~45°, 채도 76%. 고치기 전에는 13°, 15%)이고 꺼진 색은 그대로임
+- [x] 브라우저: ON LED가 초록색임
+- [x] 개요의 글이 화면과 맞음("L LED가 노랗게 빛나요")
+
+**고칠 파일:** `src/scene/board.ts`, `src/scene/board.test.ts`(새로), `src/lessons/start/board.ts`
+
 ## 확인 지점
 
 - [x] 바뀌면 안 되는 것: 수업 id와 주소, 확인 항목 id, 저장된 값의 모양, 다른 세 수업의 스케치와 끝냄

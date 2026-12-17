@@ -47,7 +47,7 @@ Source spec: SPEC-add-small-part-cards.md · 계획: `tasks/plan.md`
 
 ## 작업 5: 문서와 스크린샷
 
-- [ ] `README.md`, `docs/TASKS.md`(6번 행과 R7, 남긴 것), `docs/screenshots/`
+- [x] `README.md`, `docs/TASKS.md`(6번 행과 R7, 남긴 것), `docs/screenshots/`
 
 ## 확인 지점
 

@@ -8,6 +8,16 @@ export function fitZoom(radius: number, viewWidth: number, viewHeight: number, f
   return Math.min(max, Math.max(min, zoom));
 }
 
+/**
+ * 다가갈 때의 배율 범위. 이미 보던 배율(now)보다 작게는 가지 않고, most보다 크게도 가지 않아요.
+ * 보던 배율이 most보다 크면 most로 물러나요. stay: 물러나지 않고 보던 배율을 지켜요 (크게 확대해서 찾은 작은 부품).
+ * limit: 확대할 수 있는 끝
+ */
+export function zoomRange(now: number, most: number, limit: number, stay = false): { min: number; max: number } {
+  const max = Math.min(stay ? Math.max(most, now) : most, limit);
+  return { min: Math.min(max, now), max };
+}
+
 /** 천천히 출발해서 천천히 멈춰요 (0~1). */
 export function ease(t: number): number {
   const x = Math.min(1, Math.max(0, t));

@@ -134,7 +134,7 @@ export const BOARD_SMALL: readonly SmallPart[] = [
     name: '전해 커패시터',
     icon: 'component',
     about: '전기를 담아 두어 전원 전압이 출렁이지 않게 해요.',
-    detail: '하나는 전원 잭으로 들어온 전압에, 하나는 5V에 이어져 있어요. +와 −가 있는 부품이고, 검은 표시가 있는 쪽이 −예요.',
+    detail: '하나는 전원 잭으로 들어온 전압에, 하나는 5V에 이어져 있어요. +와 −가 있는 부품이고, 검은 표시가 있는 쪽이 −예요. 윗면의 + 모양 홈은 극 표시가 아니에요.',
     onBoard: ['PC1', 'PC2'],
   },
   {
@@ -238,7 +238,7 @@ export const BOARD_SMALL: readonly SmallPart[] = [
     name: 'RX LED',
     icon: 'led',
     about: '보드가 컴퓨터에서 데이터를 받을 때 깜빡여요.',
-    detail: 'RX는 "받기"라는 뜻이에요. 스케치를 업로드할 때 빠르게 깜빡이고, USB 통신 칩이 켜고 꺼요.',
+    detail: 'RX는 "받기"라는 뜻이에요. 실제 보드에서는 스케치를 업로드할 때 빠르게 깜빡이고, USB 통신 칩이 켜고 꺼요.',
     onBoard: ['RX'],
   },
   {

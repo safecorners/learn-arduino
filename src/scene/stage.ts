@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createBoard, type Board } from './board';
 import { createCallout, createFrame } from './callout';
-import { ease, fitScale, fitZoom, insetShift, liftUntil, ndcToScreen, orbitY, steerZoom } from './camera';
+import { ease, fitScale, fitZoom, insetShift, liftUntil, ndcToScreen, orbitY, steerZoom, zoomRange } from './camera';
 import { FX_LAYER, OutlinePass, type Backdrop } from './outlinePass';
 import { createBreadboard, type Breadboard } from './parts';
 import { isShown, Pointer } from './pointer';
@@ -60,11 +60,26 @@ const SIDES = ['left', 'right', 'top', 'bottom'] as const;
 /** 부품에서 카메라까지 이만큼(mm)은 막혀 있어도 가려진 것으로 치지 않아요. 부품의 윗면 자신에 닿는 것이에요. */
 const SKIN = 0.2;
 
-/** 시점: 보는 점, 보는 방향(점에서 카메라 쪽), 확대 배율 */
-interface Pose {
-  target: THREE.Vector3;
+/** 가려진 자리가 없을 때 */
+const NO_INSET: Required<Inset> = { left: 0, right: 0, top: 0, bottom: 0 };
+
+/** 시점이 그대로인지 볼 때의 여유: 방향(라디안)과 배율(비율) */
+const SAME_VIEW = 0.01;
+
+/** 보는 방향(보는 점에서 카메라 쪽)과 확대 배율 */
+interface View {
   direction: THREE.Vector3;
   zoom: number;
+}
+
+/** 시점: 보는 점, 보는 방향, 확대 배율 */
+interface Pose extends View {
+  target: THREE.Vector3;
+}
+
+/** 보는 방향과 확대 배율이 같은지 */
+function isSameView(a: View, b: View): boolean {
+  return a.direction.angleTo(b.direction) < SAME_VIEW && Math.abs(a.zoom / b.zoom - 1) < SAME_VIEW;
 }
 
 /** Three.js 장면, 카메라, 보드, 브레드보드와 렌더 루프를 담당해요. 단위는 mm예요. */
@@ -97,6 +112,8 @@ export class Stage {
   private view: StageView = 'bench';
   /** 옮겨 가는 중인 시점 */
   private flight: { from: Pose; to: Pose; start: number } | null = null;
+  /** 설명 카드의 작은 것을 보려고 다가간 것: 그 앞에 보던 방향과 크기, 다다를 시점 */
+  private peek: { from: { direction: THREE.Vector3; pxPerMm: number }; to: View } | null = null;
   /** 키보드로 움직이는 중인 방향. 누르고 있는 키가 없으면 null이에요. */
   private steering: Steer | null = null;
   /** 카드에 가려진 자리(px). inset은 지금 값이고, insetGoal을 향해 조금씩 옮겨 가요. */
@@ -299,18 +316,21 @@ export class Stage {
   /**
    * 상자가 (카드에 가려지지 않은 자리의) 가운데에 크게 보이도록 다가가요. 보는 방향은 그대로예요.
    * most: 이보다 크게는 다가가지 않아요 (둘레가 함께 보이게).
+   * note: 설명 카드로 보는 작은 것이에요. 이미 더 크게 보고 있었으면 물러나지 않아요 (확대해서 찾은 부품).
+   *   다음에 조작 카드로 큰 부품을 볼 때는 이 걸음을 없던 것으로 치고, 그 앞의 시점에서 다가가요. 그사이 시점을 움직였으면 움직인 그대로예요.
    * reveal: 지금 방향에서 다른 것에 가려져 있으면 보일 때까지 시점을 위로 들어 올려요 (큰 부품 뒤의 작은 부품).
    */
-  focus(box: THREE.Box3, most = 4, reveal = false): void {
+  focus(box: THREE.Box3, { most = 4, note = false, reveal = false }: { most?: number; note?: boolean; reveal?: boolean } = {}): void {
     const sphere = box.getBoundingSphere(new THREE.Sphere());
     // 카드가 막 뜨는 중이어도, 다 뜬 뒤에 남을 자리에 맞춰요.
     const { freeW, freeH, perPx } = this.area(this.insetGoal);
-    const cap = Math.min(most, this.controls.maxZoom);
-    // 카드가 덮은 만큼 장면 전체가 작게 맞춰지므로, 카드를 열기 전의 크기(keep)를 기준으로 해요.
-    const before = this.area({ top: 0, right: 0, bottom: 0, left: 0 }).perPx;
-    const keep = Math.min(cap, (this.camera.zoom * perPx) / before);
-    const now = this.pose().direction;
-    const lifted = reveal ? liftUntil(now, (from) => this.isCovered(box, from)) : now;
+    const heading = this.heading();
+    // 작은 부품을 보려고 다가간 그대로면, 그 앞의 시점에서 시작해요.
+    const peek = this.peek && isSameView(this.peek.to, heading) ? this.peek : null;
+    // 카드가 덮은 만큼 장면 전체가 작게 맞춰져서, 같은 배율도 카드에 따라 크기가 달라요. 그래서 배율 대신 보이던 크기를 들고 있어요.
+    const from = peek?.from ?? { direction: heading.direction, pxPerMm: heading.zoom / this.area(note ? this.inset : NO_INSET).perPx };
+    const { min: keep, max: cap } = zoomRange(note && peek ? heading.zoom : from.pxPerMm * perPx, most, this.controls.maxZoom, note);
+    const lifted = reveal ? liftUntil(from.direction, (way) => this.isCovered(box, way)) : from.direction;
     const direction = new THREE.Vector3(lifted.x, lifted.y, lifted.z);
     let zoom = fitZoom(sphere.radius, freeW * perPx, freeH * perPx, 0.7, keep, cap);
     // 긴 부품(브레드보드)은 그 크기로는 남은 자리에 다 들어오지 않아요. 화면에 비친 너비와 높이로 맞춰,
@@ -318,6 +338,7 @@ export class Stage {
     const { width, height } = this.extent(box, direction);
     const fits = Math.min((freeW * perPx * 0.94) / width, (freeH * perPx * 0.94) / height);
     if (fits < zoom) zoom = Math.max(fits, keep * 0.55);
+    this.peek = note ? { from, to: { direction, zoom } } : null;
     this.fly({ target: box.getCenter(new THREE.Vector3()), direction, zoom }, true);
   }
 
@@ -367,9 +388,8 @@ export class Stage {
   /** 상자의 윗면을 direction 쪽에서 볼 때 절반 넘게 다른 것에 가려지는지. 가운데와 네 귀퉁이 안쪽의 다섯 곳을 봐요. */
   private isCovered(box: THREE.Box3, direction: { x: number; y: number; z: number }): boolean {
     const towards = new THREE.Vector3(direction.x, direction.y, direction.z).normalize();
-    const roots = [this.board.group, this.breadboard.group, this.lessonGroup];
+    const roots = [this.board.group, this.breadboard.group, this.lessonGroup].filter((root) => root.visible);
     const ray = new THREE.Raycaster();
-    ray.camera = this.camera; // 빛 번짐(Sprite)에 닿는지 볼 때 써요.
     const at = (u: number, v: number) =>
       new THREE.Vector3(THREE.MathUtils.lerp(box.min.x, box.max.x, u), box.max.y, THREE.MathUtils.lerp(box.min.z, box.max.z, v));
     const covered = [at(0.5, 0.5), at(0.2, 0.2), at(0.8, 0.2), at(0.2, 0.8), at(0.8, 0.8)].filter((point) => {
@@ -398,9 +418,9 @@ export class Stage {
     return { width: hi[0] - lo[0], height: hi[1] - lo[1] };
   }
 
-  /** 지금 시점을 기억해 둬요. 돌려받은 함수를 부르면 그 시점으로 부드럽게 돌아가요. */
+  /** 지금 시점(옮겨 가는 중이면 다다를 시점)을 기억해 둬요. 돌려받은 함수를 부르면 그 시점으로 부드럽게 돌아가요. */
   remember(): () => void {
-    const pose = this.pose();
+    const pose = this.heading();
     return () => this.fly(pose, true);
   }
 
@@ -433,6 +453,11 @@ export class Stage {
   private pose(): Pose {
     const target = this.controls.target.clone();
     return { target, direction: this.camera.position.clone().sub(target).normalize(), zoom: this.camera.zoom };
+  }
+
+  /** 다다를 시점. 옮겨 가는 중이 아니면 지금 시점이에요. */
+  private heading(): Pose {
+    return this.flight?.to ?? this.pose();
   }
 
   private applyPose({ target, direction, zoom }: Pose): void {

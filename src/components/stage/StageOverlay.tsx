@@ -377,18 +377,18 @@ export function StageOverlay({
     if (!shownBox) return;
     home.current ??= stage.remember();
     // 카드의 높이가 정해진 뒤(가려진 자리를 알린 뒤)에 다가가요.
-    const id = requestAnimationFrame(() => stage.focus(shownBox, compact ? 4 : 1.8, reveal));
+    const id = requestAnimationFrame(() => stage.focus(shownBox, { most: compact ? 4 : 1.8, note: isNote, reveal }));
     return () => cancelAnimationFrame(id);
     // 부품이 바뀔 때만 다시 맞춰요. 상자는 값이 바뀔 때마다 새로 만들어져요.
   }, [stage, compact, shownId]);
   // 카드가 모두 닫히면(또는 3D 화면이 사라지면) 처음 카드를 열기 전의 시점으로 돌아가요.
-  // 목록만 있는 카드로 돌아와도 돌아가지만, 기억은 남겨 둬요. 옮겨 가는 중에 다음 항목을 골라도 처음의 시점을 잃지 않아요.
+  // 목록만 있는 카드로 돌아와도 같아요.
   const isFramed = Boolean(shownBox);
   useEffect(() => {
     if (isFramed) return;
     home.current?.();
-    if (!shownId) home.current = null;
-  }, [isFramed, shownId]);
+    home.current = null;
+  }, [isFramed]);
   useEffect(
     () => () => {
       home.current?.();
@@ -576,8 +576,8 @@ export function StageOverlay({
           onChange={onChange}
           onReset={() => onReset(params.map((param) => param.key))}
           // 좁은 화면은 카드를 열 때 이미 남은 자리에 맞춰 크게 다가가서, "여기로 확대"를 눌러도 달라지지 않아요.
-          onZoom={compact || !shownBox ? undefined : () => stage.focus(shownBox, undefined, reveal)}
-          onBoard={shown.info.onBoard && isNote && parts.some((part) => part.id === BOARD.id) ? () => moveTo({ part: BOARD.id }) : undefined}
+          onZoom={compact || !shownBox ? undefined : () => stage.focus(shownBox, { note: isNote, reveal })}
+          onOpenBoard={shown.info.onBoard && isNote && listHome === BOARD.id ? () => moveTo({ part: BOARD.id }) : undefined}
           onToggleRun={onToggleRun}
           onClose={() => close('button')}
           onPointWire={setPointed}

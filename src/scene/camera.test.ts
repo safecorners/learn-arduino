@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ease, fitScale, fitZoom, insetShift, liftUntil, ndcToScreen, orbitY, steerZoom } from './camera';
+import { ease, fitScale, fitZoom, insetShift, liftUntil, ndcToScreen, orbitY, steerZoom, zoomRange } from './camera';
 
 describe('확대 배율 (정사영 카메라)', () => {
   it('공이 화면의 짧은 쪽에서 정한 만큼을 차지해요', () => {
@@ -163,5 +163,25 @@ describe('가려진 것이 보일 때까지 시점 들어 올리기', () => {
     expect(same).toEqual(home);
     expect(Math.max(...seen)).toBeLessThan(90);
     expect(Math.max(...seen)).toBeGreaterThan(75);
+  });
+});
+
+describe('다가갈 때의 배율 범위', () => {
+  it('보던 배율보다 작게도, 정한 것보다 크게도 가지 않아요', () => {
+    expect(zoomRange(1.2, 1.8, 14)).toEqual({ min: 1.2, max: 1.8 });
+  });
+
+  it('이미 더 크게 보고 있었으면 정한 배율로 물러나요', () => {
+    expect(zoomRange(5, 1.8, 14)).toEqual({ min: 1.8, max: 1.8 });
+  });
+
+  it('확대해서 찾은 작은 부품이면 물러나지 않아요', () => {
+    expect(zoomRange(5, 1.8, 14, true)).toEqual({ min: 5, max: 5 });
+    expect(zoomRange(1.2, 1.8, 14, true)).toEqual({ min: 1.2, max: 1.8 });
+  });
+
+  it('확대할 수 있는 끝을 넘지 않아요', () => {
+    expect(zoomRange(5, 4, 3, true)).toEqual({ min: 3, max: 3 });
+    expect(zoomRange(1, 4, 3)).toEqual({ min: 1, max: 3 });
   });
 });

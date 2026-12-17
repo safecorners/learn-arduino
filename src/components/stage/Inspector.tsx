@@ -33,7 +33,7 @@ interface InspectorProps {
   /** 없으면 "여기로 확대"를 보여 주지 않아요(좁은 화면은 카드를 열 때 이미 그만큼 다가가요). */
   onZoom?(): void;
   /** 설명 카드에서 "UNO 보드" 조작 카드로 가요. 그 카드가 없는 수업에서는 없어요. */
-  onBoard?(): void;
+  onOpenBoard?(): void;
   onToggleRun(): void;
   onClose(): void;
   /** 전선에 마우스를 올리거나 초점을 줬을 때. 3D 화면에서 그 핀을 가리켜요. */
@@ -95,7 +95,7 @@ export function Inspector({
   onChange,
   onReset,
   onZoom,
-  onBoard,
+  onOpenBoard,
   onToggleRun,
   onClose,
   onPointWire,
@@ -177,15 +177,15 @@ export function Inspector({
         ) : null}
         {children}
       </div>
-      {onZoom || onBoard || params.length || running !== null ? (
+      {onZoom || onOpenBoard || params.length || running !== null ? (
         <footer className="inspector-actions">
           {onZoom ? (
             <button type="button" className="ghost" id="zoom-part" onClick={onZoom}>
               여기로 확대
             </button>
           ) : null}
-          {onBoard ? (
-            <button type="button" className="ghost" id="to-board" onClick={onBoard}>
+          {onOpenBoard ? (
+            <button type="button" className="ghost" id="to-board" onClick={onOpenBoard}>
               UNO 보드
             </button>
           ) : null}

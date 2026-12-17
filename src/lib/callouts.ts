@@ -196,6 +196,17 @@ export function nearestOnRect(rect: Rect, x: number, y: number): Point {
   return { x: clamp(x, rect.x, rect.x + rect.width), y: clamp(y, rect.y, rect.y + rect.height) };
 }
 
+/**
+ * 점을 그리지 않는 부품의 선이 끝나는 곳. 점이 있었다면 그 테두리였을 곳에서 멈춰서, 선이 작은 부품을 덮지 않아요.
+ * 그보다 가까이에서 시작한 선은 시작한 곳에서 끝나요.
+ */
+export function beforeDot(from: Point, dot: Point): Point {
+  const length = Math.hypot(from.x - dot.x, from.y - dot.y);
+  if (length <= DOT) return from;
+  const part = DOT / length;
+  return { x: dot.x + (from.x - dot.x) * part, y: dot.y + (from.y - dot.y) * part };
+}
+
 /** 두 선분이 서로 가로지르는지 */
 function crosses(a: Point, b: Point, c: Point, d: Point): boolean {
   const side = (p: Point, q: Point, r: Point) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));

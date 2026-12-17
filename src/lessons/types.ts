@@ -88,6 +88,11 @@ export interface PartInfo {
   /** 보드 위의 한 부분일 때: 설계 파일의 부품 이름 (Board.bounds()에 넘겨요) */
   onBoard?: string[];
   /**
+   * 3D 화면에 점을 그리지 않아요. 점보다 작아서 점에 다 덮이는 부분(L LED)에 적어요: 켜진 것이 보여야 해요.
+   * 카드와 점선, 눌러서 여는 것은 그대로예요.
+   */
+  noDot?: boolean;
+  /**
    * 한 부분 안에서 이름과 설명이 따로인 구역이에요 (디지털 핀의 두 핀 줄).
    * 점과 이름표는 그 부분에 하나지만, 마우스를 올렸을 때의 말풍선과 조작 카드의 설명은 구역마다 나와요.
    */
@@ -164,6 +169,11 @@ interface LessonBase {
   tips: string[];
   /** 직접 해 보고 표시하는 확인 항목. 수업마다 하나 이상 있어요. */
   checks: Check[];
+  /**
+   * 끝냄의 조건. 'run-and-checks'면 스케치를 한 번 실행하고 확인 항목도 모두 체크해야 끝나요.
+   * 적지 않으면 스케치가 있는 수업은 실행만, 없는 수업은 확인만 봐요 (lib/progress.ts).
+   */
+  finish?: 'run-and-checks';
   source?: LessonSource;
   params: Param[];
   /** {{key}} 자리표시자가 들어간 아두이노 코드 템플릿. 없으면 스케치 없는 수업이에요. */

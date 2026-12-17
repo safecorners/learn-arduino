@@ -262,6 +262,35 @@ function block(w: number, h: number, d: number, material: THREE.Material, r = 0.
   return m;
 }
 
+/** 꺼진 보드 LED의 몸통 색 */
+const LED_OFF = 0xf2efe6;
+
+/** 보드 위의 작은 LED(0805): 몸통 + 양 끝 금속 단자 + 기판에 번지는 빛 */
+export function chipLed(color: string): { object: THREE.Group; setLevel(level: number): void } {
+  const material = new THREE.MeshStandardMaterial({ color: LED_OFF, emissive: new THREE.Color(color), emissiveIntensity: 0, roughness: 0.3 });
+  const object = new THREE.Group();
+  object.add(block(1.4, 0.7, 1.25, material, 0.1));
+  for (const sx of [-1, 1]) {
+    const t = block(0.3, 0.7, 1.25, mat.metal(), 0.05);
+    t.position.x = sx * 0.85;
+    object.add(t);
+  }
+  const glow = new THREE.PointLight(color, 0, 20, 2);
+  glow.position.y = 2;
+  object.add(glow);
+  return {
+    object,
+    setLevel(level) {
+      // 켜진 몸통은 자체 빛(emissive)으로만 밝혀요. 바탕색이 남아 있으면 바로 위의 조명을 가까이에서 받아 톤 매핑에서 하얗게 바래요.
+      // 켜진 동안에는 거칠게 해서 조명이 흰 점으로 비치지도 않게 해요.
+      material.color.set(level > 0 ? 0x000000 : LED_OFF);
+      material.roughness = level > 0 ? 1 : 0.3;
+      material.emissiveIntensity = level * 0.9;
+      glow.intensity = level * 60;
+    },
+  };
+}
+
 /** 칩 부품(0603, 0805 등): 몸통 + 양 끝 금속 단자 */
 function chipPart(len: number, h: number, wid: number, body: THREE.Material): THREE.Group {
   const g = new THREE.Group();
@@ -534,7 +563,8 @@ export function createBoard(): Board {
   const track = (part: Part, obj: THREE.Object3D) => (bodies.set(part.name, obj), obj);
 
   const ledControls = {} as Record<BoardLed, { setLevel(level: number): void }>;
-  const LED_COLORS: Record<BoardLed, string> = { ON: '#39e06b', L: '#ffa31a', TX: '#ffcc33', RX: '#ffcc33' };
+  // 색은 설계 파일의 값을 따라요: ON은 초록(GREEN), 나머지 셋은 노랑(YELLOW).
+  const LED_COLORS: Record<BoardLed, string> = { ON: '#39e06b', L: '#ffcc33', TX: '#ffcc33', RX: '#ffcc33' };
 
   for (const part of layout.parts) {
     if (!isDrawn(part.package)) continue; // 모양이 없는 패키지 (비어 있는 점퍼 자리)
@@ -566,27 +596,9 @@ export function createBoard(): Board {
       rot = 0;
     } else if (part.package === 'CHIP-LED0805') {
       const name = part.name as BoardLed;
-      const color = LED_COLORS[name] ?? '#ffcc33';
-      const material = new THREE.MeshStandardMaterial({ color: 0xf2efe6, emissive: new THREE.Color(color), emissiveIntensity: 0, roughness: 0.3 });
-      const led = new THREE.Group();
-      const lens = block(1.4, 0.7, 1.25, material, 0.1);
-      led.add(lens);
-      for (const sx of [-1, 1]) {
-        const t = block(0.3, 0.7, 1.25, mat.metal(), 0.05);
-        t.position.x = sx * 0.85;
-        led.add(t);
-      }
-      const glow = new THREE.PointLight(color, 0, 20, 2);
-      glow.position.y = 2;
-      led.add(glow);
-      body = led;
-      ledControls[name] = {
-        setLevel(level) {
-          material.emissiveIntensity = level * 3;
-          material.color.set(level > 0 ? color : 0xf2efe6);
-          glow.intensity = level * 60;
-        },
-      };
+      const led = chipLed(LED_COLORS[name] ?? '#ffcc33');
+      body = led.object;
+      ledControls[name] = led;
     } else {
       body = BODIES[part.package]();
     }

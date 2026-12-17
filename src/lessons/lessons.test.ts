@@ -11,9 +11,10 @@ import { partsOf, viewsOf, wiringOf } from '@/circuit/views';
 import { routeParams } from '@/lib/controls';
 import { isComplete, progressOf } from '@/lib/progress';
 import { sketchLines, sketchSource, templateValues } from '@/lib/sketch';
+import type { Stage } from '@/scene/stage';
 import layout from '@/scene/uno-layout.json';
 import { lessons, locate, unitLabel, units } from './index';
-import { defaults, isCircuitLesson, isVisible, type Check, type CircuitLesson, type Lesson } from './types';
+import { defaults, isCircuitLesson, isVisible, type Check, type CircuitLesson, type Lesson, type SceneLesson } from './types';
 
 const FIXTURES = fileURLToPath(new URL('./__fixtures__/sketches/', import.meta.url));
 const fixture = (file: string) => readFileSync(FIXTURES + file, 'utf8').replace(/\n$/, '');
@@ -83,9 +84,8 @@ describe('수업 목록', () => {
     expect(locate(lessons[0])).toEqual({ unit: units[0], number: 1 });
   });
 
-  it('"보드 알아보기"는 보드만 보여 주고, 보드의 각 부분이 카드예요. 스케치가 없어서 확인 항목을 다 체크하면 끝나요', () => {
+  it('"보드 알아보기"는 보드만 보여 주고, 보드의 각 부분과 L LED가 카드예요', () => {
     const board = lessons[0];
-    expect(board.code).toBeUndefined();
     expect(partsOf(board, undefined).map((part) => part.id)).toEqual([
       'board-usb',
       'board-mcu',
@@ -93,9 +93,34 @@ describe('수업 목록', () => {
       'board-jack',
       'board-power',
       'board-analog',
+      'board-led',
     ]);
-    expect(isComplete(board, [], {})).toBe(false);
-    expect(isComplete(board, [], { board: board.checks.map((check) => check.id) })).toBe(true);
+  });
+
+  it('"보드 알아보기"는 스케치를 실행하고 확인 항목도 다 체크해야 끝나요', () => {
+    const board = lessons[0];
+    const checked = { board: board.checks.map((check) => check.id) };
+    expect(isComplete(board, [], checked)).toBe(false);
+    expect(isComplete(board, ['board'], {})).toBe(false);
+    expect(isComplete(board, ['board'], checked)).toBe(true);
+  });
+
+  it('"보드 알아보기"의 확인 항목 id는 그대로예요 (체크가 이 id로 저장돼요)', () => {
+    expect(lessons[0].checks.map((check) => check.id)).toEqual(['board-1', 'board-2']);
+  });
+
+  it('"보드 알아보기"만 끝냄의 조건을 따로 골라요', () => {
+    expect(lessons.filter((lesson) => lesson.finish).map((lesson) => lesson.id)).toEqual(['board']);
+  });
+
+  it('"보드 알아보기"의 스케치는 setup()에서 L LED를 켜기만 하고, 원본이 없어요', () => {
+    const board = lessons[0];
+    const [setup, loop] = sketchSource(board, {}).split('void loop()');
+    expect(setup).toMatch(/void setup\(\) \{\n  pinMode\(LED_BUILTIN, OUTPUT\);\n  digitalWrite\(LED_BUILTIN, HIGH\);\n\}/);
+    // loop()에는 주석만 있어요.
+    expect(loop.replace(/\/\/.*/g, '').replace(/\s/g, '')).toBe('{}');
+    expect(board.params).toEqual([]);
+    expect(board.source).toBeUndefined();
   });
 
   it('묶음의 짧은 이름: 일차가 있으면 "n일차", 없으면 제목', () => {
@@ -126,7 +151,7 @@ describe('수업 목록', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('모든 수업에 확인 항목이 있어요 (스케치가 없는 수업은 이것을 다 체크해야 끝나요)', () => {
+  it('모든 수업에 확인 항목이 있어요 (스케치가 없는 수업과 "보드 알아보기"는 이것을 다 체크해야 끝나요)', () => {
     for (const lesson of lessons) expect(lesson.checks.length, lesson.id).toBeGreaterThan(0);
   });
 
@@ -168,6 +193,10 @@ describe('원본 스케치', () => {
 
   it.each(each(sourced))('%s: 기본값을 채운 코드가 원본 스케치와 글자 하나까지 같아요', (_id, lesson) => {
     expect(sketchSource(lesson, defaults(lesson))).toBe(fixture(lesson.source!.file!));
+  });
+
+  it('원본 없이 새로 쓴 스케치는 "보드 알아보기" 하나예요', () => {
+    expect(withSketch.filter((lesson) => !sourced.includes(lesson)).map((lesson) => lesson.id)).toEqual(['board']);
   });
 
   it('원본 스케치 파일과 수업이 하나씩 짝을 이뤄요', () => {
@@ -366,6 +395,38 @@ describe('실행', () => {
   it.each(each(runnable))('%s: 스케치가 다루는 핀만 화면에 나와요', (_id, lesson) => {
     const used = new Set(viewsOf(lesson).flatMap((view) => planWiring(lesson.circuit, view).wires.map((wire) => wire.pin)));
     for (const { name } of run(lesson, 5_000).pins) expect(used, name).toContain(name);
+  });
+
+  it('board: 실행하면 L LED(13번 핀)를 한 번 켜고, 강조하는 줄이 모두 스케치에 있어요', () => {
+    const board = lessons[0] as SceneLesson;
+    const rig = board.mount({ stage: {} as Stage, values: {} });
+    const rec = recordIO();
+    // 멈췄다가 다시 실행해도 처음부터 똑같이 해요.
+    for (const times of [1, 2]) {
+      rig.start(rec.io);
+      // LED를 켠 줄을 눈으로 볼 수 있게 잠깐 강조해 둬요.
+      for (let t = 0; t < 500; t += 16) rig.update(t, 16);
+      expect(rec.lines.at(-1)!.snippet).toBe('digitalWrite(LED_BUILTIN, HIGH)');
+      for (let t = 500; t < 5_000; t += 16) rig.update(t, 16);
+      rig.stop();
+      expect(rec.pins).toEqual(Array(times).fill({ name: 'D13', level: 1 }));
+      expect(rec.logs).toEqual(Array(times).fill('LED_BUILTIN(13) → HIGH'));
+      expect(rec.lines.map((line) => line.snippet)).toEqual(
+        Array(times).fill(['digitalWrite(LED_BUILTIN, HIGH)', 'void loop()']).flat(),
+      );
+    }
+    const lines = sketchLines(board, {});
+    for (const { snippet } of rec.lines) expect(lines.filter((line) => line.includes(snippet!)), snippet!).toHaveLength(1);
+  });
+
+  it('board: 켜자마자 멈추면 실행 줄을 더 옮기지 않아요', () => {
+    const rig = (lessons[0] as SceneLesson).mount({ stage: {} as Stage, values: {} });
+    const rec = recordIO();
+    rig.start(rec.io);
+    rig.update(0, 16);
+    rig.stop();
+    rig.update(5_000, 5_000);
+    expect(rec.lines.map((line) => line.snippet)).toEqual(['digitalWrite(LED_BUILTIN, HIGH)']);
   });
 });
 

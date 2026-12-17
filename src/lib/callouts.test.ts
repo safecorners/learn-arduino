@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { covered, dotUnder, hullOf, layoutCallouts, nearestOnRect, shapeArea, untangle, type CalloutArea, type CalloutItem, type Point, type Rect } from './callouts';
+import { beforeDot, covered, dotUnder, hullOf, layoutCallouts, nearestOnRect, shapeArea, untangle, type CalloutArea, type CalloutItem, type Point, type Rect } from './callouts';
 
 const AREA: CalloutArea = { width: 900, height: 700, margin: 10, blocked: [] };
 const CARD = { width: 200, height: 70 };
@@ -188,6 +188,20 @@ describe('점선이 시작하는 곳', () => {
     expect(nearestOnRect(rect, 180, 300)).toEqual({ x: 180, y: 160 });
     expect(nearestOnRect(rect, 20, 120)).toEqual({ x: 100, y: 120 });
     expect(nearestOnRect(rect, 400, 20)).toEqual({ x: 300, y: 100 });
+  });
+});
+
+describe('점을 그리지 않는 부품의 점선이 끝나는 곳', () => {
+  it('점이 있었다면 그 테두리였을 곳(10px 앞)에서 멈춰요. 선이 부품을 덮지 않아요', () => {
+    expect(beforeDot({ x: 100, y: 0 }, { x: 0, y: 0 })).toEqual({ x: 10, y: 0 });
+    const end = beforeDot({ x: 30, y: 40 }, { x: 0, y: 0 });
+    expect(end.x).toBeCloseTo(6);
+    expect(end.y).toBeCloseTo(8);
+  });
+
+  it('점보다 가까운 곳에서 시작한 선은 길이가 없어요. 거꾸로 뻗지 않아요', () => {
+    expect(beforeDot({ x: 4, y: 3 }, { x: 0, y: 0 })).toEqual({ x: 4, y: 3 });
+    expect(beforeDot({ x: 7, y: 7 }, { x: 7, y: 7 })).toEqual({ x: 7, y: 7 });
   });
 });
 

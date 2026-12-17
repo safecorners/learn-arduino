@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import * as THREE from 'three';
 import type { IconName } from '@/lessons/types';
-import { covered, dotUnder, hullOf, layoutCallouts, nearestOnRect, type CalloutItem, type Point, type Rect } from '@/lib/callouts';
+import { beforeDot, covered, dotUnder, hullOf, layoutCallouts, nearestOnRect, type CalloutItem, type Point, type Rect } from '@/lib/callouts';
 import type { Stage } from '@/scene/stage';
 import { Icon } from './Icon';
 
@@ -23,6 +23,8 @@ export interface Callout {
   text: string;
   /** 부품의 그림. 있으면 설명을 늘 보여 주는 부품 카드예요. */
   icon?: IconName;
+  /** 점을 그리지 않아요(점에 다 덮이는 작은 부품). 누르는 자리와 초점은 그대로 두고, 선은 그 앞에서 멈춰요. */
+  noDot?: boolean;
   /** 전선의 색과 보드 핀의 이름표. 있으면 "핀 ━ 닿는 곳"만 적는 배선 카드예요 (설명은 배선 안내 자리에 나와요). */
   wire?: { color: string; pin: string };
   /**
@@ -265,10 +267,11 @@ export function CalloutLayer({
         card.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
         card.classList.add('is-placed');
         const from = nearestOnRect({ x, y, width: card.offsetWidth, height: card.offsetHeight }, at.x, at.y);
+        const to = item.noDot ? beforeDot(from, at) : at;
         line.setAttribute('x1', from.x.toFixed(1));
         line.setAttribute('y1', from.y.toFixed(1));
-        line.setAttribute('x2', at.x.toFixed(1));
-        line.setAttribute('y2', at.y.toFixed(1));
+        line.setAttribute('x2', to.x.toFixed(1));
+        line.setAttribute('y2', to.y.toFixed(1));
         line.classList.add('is-placed');
       }
 
@@ -283,10 +286,11 @@ export function CalloutLayer({
             target.x,
             target.y,
           );
+          const to = items.find((item) => item.id === picked)?.noDot ? beforeDot(from, target) : target;
           rope.setAttribute('x1', from.x.toFixed(1));
           rope.setAttribute('y1', from.y.toFixed(1));
-          rope.setAttribute('x2', target.x.toFixed(1));
-          rope.setAttribute('y2', target.y.toFixed(1));
+          rope.setAttribute('x2', to.x.toFixed(1));
+          rope.setAttribute('y2', to.y.toFixed(1));
           rope.style.display = Math.hypot(from.x - target.x, from.y - target.y) > 12 ? '' : 'none';
         } else {
           rope.style.display = 'none';
@@ -335,6 +339,7 @@ export function CalloutLayer({
           className={item.id === selected ? 'hotspot is-on' : 'hotspot'}
           data-id={item.id}
           data-kind={item.wire ? 'wire' : 'part'}
+          data-bare={item.noDot || undefined}
           data-hot={item.id === hot || undefined}
           // 카드가 보일 때는 카드가 단추 노릇을 해요. 점은 카드가 없을 때만 초점을 받아요.
           tabIndex={labels ? -1 : 0}

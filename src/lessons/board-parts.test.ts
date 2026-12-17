@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { drawnParts } from '@/scene/board';
 import layoutJson from '@/scene/uno-layout.json';
-import { BOARD, BOARD_HINT, BOARD_PARTS, BOARD_SMALL, boardTip } from './board-parts';
+import { BOARD, BOARD_HINT, BOARD_PARTS, BOARD_SMALL, boardNote, boardTip } from './board-parts';
 import type { PartInfo } from './types';
 
 const layout = layoutJson as unknown as {
@@ -112,5 +112,57 @@ describe('보드 위 부품의 말풍선 글', () => {
       expect(about, name).toMatch(/요\.$/);
     }
     expect(BOARD_HINT.length).toBeLessThanOrEqual(40);
+  });
+});
+
+describe('작은 부품의 설명 카드', () => {
+  const tiny = BOARD_SMALL.filter((part) => part.tiny);
+  const rest = BOARD_SMALL.filter((part) => !part.tiny);
+
+  it('16종류에는 긴 설명이 있고, 아주 작은 5종류에는 한 줄 설명만 있어요', () => {
+    expect(rest).toHaveLength(16);
+    for (const { name, about, detail } of rest) {
+      expect(detail, name).toBeDefined();
+      expect(detail, name).toMatch(/요\.$/);
+      expect(detail, name).not.toContain(about);
+      // 휴대폰에서도 카드가 화면의 절반을 넘지 않게 짧게 써요.
+      expect(detail!.length, name).toBeLessThanOrEqual(110);
+    }
+    expect(tiny).toHaveLength(5);
+    for (const { name, detail } of tiny) expect(detail, name).toBeUndefined();
+  });
+
+  it('목록의 개수를 더하면 설계 파일에서 그리는 작은 부품의 수예요', () => {
+    const carded = Object.values(BOARD_PARTS).flatMap((part): string[] => [...part.onBoard]);
+    const drawn = drawnParts().filter((name) => !carded.includes(name));
+    const inLayout = (names: readonly string[]) => layout.parts.filter((part) => names.includes(part.name)).length;
+    for (const { name, onBoard } of BOARD_SMALL) expect(inLayout(onBoard), name).toBe(onBoard.length);
+    expect(BOARD_SMALL.reduce((sum, { onBoard }) => sum + onBoard.length, 0)).toBe(drawn.length);
+    expect(BOARD_SMALL.find((part) => part.name === '세라믹 커패시터')?.onBoard).toHaveLength(11);
+  });
+
+  it('글에 상표가 없고, 개수는 숫자로 적어요', () => {
+    const texts = [...Object.values<PartInfo>(BOARD_PARTS), ...BOARD_SMALL].map(({ name, about, detail }) => `${name} ${about ?? ''} ${detail ?? ''}`);
+    for (const text of texts) {
+      expect(text).not.toMatch(/arduino|아두이노|genuino/i);
+      expect(text).not.toMatch(/(한|두|세|네|다섯|여섯|일곱|여덟) 개/);
+    }
+  });
+
+  it('보드에 그리는 부품은 모두 카드에 적을 이름, 그림, 설명이 있어요. 한 줄 설명은 말풍선과 같아요', () => {
+    for (const name of drawnParts()) {
+      const note = boardNote(name);
+      expect(note?.icon, name).toBeTruthy();
+      expect({ name: note?.name, about: note?.about }, name).toEqual(boardTip(name));
+    }
+    expect(boardNote('U3')?.detail).toBe(BOARD_SMALL.find((part) => part.kind === 'usb-chip')?.detail);
+    expect(boardNote('JP2')).toBeNull();
+  });
+
+  it('큰 부분의 설명은 그 부분의 카드와 같고, 핀 줄은 그 줄의 이름과 설명에 핀 전체의 긴 설명이 붙어요', () => {
+    const { name, icon, about, detail } = BOARD_PARTS.usb;
+    expect(boardNote('X2')).toEqual({ name, icon, about, detail });
+    const { areas, icon: pins, detail: pwm } = BOARD_PARTS.digital;
+    expect(boardNote('IOL')).toEqual({ name: areas[0].name, icon: pins, about: areas[0].about, detail: pwm });
   });
 });

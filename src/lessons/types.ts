@@ -74,7 +74,9 @@ export type IconName =
   | 'reset'
   | 'led'
   | 'traffic'
-  | 'breadboard';
+  | 'breadboard'
+  | 'component'
+  | 'wire';
 
 /** 3D 화면의 부품 하나. 설명 카드와 조작 카드가 이것을 보여 줘요. */
 export interface PartInfo {

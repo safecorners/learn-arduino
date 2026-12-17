@@ -91,7 +91,9 @@ export function Lab({ children }: { children: ReactNode }) {
   const [pins] = useState(() => createStore<PinStates>(NO_PINS));
   const done = usePersistent(doneLessons);
   const checks = usePersistent(savedChecks);
-  const progress = progressOf(lessons, done, checks);
+  // 3D 화면을 열지 못한 브라우저에서는 스케치를 실행할 수 없어서, 확인만으로 끝나요.
+  const canRun = !stageFailed;
+  const progress = progressOf(lessons, done, checks, canRun);
   const { unit, number } = locate(lesson);
   // 머리글: 묶음 이름, 그리고 묶음 안의 번호를 붙인 제목 (예: "시작하기" · "1. 보드 알아보기").
   // "1/1"처럼 쓰면 진도(끝낸 수/전체 수)와 헷갈려서 번호는 제목 앞에 붙여요.
@@ -253,7 +255,7 @@ export function Lab({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <LessonNav current={lesson} done={done} checks={checks} collapsed={!layout.nav} />
+      <LessonNav current={lesson} done={done} checks={checks} canRun={canRun} collapsed={!layout.nav} />
 
       <main className="stage">
         <StageCanvas onReady={setStage} onFailed={failStage} />

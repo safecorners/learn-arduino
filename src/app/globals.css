@@ -193,7 +193,7 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
 }
 .stage-view { position: absolute; inset: 0; }
 .stage canvas { display: block; width: 100%; height: 100%; outline: none; }
-.stage-error { margin: 0; padding: 24px; text-align: center; font-size: 14px; color: var(--muted); }
+.stage-error { margin: 0; padding: 24px; text-align: center; font-size: 14px; line-height: 1.6; word-break: keep-all; color: var(--muted); }
 /* 3D 화면 위에 떠 있는 것은 잉크 테두리가 있는 카드 모양이에요. */
 .stage-toolbar {
   position: absolute;

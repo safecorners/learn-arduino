@@ -23,12 +23,14 @@ interface LessonNavProps {
   done: readonly string[];
   /** 수업마다 체크해 둔 확인 항목 */
   checks: CheckState;
+  /** 이 브라우저에서 스케치를 실행할 수 있는지. 3D 화면을 열지 못하면 실행할 수 없어요. */
+  canRun: boolean;
   /** 접혀 있으면 지금 묶음의 수업 번호만 남은 레일이 돼요. */
   collapsed: boolean;
 }
 
 /** 왼쪽의 수업 목록: 일차별 묶음을 하나씩 펴서 봐요. 접으면 지금 묶음의 수업 번호만 남아요. */
-export function LessonNav({ current, done, checks, collapsed }: LessonNavProps) {
+export function LessonNav({ current, done, checks, canRun, collapsed }: LessonNavProps) {
   const nav = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const currentUnit = locate(current).unit;
@@ -59,7 +61,7 @@ export function LessonNav({ current, done, checks, collapsed }: LessonNavProps) 
           <p className="rail-unit">{unitLabel(currentUnit)}</p>
           <ol className="rail" id="lesson-rail">
             {currentUnit.lessons.map((lesson, i) => {
-              const isDone = isComplete(lesson, done, checks);
+              const isDone = isComplete(lesson, done, checks, canRun);
               return (
                 <li key={lesson.id}>
                   <Link
@@ -82,7 +84,7 @@ export function LessonNav({ current, done, checks, collapsed }: LessonNavProps) 
         {units.map((unit) => {
           const isOpen = unit.id === open;
           // 머리글의 수는 이 묶음의 수업 가운데 끝낸 수예요.
-          const finished = unit.lessons.filter((lesson) => isComplete(lesson, done, checks)).length;
+          const finished = unit.lessons.filter((lesson) => isComplete(lesson, done, checks, canRun)).length;
           return (
             <section key={unit.id} className="unit" data-unit={unit.id}>
               <h3>
@@ -102,7 +104,7 @@ export function LessonNav({ current, done, checks, collapsed }: LessonNavProps) 
               </h3>
               <ol id={`unit-${unit.id}`} hidden={!isOpen}>
                 {unit.lessons.map((lesson, i) => {
-                  const isDone = isComplete(lesson, done, checks);
+                  const isDone = isComplete(lesson, done, checks, canRun);
                   return (
                     <li key={lesson.id}>
                       {/* scroll={false}: 좁은 화면에서 수업을 바꿔도 보던 위치를 그대로 둬요. */}

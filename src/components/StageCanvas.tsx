@@ -49,7 +49,11 @@ export function StageCanvas({ onReady, onFailed }: StageCanvasProps) {
 
   return (
     <div className="stage-view" ref={host}>
-      {failed ? <p className="stage-error">이 브라우저에서는 3D 화면(WebGL)을 열 수 없어요.</p> : null}
+      {failed ? (
+        <p className="stage-error">
+          이 브라우저에서는 3D 화면(WebGL)을 열 수 없어요. 설명과 스케치는 볼 수 있고, 확인 항목을 모두 체크하면 수업이 끝나요.
+        </p>
+      ) : null}
     </div>
   );
 }

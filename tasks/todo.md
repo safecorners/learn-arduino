@@ -48,6 +48,16 @@ React라서 테스트가 보지 못합니다. 브라우저 스크립트를 먼�
 - [x] "둘 다 남음"의 안내가 한 번에 읽힘(쉼표, "수업이 끝나요")
 - [x] 테스트: LED를 켠 줄을 잠깐 강조해 둠, 확인 항목 id가 그대로임, 원본 없는 스케치는 `board` 하나
 
+## 작업 6: L LED의 점을 뺀다 (2026-12-17에 사용자가 화면을 보고 더함)
+
+**받아들이는 조건:**
+- [x] 테스트: 점을 그리지 않는 부분은 L LED 하나, 선이 점의 테두리였을 곳에서 멈춤
+- [x] 브라우저: `board`, `meet`, `blink`("보드만")에서 L LED에 점과 고리가 없고, 다른 부품의 점 · 고리 · 선은 그대로임
+- [x] 브라우저: LED를 누르거나(마우스, 터치) 카드를 누르면 조작 카드가 열림. "숨김"에서도 Tab으로 닿고 초점 테두리가 보임
+- [x] 브라우저: LED의 자리에서 켜진 색과 꺼진 색이 다름
+
+**고칠 파일:** `src/lessons/types.ts`, `src/lessons/board-parts.ts`, `src/lib/callouts.ts`, `src/components/stage/CalloutLayer.tsx`, `src/components/stage/StageOverlay.tsx`, `src/app/globals.css`, 두 테스트
+
 ## 확인 지점
 
 - [x] 바뀌면 안 되는 것: 수업 id와 주소, 확인 항목 id, 저장된 값의 모양, 다른 세 수업의 스케치와 끝냄

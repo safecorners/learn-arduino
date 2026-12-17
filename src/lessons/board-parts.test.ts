@@ -79,6 +79,11 @@ describe('보드 위 부품의 말풍선 글', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it('점을 그리지 않는 부분은 L LED 하나예요. 점보다 작아서 켜진 것이 점에 가려요', () => {
+    const bare = Object.values<PartInfo>(BOARD_PARTS).filter((part) => part.noDot);
+    expect(bare.map((part) => part.id)).toEqual(['board-led']);
+  });
+
   it('같은 종류의 작은 부품은 같은 글을 써요', () => {
     expect(boardTip('C1')).toEqual(boardTip('C11'));
     expect(boardTip('C1')?.name).toBe('세라믹 커패시터');

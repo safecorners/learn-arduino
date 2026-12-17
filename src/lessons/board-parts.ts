@@ -26,6 +26,7 @@ export const BOARD_PARTS = {
     about: '13번 핀에 이어진 작은 LED예요.',
     detail: '스케치의 `LED_BUILTIN`이 바로 이 LED예요. 13번 핀이 HIGH가 되면 켜져요.',
     onBoard: ['L'],
+    noDot: true,
   },
   mcu: {
     id: 'board-mcu',

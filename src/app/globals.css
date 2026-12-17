@@ -343,6 +343,11 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-sof
   100% { opacity: 0; scale: 2.2; }
 }
 .hotspot.is-on::before { scale: 1.3; box-shadow: 0 0 0 2.5px var(--surface), 0 0 0 4px var(--edge), 0 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent); }
+/*
+ * 점보다 작은 부품(L LED)에는 점과 고리를 그리지 않아요. 점은 켜진 LED를 덮고, 퍼지는 고리는 LED가 깜빡이는 것처럼 보여요.
+ * 누르는 자리와 초점 테두리는 그대로예요.
+ */
+.hotspot[data-bare]::before, .hotspot[data-bare]::after { display: none; }
 /* 카드가 보일 때 점은 누르기를 받지 않아요. 점 위에서 끌어도 시점이 돌고 말풍선도 떠요. 점을 누른 것은 3D 화면이 알아봐요(Pointer의 spotAt). */
 .callouts[data-labels='on'] .hotspot { pointer-events: none; }
 /* 부품 카드: 그림, 이름, 한 줄 설명 */

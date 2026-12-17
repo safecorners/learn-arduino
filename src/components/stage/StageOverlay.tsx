@@ -195,6 +195,7 @@ export function StageOverlay({
         title: info.name,
         text: info.about ?? '',
         icon: info.icon,
+        noDot: info.noDot,
         // 보드 위의 한 부분은 보드의 다른 부분(헤더, 칩) 뒤로 숨을 수 있어요.
         occluder: info.onBoard ? object : undefined,
       })),

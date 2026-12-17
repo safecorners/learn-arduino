@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beforeDot, covered, dotUnder, enterHull, growHull, hullOf, layoutCallouts, nearestOnRect, shapeArea, untangle, type CalloutArea, type CalloutItem, type Point, type Rect } from './callouts';
+import { beforeDot, covered, dotUnder, enterHull, growHull, hullOf, layoutCallouts, nearestOnRect, shapeArea, showCallouts, untangle, type CalloutArea, type CalloutItem, type Point, type Rect } from './callouts';
 
 const AREA: CalloutArea = { width: 900, height: 700, margin: 10, blocked: [] };
 const CARD = { width: 200, height: 70 };
@@ -179,6 +179,44 @@ describe('이름표 자리 잡기', () => {
     const placed = layoutCallouts([item('a', 50, 30)], { width: 120, height: 60, margin: 10, blocked: [] });
     expect(placed).toHaveLength(1);
     expect(Number.isFinite(placed[0].x) && Number.isFinite(placed[0].y)).toBe(true);
+  });
+});
+
+describe('보여 줄 이름표 고르기', () => {
+  const ids = (spots: readonly { id: string }[]) => spots.map((spot) => spot.id);
+  /** 화면의 크기에 맞춰 보드를 가운데에 둔 여덟 부분. 리셋 버튼은 자리를 양보해요. */
+  const scene = (width: number, height: number) => {
+    const dx = (width - AREA.width) / 2;
+    const dy = (height - AREA.height) / 2;
+    const shift = (r: Rect): Rect => ({ ...r, x: r.x + dx, y: r.y + dy });
+    const items = EIGHT.map((it): CalloutItem => ({ ...it, x: it.x + dx, y: it.y + dy, body: shift(it.body as Rect), keepOff: shift(BOARD), yields: it.id === 'reset' }));
+    return { area: { ...AREA, width, height }, items, others: items.filter((it) => !it.yields) };
+  };
+
+  it('자리가 넉넉하면 양보하는 이름표까지 모두 보여요', () => {
+    const { area, items } = scene(900, 700);
+    expect(showCallouts(items, area)).toEqual(layoutCallouts(items, area));
+  });
+
+  it('다른 이름표를 밀어내게 되면 양보하는 이름표만 빠지고, 나머지는 처음부터 그것이 없을 때와 같은 자리예요', () => {
+    const { area, items, others } = scene(700, 560);
+    // 이 화면에는 일곱 장은 들어가고, 여덟 장을 놓으면 다른 이름표가 감춰져요.
+    expect(ids(showCallouts(others, area))).toEqual(ids(others));
+    const stubborn = items.map((it) => ({ ...it, yields: false }));
+    expect(ids(showCallouts(stubborn, area))).not.toEqual(expect.arrayContaining(ids(others)));
+
+    expect(showCallouts(items, area)).toEqual(layoutCallouts(others, area));
+  });
+
+  it('보드 위에 절반 넘게 얹히는 이름표는 양보하지 않아도 감춰요. 빈자리가 없을 때 부품의 이름처럼 읽히지 않게요', () => {
+    const { area, others } = scene(780, 400);
+    expect(ids(layoutCallouts(others, area))).toContain('analog');
+    expect(ids(showCallouts(others, area))).toEqual(ids(others).filter((id) => id !== 'analog'));
+  });
+
+  it('없어도 어차피 감춰지는 이름표 때문에는 양보하지 않아요', () => {
+    const { area, items } = scene(780, 400);
+    expect(ids(showCallouts(items, area))).toEqual(ids(items).filter((id) => id !== 'analog'));
   });
 });
 

@@ -29,6 +29,8 @@ export interface CalloutItem {
   backdrop?: boolean;
   /** 되도록 비워 둘 자리. 보드 위의 한 부분이라면 보드 전체예요. */
   keepOff?: Shape;
+  /** 자리가 모자라 다른 이름표를 밀어내게 되면 이 이름표를 놓지 않아요. */
+  yields?: boolean;
 }
 
 export interface CalloutArea {
@@ -62,6 +64,8 @@ const REACH = [18, 44, 76, 114, 160, 214, 276, 346, 424];
 const FAR_LINE = 200;
 /** 살펴보는 방향의 수 (한 바퀴를 고르게 나눠요) */
 const TURNS = 24;
+/** 비워 둘 자리(보드)에 이만큼 넘게 얹힌 이름표는 감춰요 (이름표 넓이에 대한 비율) */
+const CROWDED = 0.5;
 
 const overlap = (a: Rect, b: Rect): number => {
   const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
@@ -354,6 +358,24 @@ export function layoutCallouts(items: readonly CalloutItem[], space: CalloutArea
     const { rect } = placed.find((p) => p.id === item.id)!;
     return { id: item.id, x: rect.x, y: rect.y };
   });
+}
+
+/**
+ * 보여 줄 이름표를 골라 자리와 함께 돌려줘요. 여기에 없는 이름표는 감추고 점만 남겨요(점을 누르면 설명이 나와요).
+ * - 놓을 빈 자리가 없어 비워 둘 자리(보드)에 얹힌 이름표는 감춰요. 크게 확대해 보드가 3D 화면을 거의 채우면
+ *   다른 부품 위에 앉아 그 부품의 이름처럼 읽혀요.
+ * - 양보하는 이름표(yields)는 그것 때문에 다른 이름표가 감춰질 때 빠져요. 나머지는 처음부터 그것이 없을 때와 같은 자리예요.
+ */
+export function showCallouts(items: readonly CalloutItem[], space: CalloutArea): Placed[] {
+  const show = (list: readonly CalloutItem[]) =>
+    layoutCallouts(list, space).filter((spot, i) => {
+      const { width, height, keepOff } = list[i];
+      return !keepOff || covered({ x: spot.x, y: spot.y, width, height }, keepOff) <= width * height * CROWDED;
+    });
+  const all = show(items);
+  if (!items.some((item) => item.yields)) return all;
+  const others = show(items.filter((item) => !item.yields));
+  return others.every(({ id }) => all.some((spot) => spot.id === id)) ? all : others;
 }
 
 /**

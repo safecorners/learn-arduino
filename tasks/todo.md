@@ -58,8 +58,10 @@ Source spec: SPEC-fix-lesson-gaps.md · 계획: `tasks/plan.md`
 
 ## 작업 6: 문서와 스크린샷
 
-- [ ] `README.md`, `docs/TASKS.md`(`fix-lesson-gaps` 행, 풀린 것과 남은 것), `docs/screenshots/day-01/meet-running.jpg`
-- [ ] 큰 부분에 키보드로 닿는 길은 `docs/TASKS.md`에 남은 일로 둠
+- [x] `README.md`, `docs/TASKS.md`(`fix-lesson-gaps` 행, 풀린 것과 남은 것), `docs/screenshots/day-01/meet-running.jpg`
+- [x] 큰 부분에 키보드로 닿는 길은 `docs/TASKS.md`에 남은 일로 둠
+
+확인한 것: README에 다섯 가지 동작(리셋 버튼의 점과 비켜서는 카드, 3D 없이 확인만으로 끝내기, "수업을 끝냈어요.", 없는 주소의 안내, 끝 수업에서 남는 초점)과 구조(`not-found`, `showCallouts`, `canRun`, `dotShift` · `yields`), 테스트 목록을 적었습니다. `docs/TASKS.md`에는 풀린 다섯을 표시하고(5번 확인에서 찾은 리셋 버튼, `add-board-tour-sketch`의 둘, 검토에서 남긴 사소한 문제의 셋) 이 변경의 고친 것과 남긴 것을 적었습니다. `meet-running.jpg`는 1440×900에서 실행한 화면으로 다시 찍었고 리셋 버튼의 점과 카드가 보입니다. 표의 행은 검토가 끝나면 "커밋 (PR 전)"으로 바꿉니다.
 
 ## 확인 지점
 

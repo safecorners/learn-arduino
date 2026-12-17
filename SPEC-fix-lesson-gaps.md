@@ -1,6 +1,6 @@
 # Spec Delta: fix-lesson-gaps (첫 수업들에 남은 작은 문제 다섯)
 
-Status: proposed (2026-12-17에 쓰고, `add-small-part-cards`를 머지한 뒤 2026-12-18에 다시 재서 고침) · 브랜치 `fix/lesson-gaps`(`main`의 `fc655e4` 위) · 여기에 없는 규칙은 `AGENTS.md`를 따릅니다
+Status: approved (2026-12-18, "정해야 할 것"은 모두 기본안으로) · 2026-12-17에 쓰고, `add-small-part-cards`를 머지한 뒤 2026-12-18에 다시 재서 고침 · 브랜치 `fix/lesson-gaps`(`main`의 `fc655e4` 위) · 여기에 없는 규칙은 `AGENTS.md`를 따릅니다
 
 ## 목표
 

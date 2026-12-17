@@ -32,7 +32,7 @@
 | 5 | `add-part-tooltips` 부품에 올리면 뜨는 말풍선 (R7) | `feat/part-tooltips` | 완료 ([#24](https://github.com/safecorners/learn-arduino/pull/24)). 2~4번보다 먼저 해서 main 위에 쌓음 |
 | — | `fix-stage-pointing` 3D 화면에서 누른 것이 어긋나는 문제 셋(점, 핀 표시, 손가락으로 치기) | `fix/stage-pointing` | 완료 ([#29](https://github.com/safecorners/learn-arduino/pull/29)) |
 | 6 | `add-small-part-cards` 작은 부품과 점퍼선의 설명 카드 (R7) | `feat/small-part-cards` | 완료 ([#32](https://github.com/safecorners/learn-arduino/pull/32)) |
-| — | `fix-lesson-gaps` 첫 수업들에 남은 작은 문제 다섯(리셋 버튼의 카드, 3D 없이 끝내기, 끝냈다는 말, 없는 주소, 초점) | `fix/lesson-gaps` | 대기 (스펙 검토 중) |
+| — | `fix-lesson-gaps` 첫 수업들에 남은 작은 문제 다섯(리셋 버튼의 카드, 3D 없이 끝내기, 끝냈다는 말, 없는 주소, 초점) | `fix/lesson-gaps` | 진행 중 |
 | — | **멈춤: 보드 알아보기와 1일차 확인** | | |
 | 7~ | 2일차부터 하루에 변경 하나 | | 대기 |
 

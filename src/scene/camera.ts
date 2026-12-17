@@ -18,6 +18,35 @@ export function zoomRange(now: number, most: number, limit: number, stay = false
   return { min: Math.min(max, now), max };
 }
 
+/** 보는 방향(보는 점에서 카메라 쪽, 길이 1)과 확대 배율 */
+export interface View<D extends { x: number; y: number; z: number } = { x: number; y: number; z: number }> {
+  direction: D;
+  zoom: number;
+}
+
+/** 시점이 그대로인지 볼 때의 여유: 방향(라디안)과 배율(비율) */
+const SAME_VIEW = 0.01;
+
+export function isSameDirection(a: View['direction'], b: View['direction']): boolean {
+  return a.x * b.x + a.y * b.y + a.z * b.z > Math.cos(SAME_VIEW);
+}
+
+export function isSameZoom(a: number, b: number): boolean {
+  return Math.abs(a / b - 1) < SAME_VIEW;
+}
+
+/**
+ * 설명 카드의 작은 것으로 다가가기 전에 보던 시점. 다가간 것(note)은 앱이 한 일이라, 이어서 다른 것을 볼 때는 없던 것으로 쳐요.
+ * 방향과 배율을 따로 봐요. 그사이 사용자가 바꾼 것은 바꾼 그대로예요.
+ * note: 다가가기 전의 시점(from)과 다가간 시점(to). 다가간 적이 없으면 null이에요. now: 지금 시점
+ */
+export function beforeNote<V extends View>(note: { from: V; to: V } | null, now: V): Pick<V, 'direction' | 'zoom'> {
+  return {
+    direction: note && isSameDirection(note.to.direction, now.direction) ? note.from.direction : now.direction,
+    zoom: note && isSameZoom(note.to.zoom, now.zoom) ? note.from.zoom : now.zoom,
+  };
+}
+
 /** 천천히 출발해서 천천히 멈춰요 (0~1). */
 export function ease(t: number): number {
   const x = Math.min(1, Math.max(0, t));

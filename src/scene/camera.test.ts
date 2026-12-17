@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ease, fitScale, fitZoom, insetShift, liftUntil, ndcToScreen, orbitY, steerZoom, zoomRange } from './camera';
+import { beforeNote, ease, fitScale, fitZoom, insetShift, liftUntil, ndcToScreen, orbitY, steerZoom, zoomRange } from './camera';
 
 describe('확대 배율 (정사영 카메라)', () => {
   it('공이 화면의 짧은 쪽에서 정한 만큼을 차지해요', () => {
@@ -183,5 +183,28 @@ describe('다가갈 때의 배율 범위', () => {
   it('확대할 수 있는 끝을 넘지 않아요', () => {
     expect(zoomRange(5, 4, 3, true)).toEqual({ min: 3, max: 3 });
     expect(zoomRange(1, 4, 3)).toEqual({ min: 1, max: 3 });
+  });
+});
+
+describe('설명 카드로 다가가기 전에 보던 시점', () => {
+  const level = { x: 0, y: Math.sin(0.7), z: Math.cos(0.7) };
+  const lifted = { x: 0, y: Math.sin(1.4), z: Math.cos(1.4) };
+  const turned = { x: Math.sin(0.5) * Math.cos(1.4), y: Math.sin(1.4), z: Math.cos(0.5) * Math.cos(1.4) };
+  const note = { from: { direction: level, zoom: 1 }, to: { direction: lifted, zoom: 1.8 } };
+
+  it('다가간 그대로면 그 앞의 방향과 배율이에요', () => {
+    expect(beforeNote(note, { direction: lifted, zoom: 1.8 })).toEqual({ direction: level, zoom: 1 });
+  });
+
+  it('확대만 바꿨으면 배율은 지금 것이고, 들어 올린 방향은 되돌려요', () => {
+    expect(beforeNote(note, { direction: lifted, zoom: 2 })).toEqual({ direction: level, zoom: 2 });
+  });
+
+  it('직접 돌렸으면 돌린 방향을 지켜요', () => {
+    expect(beforeNote(note, { direction: turned, zoom: 1.8 })).toEqual({ direction: turned, zoom: 1 });
+  });
+
+  it('설명 카드로 다가간 적이 없으면 지금 시점이에요', () => {
+    expect(beforeNote(null, { direction: level, zoom: 3 })).toEqual({ direction: level, zoom: 3 });
   });
 });

@@ -3,7 +3,21 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createBoard, type Board } from './board';
 import { createCallout, createFrame } from './callout';
-import { ease, fitScale, fitZoom, insetShift, liftUntil, ndcToScreen, orbitY, steerZoom, zoomRange } from './camera';
+import {
+  beforeNote,
+  ease,
+  fitScale,
+  fitZoom,
+  insetShift,
+  isSameDirection,
+  isSameZoom,
+  liftUntil,
+  ndcToScreen,
+  orbitY,
+  steerZoom,
+  zoomRange,
+  type View,
+} from './camera';
 import { FX_LAYER, OutlinePass, type Backdrop } from './outlinePass';
 import { createBreadboard, type Breadboard } from './parts';
 import { isShown, Pointer } from './pointer';
@@ -60,26 +74,15 @@ const SIDES = ['left', 'right', 'top', 'bottom'] as const;
 /** 부품에서 카메라까지 이만큼(mm)은 막혀 있어도 가려진 것으로 치지 않아요. 부품의 윗면 자신에 닿는 것이에요. */
 const SKIN = 0.2;
 
+/** 보는 점이 이만큼(mm) 안에서 움직였으면 그대로인 것으로 쳐요. */
+const STILL = 0.05;
+
 /** 가려진 자리가 없을 때 */
 const NO_INSET: Required<Inset> = { left: 0, right: 0, top: 0, bottom: 0 };
 
-/** 시점이 그대로인지 볼 때의 여유: 방향(라디안)과 배율(비율) */
-const SAME_VIEW = 0.01;
-
-/** 보는 방향(보는 점에서 카메라 쪽)과 확대 배율 */
-interface View {
-  direction: THREE.Vector3;
-  zoom: number;
-}
-
 /** 시점: 보는 점, 보는 방향, 확대 배율 */
-interface Pose extends View {
+interface Pose extends View<THREE.Vector3> {
   target: THREE.Vector3;
-}
-
-/** 보는 방향과 확대 배율이 같은지 */
-function isSameView(a: View, b: View): boolean {
-  return a.direction.angleTo(b.direction) < SAME_VIEW && Math.abs(a.zoom / b.zoom - 1) < SAME_VIEW;
 }
 
 /** Three.js 장면, 카메라, 보드, 브레드보드와 렌더 루프를 담당해요. 단위는 mm예요. */
@@ -112,8 +115,10 @@ export class Stage {
   private view: StageView = 'bench';
   /** 옮겨 가는 중인 시점 */
   private flight: { from: Pose; to: Pose; start: number } | null = null;
-  /** 설명 카드의 작은 것을 보려고 다가간 것: 그 앞에 보던 방향과 크기, 다다를 시점 */
-  private peek: { from: { direction: THREE.Vector3; pxPerMm: number }; to: View } | null = null;
+  /** 옮겨 가다가 사용자가 눌러서 멈춘 것: 멈춘 자리와 다다를 시점이었던 것 */
+  private halted: { at: Pose; to: Pose } | null = null;
+  /** 설명 카드의 작은 것으로 다가간 것: 그 앞에 보던 시점과 다가간 시점 */
+  private note: { from: View<THREE.Vector3>; to: View<THREE.Vector3> } | null = null;
   /** 키보드로 움직이는 중인 방향. 누르고 있는 키가 없으면 null이에요. */
   private steering: Steer | null = null;
   /** 카드에 가려진 자리(px). inset은 지금 값이고, insetGoal을 향해 조금씩 옮겨 가요. */
@@ -150,6 +155,7 @@ export class Stage {
     this.controls.zoomToCursor = true;
     // 사용자가 시점을 잡으면 옮겨 가던 것을 멈춰요.
     this.controls.addEventListener('start', () => {
+      if (this.flight) this.halted = { at: this.pose(), to: this.flight.to };
       this.flight = null;
     });
 
@@ -310,6 +316,7 @@ export class Stage {
 
   /** 처음 시점으로 돌아가요. glide: 부드럽게 옮겨 가요 (움직임 줄이기를 켠 기기에서는 바로 옮겨요). */
   resetView(glide = false): void {
+    this.note = null;
     this.fly({ target: this.content.centre, direction: HOME_DIRECTION, zoom: 1 }, glide);
   }
 
@@ -325,11 +332,15 @@ export class Stage {
     // 카드가 막 뜨는 중이어도, 다 뜬 뒤에 남을 자리에 맞춰요.
     const { freeW, freeH, perPx } = this.area(this.insetGoal);
     const heading = this.heading();
-    // 작은 부품을 보려고 다가간 그대로면, 그 앞의 시점에서 시작해요.
-    const peek = this.peek && isSameView(this.peek.to, heading) ? this.peek : null;
-    // 카드가 덮은 만큼 장면 전체가 작게 맞춰져서, 같은 배율도 카드에 따라 크기가 달라요. 그래서 배율 대신 보이던 크기를 들고 있어요.
-    const from = peek?.from ?? { direction: heading.direction, pxPerMm: heading.zoom / this.area(note ? this.inset : NO_INSET).perPx };
-    const { min: keep, max: cap } = zoomRange(note && peek ? heading.zoom : from.pxPerMm * perPx, most, this.controls.maxZoom, note);
+    const from = beforeNote(this.note, heading);
+    // 카드가 덮은 만큼 장면 전체가 작게 맞춰지므로, 카드를 열기 전의 크기를 기준으로 해요.
+    let seen = from.zoom * (perPx / this.area(NO_INSET).perPx);
+    if (note) {
+      // 설명 카드끼리 옮겨 갈 때는 다가간 배율 그대로, 아니면 지금 보이는 크기 그대로예요.
+      const moved = !this.note || !isSameZoom(this.note.to.zoom, heading.zoom);
+      seen = moved ? heading.zoom * (perPx / this.area(this.inset).perPx) : heading.zoom;
+    }
+    const { min: keep, max: cap } = zoomRange(seen, most, this.controls.maxZoom, note);
     const lifted = reveal ? liftUntil(from.direction, (way) => this.isCovered(box, way)) : from.direction;
     const direction = new THREE.Vector3(lifted.x, lifted.y, lifted.z);
     let zoom = fitZoom(sphere.radius, freeW * perPx, freeH * perPx, 0.7, keep, cap);
@@ -338,7 +349,7 @@ export class Stage {
     const { width, height } = this.extent(box, direction);
     const fits = Math.min((freeW * perPx * 0.94) / width, (freeH * perPx * 0.94) / height);
     if (fits < zoom) zoom = Math.max(fits, keep * 0.55);
-    this.peek = note ? { from, to: { direction, zoom } } : null;
+    this.note = note ? { from, to: { direction, zoom } } : null;
     this.fly({ target: box.getCenter(new THREE.Vector3()), direction, zoom }, true);
   }
 
@@ -421,7 +432,10 @@ export class Stage {
   /** 지금 시점(옮겨 가는 중이면 다다를 시점)을 기억해 둬요. 돌려받은 함수를 부르면 그 시점으로 부드럽게 돌아가요. */
   remember(): () => void {
     const pose = this.heading();
-    return () => this.fly(pose, true);
+    return () => {
+      this.note = null;
+      this.fly(pose, true);
+    };
   }
 
   /**
@@ -455,9 +469,20 @@ export class Stage {
     return { target, direction: this.camera.position.clone().sub(target).normalize(), zoom: this.camera.zoom };
   }
 
-  /** 다다를 시점. 옮겨 가는 중이 아니면 지금 시점이에요. */
+  /**
+   * 다다를 시점. 옮겨 가는 중이 아니면 지금 시점이에요.
+   * 3D를 누르면 옮겨 가던 것이 멈추는데, 시점을 움직이지 않고 부품만 골랐으면 그때도 다다를 시점이에요.
+   */
   private heading(): Pose {
-    return this.flight?.to ?? this.pose();
+    if (this.flight) return this.flight.to;
+    const now = this.pose();
+    const { halted } = this;
+    const still =
+      halted &&
+      halted.at.target.distanceTo(now.target) < STILL &&
+      isSameDirection(halted.at.direction, now.direction) &&
+      isSameZoom(halted.at.zoom, now.zoom);
+    return still ? halted.to : now;
   }
 
   private applyPose({ target, direction, zoom }: Pose): void {
@@ -470,6 +495,7 @@ export class Stage {
 
   private fly(to: Pose, glide: boolean): void {
     const calm = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.halted = null;
     const goal = { target: to.target.clone(), direction: to.direction.clone().normalize(), zoom: to.zoom };
     if (!glide || calm) {
       this.flight = null;

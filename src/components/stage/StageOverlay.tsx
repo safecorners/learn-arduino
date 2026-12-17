@@ -1,17 +1,19 @@
 'use client';
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { pinLabel } from '@/circuit/pins';
-import { BOARD } from '@/lessons/board-parts';
+import { BOARD, BOARD_SMALL, SMALL_LIST } from '@/lessons/board-parts';
 import type { Param, PartInfo, Value, Values, WireInfo, Wiring } from '@/lessons/types';
 import type { Rect } from '@/lib/callouts';
 import type { LabelMode } from '@/lib/labels';
-import { returnButton, type ClosedBy, type CodeButton } from '@/lib/return-focus';
+import { cardAfter, returnButton, type ClosedBy, type CodeButton, type Inspecting } from '@/lib/return-focus';
 import { bodyId, noteOf, pointables, wireId, wireOf } from '@/lib/tips';
 import type { Inset, Stage } from '@/scene/stage';
 import { CalloutLayer, type Callout } from './CalloutLayer';
 import { Inspector } from './Inspector';
+import { SmallPartList } from './SmallPartList';
 import { Tooltip } from './Tooltip';
 
 /** 3D 장면에 올라간 수업의 부품과 전선의 자리 */
@@ -22,15 +24,8 @@ export interface SimScene {
   wires: THREE.Object3D[];
 }
 
-/** 카드로 보고 있는 것. 코드의 값 단추로 열었으면 어느 단추였는지도 들고 있어요. */
-export interface Inspecting {
-  /** 수업의 부품(`board-usb`)이면 조작 카드, 보드에 그린 부품 하나(`board:Y1`)나 점퍼선(`wire:0`)이면 설명 카드가 떠요. */
-  part: string;
-  /** 누른 값 단추. 열자마자 그 값의 조절기에 초점을 주고, 닫으면 이 단추로 돌아와요. */
-  from?: CodeButton;
-  /** 값 단추를 누를 때마다 늘어요. 카드가 이미 열려 있어도 조절기로 다시 가요. */
-  nonce?: number;
-}
+/** 카드로 보고 있는 것. 작은 부품의 목록은 3D 화면에 자리가 없어요. */
+type Shown = Pick<Shape, 'info'> & Partial<Pick<Shape, 'box' | 'anchor'>>;
 
 interface Shape {
   info: PartInfo;
@@ -141,6 +136,8 @@ interface StageOverlayProps {
   stage: Stage;
   /** 3D 화면 위에 얹은 층 (Lab이 만든 .stage-overlay) */
   host: HTMLElement;
+  /** 도구 막대에서 수업이 단추를 놓는 자리 (Lab이 만든 .toolbar-slot) */
+  tools: HTMLElement | null;
   parts: readonly PartInfo[];
   scene: SimScene;
   /** 지금 보기의 배선. 점퍼선이 없으면 없어요. */
@@ -165,6 +162,7 @@ interface StageOverlayProps {
 export function StageOverlay({
   stage,
   host,
+  tools,
   parts,
   scene,
   wiring,
@@ -180,9 +178,12 @@ export function StageOverlay({
 }: StageOverlayProps) {
   const shapes = useMemo(() => shapesOf(stage, scene, parts), [stage, scene, parts]);
   const wires = wiring?.wires ?? NO_WIRES;
-  // 보고 있는 것: 이 수업의 부품이거나(조작 카드), 카드가 없는 보드의 부품 하나나 점퍼선이에요(설명 카드).
+  /** 작은 부품의 목록이 든 카드: "UNO 보드" 카드. 그 카드가 없는 수업(보드만 보는 수업)은 목록만 있는 카드예요. */
+  const listHome = parts.some((part) => part.id === BOARD.id) ? BOARD.id : SMALL_LIST.id;
+  // 보고 있는 것: 이 수업의 부품이거나(조작 카드), 카드가 없는 보드의 부품 하나나 점퍼선이거나(설명 카드), 작은 부품의 목록이에요.
   const openId = inspecting?.part;
-  const { shown, isNote } = useMemo(() => {
+  const { shown, isNote } = useMemo((): { shown: Shown | undefined; isNote: boolean } => {
+    if (openId === SMALL_LIST.id) return { shown: { info: SMALL_LIST }, isNote: false };
     const part = shapes.find((shape) => shape.info.id === openId);
     const note = openId && !part ? noteOf(openId, parts, wires) : null;
     return { shown: part ?? (note ? noteShape(stage, scene, note) : undefined), isNote: Boolean(note) };
@@ -191,7 +192,7 @@ export function StageOverlay({
   const shownWire = isNote ? wireOf(openId, wires) : undefined;
   /** 설명 카드를 연 것의 자리와 둘레. 점퍼선은 길게 휘어서 둘레 대신 보드의 핀을 가리켜요. */
   const pinned = useMemo(
-    () => (isNote && shown ? { at: shown.anchor, outline: shown.info.onBoard ? shown.box : undefined } : undefined),
+    () => (isNote && shown?.anchor ? { at: shown.anchor, outline: shown.info.onBoard ? shown.box : undefined } : undefined),
     [isNote, shown],
   );
   const card = useRef<HTMLElement>(null);
@@ -272,8 +273,22 @@ export function StageOverlay({
 
   const selectPart = useCallback((id: string) => onInspect({ part: id }), [onInspect]);
 
-  /** 조작 카드를 닫아요. 초점을 코드의 값 단추로 돌려줄지는 카드가 아직 있는 지금 정해 둬요. */
+  /** 카드 안의 단추로 다른 카드로 옮겨 가요. 닫았을 때 돌아갈 곳은 첫 카드를 열기 전의 자리 그대로예요. */
+  const moving = useRef(false);
+  function moveTo(next: Inspecting) {
+    moving.current = true;
+    onInspect(next);
+  }
+  /** 목록에서 고른 종류의 첫 부품을 보여 줘요. */
+  function pickSmall(kind: string) {
+    const [first] = BOARD_SMALL.find((part) => part.kind === kind)?.onBoard ?? [];
+    if (first) moveTo({ part: bodyId(first), back: { card: listHome, kind } });
+  }
+
+  /** 카드를 닫아요. 목록에서 연 설명 카드면 목록으로 돌아가요. 초점을 코드의 값 단추로 돌려줄지는 카드가 아직 있는 지금 정해 둬요. */
   function close(by: ClosedBy) {
+    const next = cardAfter(inspecting);
+    if (next) return moveTo(next);
     const focusInside = Boolean(card.current?.contains(document.activeElement));
     returnTo.current = returnButton({ by, focusInside, opened: inspecting?.from ?? null });
     onInspect(null);
@@ -367,11 +382,13 @@ export function StageOverlay({
     // 부품이 바뀔 때만 다시 맞춰요. 상자는 값이 바뀔 때마다 새로 만들어져요.
   }, [stage, compact, shownId]);
   // 카드가 모두 닫히면(또는 3D 화면이 사라지면) 처음 카드를 열기 전의 시점으로 돌아가요.
+  // 목록만 있는 카드로 돌아와도 돌아가지만, 기억은 남겨 둬요. 옮겨 가는 중에 다음 항목을 골라도 처음의 시점을 잃지 않아요.
+  const isFramed = Boolean(shownBox);
   useEffect(() => {
-    if (shownId) return;
+    if (isFramed) return;
     home.current?.();
-    home.current = null;
-  }, [shownId]);
+    if (!shownId) home.current = null;
+  }, [isFramed, shownId]);
   useEffect(
     () => () => {
       home.current?.();
@@ -402,16 +419,22 @@ export function StageOverlay({
 
   // 열리면 조작 카드로 초점을 옮기고, 닫히면 열기 전에 있던 곳(없어졌으면 그 부품의 카드나 점)으로 돌려줘요.
   // 코드의 값 단추로 열었으면 Inspector가 이미 조절기에 초점을 줬어요. 돌아갈 단추는 닫을 때 returnTo에 정해요.
+  // 목록으로 돌아왔으면 골랐던 항목에 초점을 줘요.
   const focusKey = inspecting?.from?.key;
+  const at = inspecting?.at;
   useEffect(() => {
     if (!shownId) return;
+    const moved = moving.current;
+    moving.current = false;
     if (focusKey) {
       opener.current = null;
       return;
     }
-    if (!card.current?.contains(document.activeElement)) opener.current = document.activeElement;
-    card.current?.focus({ preventScroll: true });
-  }, [shownId, focusKey]);
+    if (!moved && !card.current?.contains(document.activeElement)) opener.current = document.activeElement;
+    const item = at ? card.current?.querySelector<HTMLElement>(`.small-parts [data-kind="${CSS.escape(at)}"]`) : null;
+    item?.scrollIntoView({ block: 'nearest' });
+    (item ?? card.current)?.focus({ preventScroll: true });
+  }, [shownId, focusKey, at]);
   useEffect(() => {
     if (!shownId) return;
     return () => {
@@ -439,7 +462,9 @@ export function StageOverlay({
           back instanceof HTMLElement && back.isConnected && back !== document.body
             ? back
             : (host.querySelector<HTMLElement>(`.callout[data-id="${CSS.escape(shownId)}"]`) ??
-              host.querySelector<HTMLElement>(`.hotspot[data-id="${CSS.escape(shownId)}"]`));
+              host.querySelector<HTMLElement>(`.hotspot[data-id="${CSS.escape(shownId)}"]`) ??
+              // 목록을 연 단추. Safari는 누른 단추에 초점을 주지 않아서, 연 것을 기억하지 못해요.
+              (shownId === SMALL_LIST.id ? document.getElementById('small-parts-toggle') : null));
         target?.focus({ preventScroll: true });
         // 초점이 돌아온 카드는 "올려 둔" 것이 아니에요. 테두리가 남으면 아직 고른 것처럼 보여서 지워요.
         setHoveredPart(null);
@@ -463,6 +488,7 @@ export function StageOverlay({
 
   const partWires = shown ? wires.filter((wire) => shown.info.id === 'board' || wire.part === shown.info.id) : [];
   const params = shown ? (controls[shown.info.id] ?? []) : [];
+  const shownList = shownId === SMALL_LIST.id;
   return (
     <>
       {wireMode ? (
@@ -543,20 +569,36 @@ export function StageOverlay({
           wires={partWires}
           focusKey={focusKey}
           nonce={inspecting?.nonce}
-          // 설명 카드는 무엇인지 알려 주기만 해요. 실행은 수업 패널과 조작 카드에서 해요.
-          running={isNote ? null : running}
+          // 설명 카드와 목록은 무엇인지 알려 주기만 해요. 실행은 수업 패널과 조작 카드에서 해요.
+          running={isNote || shownList ? null : running}
           isNote={isNote}
           ends={shownWire}
           onChange={onChange}
           onReset={() => onReset(params.map((param) => param.key))}
           // 좁은 화면은 카드를 열 때 이미 남은 자리에 맞춰 크게 다가가서, "여기로 확대"를 눌러도 달라지지 않아요.
-          onZoom={compact ? undefined : () => stage.focus(shown.box, undefined, reveal)}
-          onBoard={shown.info.onBoard && isNote && parts.some((part) => part.id === BOARD.id) ? () => selectPart(BOARD.id) : undefined}
+          onZoom={compact || !shownBox ? undefined : () => stage.focus(shownBox, undefined, reveal)}
+          onBoard={shown.info.onBoard && isNote && parts.some((part) => part.id === BOARD.id) ? () => moveTo({ part: BOARD.id }) : undefined}
           onToggleRun={onToggleRun}
           onClose={() => close('button')}
           onPointWire={setPointed}
-        />
+        >
+          {shownId === listHome ? <SmallPartList foldable={!shownList} unfolded={Boolean(at)} onPick={pickSmall} /> : null}
+        </Inspector>
       ) : null}
+      {tools && listHome === SMALL_LIST.id
+        ? createPortal(
+            <button
+              type="button"
+              id="small-parts-toggle"
+              aria-expanded={shownList}
+              aria-controls={shownList ? 'inspector' : undefined}
+              onClick={() => (shownList ? close('button') : onInspect(cardAfter(inspecting) ?? { part: SMALL_LIST.id }))}
+            >
+              작은 부품
+            </button>,
+            tools,
+          )
+        : null}
       <Tooltip stage={stage} host={host} parts={parts} wires={wires} inspected={shown?.info.id ?? null} />
     </>
   );

@@ -23,3 +23,33 @@ export interface Closing {
 export function returnButton({ by, focusInside, opened }: Closing): CodeButton | null {
   return by !== 'stage' && focusInside ? opened : null;
 }
+
+/** 작은 부품의 목록에서 고른 항목 */
+export interface ListItem {
+  /** 목록이 든 카드의 id */
+  card: string;
+  /** 고른 부품의 종류 (board-parts.ts의 kind) */
+  kind: string;
+}
+
+/** 카드로 보고 있는 것. 무엇으로 열었는지도 들고 있어서, 닫을 때 그 자리로 돌아가요. */
+export interface Inspecting {
+  /**
+   * 수업의 부품(`board-usb`)이면 조작 카드, 보드에 그린 부품 하나(`board:Y1`)나 점퍼선(`wire:0`)이면 설명 카드가 떠요.
+   * `small-parts`면 작은 부품의 목록이에요.
+   */
+  part: string;
+  /** 코드의 값 단추로 열었으면 누른 그 단추. 열자마자 그 값의 조절기에 초점을 주고, 닫으면 이 단추로 돌아와요. */
+  from?: CodeButton;
+  /** 값 단추를 누를 때마다 늘어요. 카드가 이미 열려 있어도 조절기로 다시 가요. */
+  nonce?: number;
+  /** 목록에서 골라 연 설명 카드면 그 항목. 닫으면 목록으로 돌아가요. */
+  back?: ListItem;
+  /** 목록으로 돌아온 카드면 초점을 줄 항목의 종류. 목록은 펼쳐져 있어요. */
+  at?: string;
+}
+
+/** 카드를 닫으면 이어서 보여 줄 카드예요. 목록에서 연 설명 카드면 목록이 든 카드, 나머지는 없어요(null). */
+export function cardAfter(closing: Inspecting | null): Inspecting | null {
+  return closing?.back ? { part: closing.back.card, at: closing.back.kind } : null;
+}

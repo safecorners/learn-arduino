@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useEffectEvent, useRef, type CSSProperties, type Ref } from 'react';
+import { useEffect, useEffectEvent, useRef, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { pinLabel } from '@/circuit/pins';
 import type { Param, PartInfo, Value, Values, WireInfo } from '@/lessons/types';
 import { InlineText } from '../InlineText';
@@ -25,6 +25,8 @@ interface InspectorProps {
   isNote?: boolean;
   /** 점퍼선의 설명 카드이면 그 선. 잇는 두 곳을 배선 안내처럼 보여 줘요. */
   ends?: WireInfo;
+  /** 카드의 끝에 더 놓을 것 (작은 부품의 목록) */
+  children?: ReactNode;
   ref?: Ref<HTMLElement>;
   onChange(key: string, value: Value): void;
   onReset(): void;
@@ -88,6 +90,7 @@ export function Inspector({
   running,
   isNote = false,
   ends,
+  children,
   ref,
   onChange,
   onReset,
@@ -172,6 +175,7 @@ export function Inspector({
             </ul>
           </>
         ) : null}
+        {children}
       </div>
       {onZoom || onBoard || params.length || running !== null ? (
         <footer className="inspector-actions">

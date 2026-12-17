@@ -262,6 +262,14 @@ export const BOARD_SMALL: readonly SmallPart[] = [
   { kind: 'inductor', name: '인덕터', icon: 'component', about: '전류가 갑자기 바뀌지 않게 해서 잡음을 줄여요.', onBoard: ['L2'], tiny: true },
 ];
 
+/** 작은 부품의 목록 카드. "UNO 보드" 카드가 없는 수업(보드만 보는 수업)에서 도구 막대의 단추로 열어요. */
+export const SMALL_LIST: PartInfo = {
+  id: 'small-parts',
+  name: '작은 부품',
+  icon: 'component',
+  about: '고르면 무슨 일을 하는지, 보드의 어디에 있는지 보여 줘요.',
+};
+
 /** 부품이 없는 기판에 올렸을 때의 안내예요. 보드의 설명이 아니라 쓰는 법을 알려 줘요. */
 export const BOARD_HINT = '부품에 마우스를 올리면 무슨 일을 하는지 알려 줘요.';
 

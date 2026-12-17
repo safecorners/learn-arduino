@@ -65,8 +65,11 @@ export function steerZoom(zoom: number, direction: number, dt: number, rate: num
   return Math.min(max, Math.max(min, next));
 }
 
-/** 가려진 것을 찾아 시점을 들어 올릴 때의 한 걸음과 끝 (내려다보는 각도, 라디안) */
-const LIFT = { step: Math.PI / 18, top: (Math.PI * 80) / 180 } as const;
+/**
+ * 가려진 것을 찾아 시점을 들어 올릴 때의 한 걸음과 끝 (내려다보는 각도, 라디안).
+ * 끝은 거의 똑바로 위예요. USB 포트에 바짝 붙은 부품은 그만큼 올려야 보여요. 똑바로 위에서는 도는 방향이 없어져서 조금 남겨요.
+ */
+const LIFT = { step: Math.PI / 18, top: (Math.PI * 88) / 180 } as const;
 
 /**
  * 가려진 것이 보일 때까지, 보는 방향을 위에서 내려다보는 쪽으로 조금씩 들어 올려요. 도는 방향은 그대로예요.

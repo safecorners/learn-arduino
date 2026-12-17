@@ -39,9 +39,9 @@ export function matchHit(list: readonly Selectable[], hit: Hit | null | undefine
 
 /**
  * 광선이 지나간 곳들(가까운 것부터)에서 올린 것과 누를 것을 찾아요.
- * 누를 것은 전과 같아요: 가리킬 수 있는 물체에 닿은 첫 곳으로 정해요 (그 앞의 점퍼선은 지나쳐요).
- * 올린 것은 눈에 보이는 대로예요: 가리킬 수 없는 것(점퍼선)이 앞을 가리면 뒤의 부품 이름을 대지 않아요.
- * 숨긴 물체(빼 둔 선, 다른 보기의 브레드보드)에 닿은 곳은 없는 것으로 쳐요.
+ * 누를 것은 목록에 있는 물체에 닿은 첫 곳으로 정해요 (그 앞을 가리는, 목록에 없는 것은 지나쳐요).
+ * 올린 것은 눈에 보이는 대로예요: 목록에 없는 것이 앞을 가리면 뒤의 부품 이름을 대지 않아요.
+ * 숨긴 물체(빼 둔 점퍼선, 다른 보기의 브레드보드)에 닿은 곳은 없는 것으로 쳐요.
  */
 export function matchHits(list: readonly Selectable[], hits: readonly Hit[]): { hover: string | null; select: string | null } {
   const seen = hits.filter((hit) => isShown(hit.object));
@@ -84,6 +84,8 @@ export class Pointer {
   /** 마지막으로 시점이 바뀐 것을 봤을 때의 시점 */
   private readonly seenView = new THREE.Matrix4();
   private readonly seenLens = new THREE.Matrix4();
+  /** 목록이 바뀌어서, 가만히 있는 마우스 아래를 다시 찾아야 하는지 */
+  private changed = false;
   private frame = 0;
   private readonly ray = new THREE.Raycaster();
 
@@ -101,21 +103,23 @@ export class Pointer {
 
   /**
    * 가리킬 수 있는 부품을 정해요. 앞에 적은 것이 먼저예요 (보드의 한 부분이 보드 전체보다 먼저).
-   * occluders: 가리킬 수는 없지만 뒤의 것을 가리는 물체(점퍼선이 든 묶음). 그 위에서는 뒤의 부품 이름을 대지 않아요.
+   * occluders: 목록에 없어도 뒤의 것을 가리는 물체(수업의 부품이 모두 든 묶음). 그 위에서는 뒤의 부품 이름을 대지 않아요.
    */
   setSelectables(list: Selectable[], occluders: THREE.Object3D[] = []): void {
     this.selectables = list;
+    this.changed = true;
     const all = new Set([...list.map((s) => s.object), ...occluders]);
     this.roots = [...all].filter((object) => !hasAncestorIn(object, all));
   }
 
   /**
-   * 화면을 그릴 때마다 불러요 (시점이 정해진 뒤). 시점이 바뀌었으면 마우스가 가만히 있어도 그 아래의 부품이 달라지니까,
-   * 마지막 자리에서 다시 찾아요. 그래서 말풍선과 커서는 늘 지금 마우스 아래에 있는 것을 가리켜요.
+   * 화면을 그릴 때마다 불러요 (시점이 정해진 뒤). 시점이나 가리킬 것의 목록이 바뀌었으면 마우스가 가만히 있어도
+   * 그 아래의 부품이 달라지니까, 마지막 자리에서 다시 찾아요. 그래서 말풍선과 커서는 늘 지금 마우스 아래에 있는 것을 가리켜요.
    */
   refresh(): void {
     const { camera } = this;
-    if (isStill(this.seenView, camera.matrixWorld) && this.seenLens.equals(camera.projectionMatrix)) return;
+    if (!this.changed && isStill(this.seenView, camera.matrixWorld) && this.seenLens.equals(camera.projectionMatrix)) return;
+    this.changed = false;
     this.seenView.copy(camera.matrixWorld);
     this.seenLens.copy(camera.projectionMatrix);
     // 이번 프레임에 마우스도 움직였으면 look()이 곧 찾아요.
@@ -256,7 +260,7 @@ function isInside(node: THREE.Object3D, root: THREE.Object3D): boolean {
 }
 
 /** node와 그 위쪽(부모, 그 부모 …)이 모두 보이는지 */
-function isShown(node: THREE.Object3D): boolean {
+export function isShown(node: THREE.Object3D): boolean {
   for (let o: THREE.Object3D | null = node; o; o = o.parent) if (!o.visible) return false;
   return true;
 }

@@ -9,6 +9,7 @@ import { defaults, isCircuitLesson, type Lesson, type Rig, type SceneContext, ty
 import { panelKeys, resetValues, routeParams } from '@/lib/controls';
 import type { LabelMode } from '@/lib/labels';
 import { savedValues, usePersistent } from '@/lib/persist';
+import type { Inspecting } from '@/lib/return-focus';
 import { onShortcut } from '@/lib/shortcuts';
 import { sketchLines, sketchSource } from '@/lib/sketch';
 import { createStore, useStore, type Store } from '@/lib/store';
@@ -20,7 +21,7 @@ import { LessonInfo } from './LessonInfo';
 import { ParamPanel, revealParam } from './ParamPanel';
 import { NO_PINS, type PinStates } from './PinReadout';
 import { MAX_SERIAL_LINES, NO_LINES, SerialMonitor, type SerialLine } from './SerialMonitor';
-import { StageOverlay, type Inspecting, type SimScene } from './stage/StageOverlay';
+import { StageOverlay, type SimScene } from './stage/StageOverlay';
 
 /** 3D 장면에 올린 수업 하나: 부품(Rig)과 실행기(Runner), 그리고 Rig에 마지막으로 전한 값 */
 interface Sim {
@@ -64,6 +65,8 @@ interface WorkbenchProps {
   stageFailed: boolean;
   /** 3D 화면 위에 얹은 층. 부품 카드와 조작 카드를 여기에 그려요. */
   overlay: HTMLElement | null;
+  /** 도구 막대에서 수업이 단추를 놓는 자리. 작은 부품의 목록을 여는 단추를 여기에 그려요. */
+  tools: HTMLElement | null;
   /** 3D 화면에 무엇의 카드를 보여 줄지 */
   labels: LabelMode;
   pins: Store<PinStates>;
@@ -77,7 +80,7 @@ interface WorkbenchProps {
  * 수업 하나의 오른쪽 패널(설명, 스케치), 3D 화면 위의 카드, 그리고 시뮬레이션이에요.
  * 수업마다 key를 달리해서 새로 만들기 때문에, 탭이나 실행 상태 같은 것은 수업을 옮기면 처음으로 돌아가요.
  */
-export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, overlay, labels, pins, open, onStarted }: WorkbenchProps) {
+export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, overlay, tools, labels, pins, open, onStarted }: WorkbenchProps) {
   const { values, setValue, reset } = useLessonValues(lesson);
   const [runState, setRunState] = useState<RunState>('idle');
   const [flash, setFlash] = useState<Flash | null>(null);
@@ -150,7 +153,7 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
     runner.setRig(rig);
     stage.setTick((now, dt) => runner.tick(now, dt));
     sim.current = { rig, runner, applied };
-    scene.set({ parts: rig.parts ?? {}, wireAnchors: rig.wireAnchors ?? [] });
+    scene.set({ parts: rig.parts ?? {}, wireAnchors: rig.wireAnchors ?? [], wires: rig.wires ?? [] });
 
     return () => {
       sim.current = null;
@@ -265,6 +268,7 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
             <StageOverlay
               stage={stage}
               host={overlay}
+              tools={tools}
               parts={parts}
               scene={mounted}
               wiring={wiring}

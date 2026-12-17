@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ease, fitScale, fitZoom, insetShift, ndcToScreen, orbitY, steerZoom } from './camera';
+import { beforeNote, ease, fitScale, fitZoom, insetShift, liftUntil, ndcToScreen, orbitY, steerZoom, zoomRange } from './camera';
 
 describe('확대 배율 (정사영 카메라)', () => {
   it('공이 화면의 짧은 쪽에서 정한 만큼을 차지해요', () => {
@@ -133,5 +133,78 @@ describe('키보드로 움직이는 시점', () => {
 
   it('누르지 않으면 그대로예요', () => {
     expect(steerZoom(1.7, 0, 16, 2, 0.6, 5)).toBeCloseTo(1.7);
+  });
+});
+
+describe('가려진 것이 보일 때까지 시점 들어 올리기', () => {
+  /** 처음 시점: 앞-오른쪽 위에서 38도쯤 내려다봐요. */
+  const home = { x: 0.62, y: 0.95, z: 1 };
+  const degrees = (d: { x: number; y: number; z: number }) => (Math.atan2(d.y, Math.hypot(d.x, d.z)) * 180) / Math.PI;
+  const around = (d: { x: number; z: number }) => Math.atan2(d.x, d.z);
+
+  it('이미 보이면 방향을 바꾸지 않아요', () => {
+    expect(liftUntil(home, () => false)).toEqual(home);
+  });
+
+  it('보이는 첫 높이까지만 올리고, 도는 방향은 그대로예요', () => {
+    const lifted = liftUntil(home, (d) => degrees(d) < 60);
+    expect(degrees(lifted)).toBeGreaterThanOrEqual(60);
+    expect(degrees(lifted)).toBeLessThan(70);
+    expect(around(lifted)).toBeCloseTo(around(home), 6);
+    expect(Math.hypot(lifted.x, lifted.y, lifted.z)).toBeCloseTo(1, 6);
+  });
+
+  it('거의 똑바로 위까지 올려도 가려져 있으면 처음 방향 그대로예요', () => {
+    const seen: number[] = [];
+    const same = liftUntil(home, (d) => {
+      seen.push(degrees(d));
+      return true;
+    });
+    expect(same).toEqual(home);
+    expect(Math.max(...seen)).toBeLessThan(90);
+    expect(Math.max(...seen)).toBeGreaterThan(75);
+  });
+});
+
+describe('다가갈 때의 배율 범위', () => {
+  it('보던 배율보다 작게도, 정한 것보다 크게도 가지 않아요', () => {
+    expect(zoomRange(1.2, 1.8, 14)).toEqual({ min: 1.2, max: 1.8 });
+  });
+
+  it('이미 더 크게 보고 있었으면 정한 배율로 물러나요', () => {
+    expect(zoomRange(5, 1.8, 14)).toEqual({ min: 1.8, max: 1.8 });
+  });
+
+  it('확대해서 찾은 작은 부품이면 물러나지 않아요', () => {
+    expect(zoomRange(5, 1.8, 14, true)).toEqual({ min: 5, max: 5 });
+    expect(zoomRange(1.2, 1.8, 14, true)).toEqual({ min: 1.2, max: 1.8 });
+  });
+
+  it('확대할 수 있는 끝을 넘지 않아요', () => {
+    expect(zoomRange(5, 4, 3, true)).toEqual({ min: 3, max: 3 });
+    expect(zoomRange(1, 4, 3)).toEqual({ min: 1, max: 3 });
+  });
+});
+
+describe('설명 카드로 다가가기 전에 보던 시점', () => {
+  const level = { x: 0, y: Math.sin(0.7), z: Math.cos(0.7) };
+  const lifted = { x: 0, y: Math.sin(1.4), z: Math.cos(1.4) };
+  const turned = { x: Math.sin(0.5) * Math.cos(1.4), y: Math.sin(1.4), z: Math.cos(0.5) * Math.cos(1.4) };
+  const note = { from: { direction: level, zoom: 1 }, to: { direction: lifted, zoom: 1.8 } };
+
+  it('다가간 그대로면 그 앞의 방향과 배율이에요', () => {
+    expect(beforeNote(note, { direction: lifted, zoom: 1.8 })).toEqual({ direction: level, zoom: 1 });
+  });
+
+  it('확대만 바꿨으면 배율은 지금 것이고, 들어 올린 방향은 되돌려요', () => {
+    expect(beforeNote(note, { direction: lifted, zoom: 2 })).toEqual({ direction: level, zoom: 2 });
+  });
+
+  it('직접 돌렸으면 돌린 방향을 지켜요', () => {
+    expect(beforeNote(note, { direction: turned, zoom: 1.8 })).toEqual({ direction: turned, zoom: 1 });
+  });
+
+  it('설명 카드로 다가간 적이 없으면 지금 시점이에요', () => {
+    expect(beforeNote(null, { direction: level, zoom: 3 })).toEqual({ direction: level, zoom: 3 });
   });
 });

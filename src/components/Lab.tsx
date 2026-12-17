@@ -86,6 +86,8 @@ export function Lab({ children }: { children: ReactNode }) {
   const failStage = useCallback(() => setStageFailed(true), []);
   /** 3D 화면 위에 얹는 층. 수업(Workbench)이 부품 카드와 조작 카드를 여기에 그려요. */
   const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
+  /** 도구 막대에서 수업이 단추를 놓는 자리 */
+  const [tools, setTools] = useState<HTMLSpanElement | null>(null);
   const [pins] = useState(() => createStore<PinStates>(NO_PINS));
   const done = usePersistent(doneLessons);
   const checks = usePersistent(savedChecks);
@@ -261,6 +263,7 @@ export function Lab({ children }: { children: ReactNode }) {
             <ViewToggle lesson={lesson} views={views} view={view} onChange={(next) => savedView.set(next)} />
           ) : null}
           {stage ? <LabelsToggle mode={labels} hasWires={hasWires} onChange={(next) => savedLabels.set(next)} /> : null}
+          <span className="toolbar-slot" ref={setTools} />
           <span className="hint" id="stage-hint" title={KEY_HINT}>
             드래그 회전 · 스크롤 확대 · 키보드
           </span>
@@ -299,6 +302,7 @@ export function Lab({ children }: { children: ReactNode }) {
         stage={stage}
         stageFailed={stageFailed}
         overlay={overlay}
+        tools={tools}
         labels={labels}
         pins={pins}
         open={layout.panel}

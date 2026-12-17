@@ -8,6 +8,45 @@ export function fitZoom(radius: number, viewWidth: number, viewHeight: number, f
   return Math.min(max, Math.max(min, zoom));
 }
 
+/**
+ * 다가갈 때의 배율 범위. 이미 보던 배율(now)보다 작게는 가지 않고, most보다 크게도 가지 않아요.
+ * 보던 배율이 most보다 크면 most로 물러나요. stay: 물러나지 않고 보던 배율을 지켜요 (크게 확대해서 찾은 작은 부품).
+ * limit: 확대할 수 있는 끝
+ */
+export function zoomRange(now: number, most: number, limit: number, stay = false): { min: number; max: number } {
+  const max = Math.min(stay ? Math.max(most, now) : most, limit);
+  return { min: Math.min(max, now), max };
+}
+
+/** 보는 방향(보는 점에서 카메라 쪽, 길이 1)과 확대 배율 */
+export interface View<D extends { x: number; y: number; z: number } = { x: number; y: number; z: number }> {
+  direction: D;
+  zoom: number;
+}
+
+/** 시점이 그대로인지 볼 때의 여유: 방향(라디안)과 배율(비율) */
+const SAME_VIEW = 0.01;
+
+export function isSameDirection(a: View['direction'], b: View['direction']): boolean {
+  return a.x * b.x + a.y * b.y + a.z * b.z > Math.cos(SAME_VIEW);
+}
+
+export function isSameZoom(a: number, b: number): boolean {
+  return Math.abs(a / b - 1) < SAME_VIEW;
+}
+
+/**
+ * 설명 카드의 작은 것으로 다가가기 전에 보던 시점. 다가간 것(note)은 앱이 한 일이라, 이어서 다른 것을 볼 때는 없던 것으로 쳐요.
+ * 방향과 배율을 따로 봐요. 그사이 사용자가 바꾼 것은 바꾼 그대로예요.
+ * note: 다가가기 전의 시점(from)과 다가간 시점(to). 다가간 적이 없으면 null이에요. now: 지금 시점
+ */
+export function beforeNote<V extends View>(note: { from: V; to: V } | null, now: V): Pick<V, 'direction' | 'zoom'> {
+  return {
+    direction: note && isSameDirection(note.to.direction, now.direction) ? note.from.direction : now.direction,
+    zoom: note && isSameZoom(note.to.zoom, now.zoom) ? note.from.zoom : now.zoom,
+  };
+}
+
 /** 천천히 출발해서 천천히 멈춰요 (0~1). */
 export function ease(t: number): number {
   const x = Math.min(1, Math.max(0, t));
@@ -63,4 +102,30 @@ export function orbitY(x: number, z: number, angle: number): { x: number; z: num
 export function steerZoom(zoom: number, direction: number, dt: number, rate: number, min: number, max: number): number {
   const next = zoom * Math.pow(rate, (direction * dt) / 1000);
   return Math.min(max, Math.max(min, next));
+}
+
+/**
+ * 가려진 것을 찾아 시점을 들어 올릴 때의 한 걸음과 끝 (내려다보는 각도, 라디안).
+ * 끝은 거의 똑바로 위예요. USB 포트에 바짝 붙은 부품은 그만큼 올려야 보여요. 똑바로 위에서는 도는 방향이 없어져서 조금 남겨요.
+ */
+const LIFT = { step: Math.PI / 18, top: (Math.PI * 88) / 180 } as const;
+
+/**
+ * 가려진 것이 보일 때까지, 보는 방향을 위에서 내려다보는 쪽으로 조금씩 들어 올려요. 도는 방향은 그대로예요.
+ * 이미 보이거나 끝까지 올려도 가려져 있으면 받은 방향을 그대로 돌려줘요.
+ * direction: 보는 점에서 카메라 쪽. hidden: 그 방향에서 볼 때 가려지는지
+ */
+export function liftUntil<D extends { x: number; y: number; z: number }>(
+  direction: D,
+  hidden: (direction: { x: number; y: number; z: number }) => boolean,
+): D | { x: number; y: number; z: number } {
+  if (!hidden(direction)) return direction;
+  const around = Math.atan2(direction.x, direction.z);
+  const from = Math.atan2(direction.y, Math.hypot(direction.x, direction.z));
+  for (let angle = from + LIFT.step; angle < LIFT.top + LIFT.step; angle += LIFT.step) {
+    const up = Math.min(angle, LIFT.top);
+    const lifted = { x: Math.cos(up) * Math.sin(around), y: Math.sin(up), z: Math.cos(up) * Math.cos(around) };
+    if (up > from && !hidden(lifted)) return lifted;
+  }
+  return direction;
 }

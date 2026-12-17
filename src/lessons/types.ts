@@ -74,7 +74,9 @@ export type IconName =
   | 'reset'
   | 'led'
   | 'traffic'
-  | 'breadboard';
+  | 'breadboard'
+  | 'component'
+  | 'wire';
 
 /** 3D 화면의 부품 하나. 설명 카드와 조작 카드가 이것을 보여 줘요. */
 export interface PartInfo {
@@ -116,6 +118,8 @@ export interface Rig {
   parts?: Record<string, THREE.Object3D>;
   /** 배선 카드의 점을 찍을 자리: 전선마다 하나, 배선의 순서대로 */
   wireAnchors?: THREE.Vector3[];
+  /** 점퍼선의 3D 물체: wireAnchors와 같은 차례예요. 올리고 누를 때 써요. 빼 둔 선은 숨겨져 있어요. */
+  wires?: THREE.Object3D[];
   setValues(values: Values): void;
   start(io: SimIO): void;
   update(now: number, dt: number): void;

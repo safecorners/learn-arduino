@@ -122,7 +122,7 @@ describe('광선이 닿은 곳에서 올린 것과 누를 것 찾기', () => {
 });
 
 describe('광선이 지나간 곳들에서 올린 것과 누를 것 찾기', () => {
-  /** 보드와, 그 앞을 지나는 점퍼선 (가리킬 수 없는 것) */
+  /** 보드와, 그 앞을 지나는 선 하나. 목록(list)에는 선이 없어요. */
   function wired() {
     const s = scene();
     const lesson = new THREE.Group();
@@ -143,7 +143,7 @@ describe('광선이 지나간 곳들에서 올린 것과 누를 것 찾기', () 
     expect(matchHits(list, [])).toEqual({ hover: null, select: null });
   });
 
-  it('점퍼선이 앞을 가리면 뒤의 부품 이름을 대지 않고, 누르기는 전처럼 뒤의 부품이에요', () => {
+  it('목록에 없는 것이 앞을 가리면 뒤의 부품 이름을 대지 않고, 누르기는 뒤의 부품이에요', () => {
     const { list, wire, can, pcb } = wired();
     expect(matchHits(list, [hit(wire), hit(can), hit(pcb)])).toEqual({ hover: null, select: 'board' });
     expect(matchHits(list, [hit(wire)])).toEqual({ hover: null, select: null });
@@ -152,6 +152,17 @@ describe('광선이 지나간 곳들에서 올린 것과 누를 것 찾기', () 
   it('부품이 점퍼선보다 앞에 있으면 그 부품이에요', () => {
     const { list, wire, bulb, pcb } = wired();
     expect(matchHits(list, [hit(bulb), hit(wire), hit(pcb)])).toEqual({ hover: 'lamp', select: 'lamp' });
+  });
+
+  it('점퍼선이 목록에 있으면 앞을 지나는 선이 올려지고 골라져요', () => {
+    const { list, wire, can, pcb } = wired();
+    const all: Selectable[] = [...list, { id: 'wire:0', object: wire }];
+    expect(matchHits(all, [hit(wire), hit(can), hit(pcb)])).toEqual({ hover: 'wire:0', select: 'wire:0' });
+    // 부품 뒤로 지나가면 앞의 부품이에요.
+    expect(matchHits(all, [hit(pcb), hit(wire)])).toEqual({ hover: 'board', select: 'board' });
+    // 빼 둔 선은 가리키지 못해요.
+    wire.visible = false;
+    expect(matchHits(all, [hit(wire), hit(pcb)])).toEqual({ hover: 'board', select: 'board' });
   });
 
   it('빼 둔 선처럼 숨긴 것은 가리지 않아요', () => {
@@ -544,7 +555,46 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     expect(hovers).toEqual(['board:Y1', null, 'board', null]);
   });
 
-  it('점퍼선 위에서는 뒤의 부품 이름을 대지 않고, 누르면 전처럼 뒤의 부품이 골라져요', () => {
+  it('가리킬 것의 목록이 바뀌면 마우스도 시점도 가만히 있어도 그 자리에서 다시 찾아요', () => {
+    const { pointer, fire, hovers, canvas, list } = rig();
+    pointer.setSelectables(list(false));
+    pointer.refresh();
+    fire('pointermove', ...CRYSTAL);
+    nextFrame();
+    expect([hovers.at(-1), canvas.style.cursor]).toEqual(['board:Y1', '']);
+    // 목록을 바꾸는 동안(비웠다가 새로 적기)에는 알리지 않고, 다음 그림에서 한 번만 찾아요.
+    pointer.setSelectables([]);
+    pointer.setSelectables(list(true).slice(1));
+    expect(hovers).toEqual(['board:Y1']);
+    pointer.refresh();
+    pointer.refresh();
+    expect(hovers).toEqual(['board:Y1', 'board']);
+    expect(canvas.style.cursor).toBe('pointer');
+    // 벗어난 뒤에는 찾지 않아요.
+    fire('pointerleave', 0, 0);
+    pointer.setSelectables(list(true));
+    pointer.refresh();
+    expect(hovers).toEqual(['board:Y1', 'board', null]);
+  });
+
+  it('선을 가로질러도 올린 것이 없어지는 때가 없어요. 빼 둔 선은 가리키지 못해요', () => {
+    const { pointer, fire, hovers, selects, list, wire } = rig();
+    pointer.setSelectables([...list(true), { id: 'wire:0', object: wire }]);
+    // 기판 → 선 → 기판으로 한 픽셀씩 내려가요.
+    for (let y = WIRE[1] - 12; y <= WIRE[1] + 12; y += 1) {
+      fire('pointermove', WIRE[0], y);
+      nextFrame();
+    }
+    expect(hovers.filter((id, i) => id !== hovers[i - 1])).toEqual(['board', 'wire:0', 'board']);
+    fire('pointerdown', ...WIRE);
+    fire('pointerup', ...WIRE);
+    wire.visible = false;
+    fire('pointerdown', ...WIRE);
+    fire('pointerup', ...WIRE);
+    expect(selects).toEqual(['wire:0', 'board']);
+  });
+
+  it('가릴 뿐인 것(목록에 없는 것) 위에서는 뒤의 부품 이름을 대지 않고, 누르면 뒤의 부품이 골라져요', () => {
     const { pointer, fire, hovers, selects, canvas, list, lesson, wire } = rig();
     pointer.setSelectables(list(true), [lesson]);
     fire('pointermove', ...WIRE);

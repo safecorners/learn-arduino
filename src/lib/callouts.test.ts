@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beforeDot, covered, dotUnder, hullOf, layoutCallouts, nearestOnRect, shapeArea, untangle, type CalloutArea, type CalloutItem, type Point, type Rect } from './callouts';
+import { beforeDot, covered, dotUnder, enterHull, growHull, hullOf, layoutCallouts, nearestOnRect, shapeArea, untangle, type CalloutArea, type CalloutItem, type Point, type Rect } from './callouts';
 
 const AREA: CalloutArea = { width: 900, height: 700, margin: 10, blocked: [] };
 const CARD = { width: 200, height: 70 };
@@ -307,5 +307,34 @@ describe('누른 자리의 점 찾기', () => {
     expect(dotUnder(near, 104, 100)).toBe('a');
     expect(dotUnder(near, 108, 100)).toBe('b');
     expect(dotUnder([...near].reverse(), 104, 100)).toBe('a');
+  });
+});
+
+describe('작은 부품의 둘레 선', () => {
+  const square: Point[] = [
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+    { x: 10, y: 10 },
+    { x: 0, y: 10 },
+  ];
+
+  it('어느 쪽으로나 같은 만큼 넓혀요', () => {
+    const grown = growHull(square, 4);
+    const xs = grown.map((p) => p.x);
+    const ys = grown.map((p) => p.y);
+    expect([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)].map((v) => Math.round(v * 100) / 100)).toEqual([-4, 14, -4, 14]);
+    // 귀퉁이는 둥글게 돌아가서, 대각선 쪽으로 더 나가지 않아요.
+    expect(Math.max(...grown.map((p) => Math.hypot(p.x - 10, p.y - 10)).filter((_, i) => grown[i].x > 10 && grown[i].y > 10))).toBeCloseTo(4, 5);
+  });
+
+  it('밖에서 안으로 긋는 선은 둘레에 닿는 곳에서 끝나요', () => {
+    expect(enterHull({ x: -20, y: 5 }, { x: 5, y: 5 }, square)).toEqual({ x: 0, y: 5 });
+    const end = enterHull({ x: 5, y: 40 }, { x: 5, y: 5 }, square);
+    expect([end.x, end.y]).toEqual([5, 10]);
+  });
+
+  it('둘레와 만나지 않으면(안에서 시작했거나 둘레가 없으면) 끝까지 그어요', () => {
+    expect(enterHull({ x: 4, y: 4 }, { x: 5, y: 5 }, square)).toEqual({ x: 5, y: 5 });
+    expect(enterHull({ x: -20, y: 5 }, { x: 5, y: 5 }, [])).toEqual({ x: 5, y: 5 });
   });
 });

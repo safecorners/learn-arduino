@@ -39,9 +39,9 @@ export function matchHit(list: readonly Selectable[], hit: Hit | null | undefine
 
 /**
  * 광선이 지나간 곳들(가까운 것부터)에서 올린 것과 누를 것을 찾아요.
- * 누를 것은 전과 같아요: 가리킬 수 있는 물체에 닿은 첫 곳으로 정해요 (그 앞의 점퍼선은 지나쳐요).
- * 올린 것은 눈에 보이는 대로예요: 가리킬 수 없는 것(점퍼선)이 앞을 가리면 뒤의 부품 이름을 대지 않아요.
- * 숨긴 물체(빼 둔 선, 다른 보기의 브레드보드)에 닿은 곳은 없는 것으로 쳐요.
+ * 누를 것은 목록에 있는 물체에 닿은 첫 곳으로 정해요 (그 앞을 가리는, 목록에 없는 것은 지나쳐요).
+ * 올린 것은 눈에 보이는 대로예요: 목록에 없는 것이 앞을 가리면 뒤의 부품 이름을 대지 않아요.
+ * 숨긴 물체(빼 둔 점퍼선, 다른 보기의 브레드보드)에 닿은 곳은 없는 것으로 쳐요.
  */
 export function matchHits(list: readonly Selectable[], hits: readonly Hit[]): { hover: string | null; select: string | null } {
   const seen = hits.filter((hit) => isShown(hit.object));
@@ -103,7 +103,7 @@ export class Pointer {
 
   /**
    * 가리킬 수 있는 부품을 정해요. 앞에 적은 것이 먼저예요 (보드의 한 부분이 보드 전체보다 먼저).
-   * occluders: 가리킬 수는 없지만 뒤의 것을 가리는 물체(점퍼선이 든 묶음). 그 위에서는 뒤의 부품 이름을 대지 않아요.
+   * occluders: 목록에 없어도 뒤의 것을 가리는 물체(수업의 부품이 모두 든 묶음). 그 위에서는 뒤의 부품 이름을 대지 않아요.
    */
   setSelectables(list: Selectable[], occluders: THREE.Object3D[] = []): void {
     this.selectables = list;

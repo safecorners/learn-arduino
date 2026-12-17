@@ -68,6 +68,7 @@ export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, 
   return {
     parts,
     wireAnchors,
+    wires: wireMeshes,
     setValues: runtime.setValues,
     start: runtime.start,
     update: runtime.update,

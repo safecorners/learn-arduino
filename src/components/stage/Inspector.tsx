@@ -21,8 +21,10 @@ interface InspectorProps {
   nonce?: number;
   /** 스케치가 있는 수업이면 실행 상태. 없으면 실행 단추를 보여 주지 않아요. */
   running: boolean | null;
-  /** 값이 없는 설명 카드인지 (보드의 작은 부품). 읽을 것이 글뿐이라서 좁은 화면에서도 긴 설명을 보여 줘요. */
+  /** 값이 없는 설명 카드인지 (보드의 작은 부품, 점퍼선). 읽을 것이 글뿐이라서 좁은 화면에서도 긴 설명을 보여 줘요. */
   isNote?: boolean;
+  /** 점퍼선의 설명 카드이면 그 선. 잇는 두 곳을 배선 안내처럼 보여 줘요. */
+  ends?: WireInfo;
   ref?: Ref<HTMLElement>;
   onChange(key: string, value: Value): void;
   onReset(): void;
@@ -73,7 +75,7 @@ function WireRow({ wire, onPoint }: { wire: WireInfo; onPoint: InspectorProps['o
 /**
  * 조작 카드: 3D 화면에서 고른 부품의 설명, 그 부품을 조작하는 값과 그 부품과 짝인 스케치 값, 그 부품에 닿는 전선을 보여 줘요.
  * 3D 화면이 있으면 값을 바꾸는 자리는 여기뿐이에요.
- * 카드가 따로 없는 보드의 작은 부품은 같은 자리에 글만 있는 설명 카드로 떠요 (isNote).
+ * 카드가 따로 없는 보드의 작은 부품과 점퍼선은 같은 자리에 글만 있는 설명 카드로 떠요 (isNote).
  * 화면을 막지 않는 대화상자라서, 떠 있는 동안에도 3D 화면과 수업 패널을 쓸 수 있어요.
  */
 export function Inspector({
@@ -85,6 +87,7 @@ export function Inspector({
   nonce,
   running,
   isNote = false,
+  ends,
   ref,
   onChange,
   onReset,
@@ -124,6 +127,13 @@ export function Inspector({
         </button>
       </header>
       <div className="inspector-body" ref={body}>
+        {ends ? (
+          <p className="wire-told" style={wireColor(ends.color)}>
+            <span className="wire-pin">{pinLabel(ends.pin)}</span>
+            <span className="wire-line" aria-hidden="true" />
+            <b>{ends.to}</b>
+          </p>
+        ) : null}
         {part.about ? <p className="inspector-about">{part.about}</p> : null}
         {part.areas ? (
           // 설명이 구역마다 따로인 부분(디지털 핀의 두 줄): 구역의 이름과 설명을 차례로 보여 줘요.

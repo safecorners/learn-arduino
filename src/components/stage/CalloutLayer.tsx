@@ -25,8 +25,11 @@ export interface Callout {
   icon?: IconName;
   /** 점을 그리지 않아요(점에 다 덮이는 작은 부품). 누르는 자리와 초점은 그대로 두고, 선은 그 앞에서 멈춰요. */
   noDot?: boolean;
-  /** 전선의 색과 보드 핀의 이름표. 있으면 "핀 ━ 닿는 곳"만 적는 배선 카드예요 (설명은 배선 안내 자리에 나와요). */
-  wire?: { color: string; pin: string };
+  /**
+   * 전선의 색과 보드 핀의 이름표. 있으면 "핀 ━ 닿는 곳"만 적는 배선 카드예요 (설명은 배선 안내 자리에 나와요).
+   * object는 3D 전선이에요. 빼 둔 선은 숨겨져 있어서, 그 점을 눌러도 고르지 않아요.
+   */
+  wire?: { color: string; pin: string; object?: THREE.Object3D };
   /**
    * 점을 가릴 수 있는 것 (보드 위의 한 부분이면 보드). 시점을 돌려 점이 이것의 다른 부분 뒤로 숨으면
    * 점과 카드를 감춰요. 가려진 부분을 엉뚱한 자리에서 가리키지 않게요.
@@ -178,12 +181,12 @@ export function CalloutLayer({
       }
     };
     // 카드가 보일 때 점은 누르기를 받지 않아요(점 위에서 끌어도 시점이 돌아요). 대신 3D 화면이 누른 자리의 점을 여기에 물어요.
-    // 전선의 점은 부품이 아니라서 빼요. 가려져서 감춘 점도 빼요.
+    // 전선의 점이면 그 선이에요. 가려져서 감춘 점과 빼 둔 선의 점은 빼요.
     stage.pointer.spotAt = (x, y) =>
       dotUnder(
         items.flatMap(({ id, wire }) => {
           const at = seen.get(id);
-          return at && !wire && !hidden.has(id) ? [{ id, ...at }] : [];
+          return at && !hidden.has(id) && (!wire || wire.object?.visible) ? [{ id, ...at }] : [];
         }),
         x,
         y,

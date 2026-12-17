@@ -75,7 +75,8 @@ function Step({ id, to, label, arrow, lead = false, shortcut }: StepProps) {
       aria-keyshortcuts={shortcut}
       title={`${to.title} · ${shortcut} 키`}
       onClick={(e) => {
-        pressed.current = e.detail === 0;
+        // 조합 키와 함께 누르면 새 탭이나 창으로 열려서 이 페이지는 그대로예요.
+        pressed.current = e.detail === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
       }}
     >
       {text}

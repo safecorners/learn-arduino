@@ -69,6 +69,8 @@ interface WorkbenchProps {
   tools: HTMLElement | null;
   /** 3D 화면에 무엇의 카드를 보여 줄지 */
   labels: LabelMode;
+  /** 점퍼선의 전류 흐름(구슬과 신호 꼬리표)을 보여 줄지 */
+  flow: boolean;
   pins: Store<PinStates>;
   /** 수업 패널이 펴져 있는지. 접어도 시뮬레이션은 그대로 돌아요. */
   open: boolean;
@@ -80,7 +82,7 @@ interface WorkbenchProps {
  * 수업 하나의 오른쪽 패널(설명, 스케치), 3D 화면 위의 카드, 그리고 시뮬레이션이에요.
  * 수업마다 key를 달리해서 새로 만들기 때문에, 탭이나 실행 상태 같은 것은 수업을 옮기면 처음으로 돌아가요.
  */
-export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, overlay, tools, labels, pins, open, onStarted }: WorkbenchProps) {
+export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, overlay, tools, labels, flow, pins, open, onStarted }: WorkbenchProps) {
   const { values, setValue, reset } = useLessonValues(lesson);
   const [runState, setRunState] = useState<RunState>('idle');
   const [flash, setFlash] = useState<Flash | null>(null);
@@ -104,6 +106,7 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
     const ctx: SceneContext = { stage: target, values };
     // 회로를 선언한 수업은 선언대로 부품과 전선을 만들고(항상 보기가 있어요), 나머지는 수업이 직접 만들어요.
     const rig = isCircuitLesson(lesson) ? mountCircuit(lesson, view ?? 'module', ctx) : lesson.mount(ctx);
+    rig.setFlow?.(flow);
     return { rig, applied: values };
   });
   const notifyStarted = useEffectEvent(() => onStarted(lesson.id));
@@ -153,7 +156,13 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
     runner.setRig(rig);
     stage.setTick((now, dt) => runner.tick(now, dt));
     sim.current = { rig, runner, applied };
-    scene.set({ parts: rig.parts ?? {}, wireAnchors: rig.wireAnchors ?? [], wires: rig.wires ?? [] });
+    scene.set({
+      parts: rig.parts ?? {},
+      wireAnchors: rig.wireAnchors ?? [],
+      wires: rig.wires ?? [],
+      wirePaths: rig.wirePaths ?? [],
+      signals: rig.signals,
+    });
 
     return () => {
       sim.current = null;
@@ -167,6 +176,11 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
     };
     // 보기(모듈, 브레드보드)를 바꾸면 부품을 그 보기로 다시 만들어요. 실행 중이었다면 멈춰요.
   }, [stage, lesson, view, pins, serial, activeLine, scene]);
+
+  // 전류 흐름을 켜고 끄면 3D 장면의 구슬에도 알려요. 꼬리표는 StageOverlay가 그려요.
+  useEffect(() => {
+    sim.current?.rig.setFlow?.(flow);
+  }, [flow]);
 
   // 값이 바뀌면 3D 부품에도 알려요. 어디서 바뀌었든(슬라이더, 기본값, 저장된 값 불러오기) 여기 한 곳을 지나요.
   useEffect(() => {
@@ -273,6 +287,7 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
               scene={mounted}
               wiring={wiring}
               labels={labels}
+              flow={flow}
               values={values}
               controls={controls.byPart}
               inspecting={inspecting}

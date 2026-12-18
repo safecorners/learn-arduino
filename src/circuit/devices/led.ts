@@ -43,6 +43,8 @@ export function led({ pin, color = RED, at = 10, series = 'cathode' }: LedOption
       return {
         handle: lamp.handle,
         reset: lamp.reset,
+        // LED가 켜져 있으면 두 선(보드에서 오는 선, GND로 돌아가는 선)에 전류가 흘러요.
+        flowing: () => lamp.handle.level > 0,
         setValues(next) {
           values = next;
           part?.setColor(colorOf(next));

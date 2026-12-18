@@ -459,3 +459,135 @@ export function untangle(
     if (!changed) break;
   }
 }
+
+/** 선 위에 놓는 작은 꼬리표 하나 (점퍼선의 신호: 5 V, GND, HIGH, LOW) */
+export interface TagItem {
+  width: number;
+  height: number;
+  /** 놓을 수 있는 자리: 꼬리표의 가운데(px). 선을 따라 찍은 점들이고, 앞의 것이 먼저예요. */
+  spots: readonly Point[];
+  /** 지금 놓인 자리(spots의 차례). 그 자리가 아직 비어 있으면 옮기지 않아요 (꼬리표가 이리저리 뛰지 않게). */
+  current?: number | null;
+  /** 꼬리표가 덮으면 안 되는 선들(화면에서 꺾은선): 열린 카드에서 이어진 점선. 이 선이 지나는 자리는 막힌 자리와 같아요. */
+  avoid?: readonly (readonly Point[])[];
+  /**
+   * 덮지 않을 선들: 다른 점퍼선. 다른 선 위에 얹힌 꼬리표는 다른 선의 것으로 읽혀서, 덮지 않는 자리가 없으면 감춰요.
+   * 카드의 점선(avoid)과 달리 선의 굵기를 따라 간격(TagArea.wireGap)이 커져요.
+   */
+  near?: readonly (readonly Point[])[];
+}
+
+export interface TagArea {
+  width: number;
+  height: number;
+  /** 화면 가장자리와 꼬리표 사이 */
+  margin: number;
+  /** 꼬리표가 덮지 않을 자리: 카드와 점, 조작 카드, 도구 막대, 핀 표시, 배선 안내 */
+  blocked: readonly Rect[];
+  /**
+   * 꼬리표가 다른 점퍼선(near)의 가운데 줄에서 떨어질 거리(px). 화면에서 본 선의 굵기 절반에 조금 더한 값이라
+   * 확대하면 커져요. 없으면 WIRE_GAP이에요.
+   */
+  wireGap?: number;
+}
+
+/**
+ * 선 위의 한 자리에서 꼬리표의 가운데를 놓아 볼 곳 셋이에요: 선 위, 화면에서 본 선의 한쪽 옆, 다른 쪽 옆.
+ * at은 선 위의 점, before와 after는 선을 따라 그 앞뒤의 점이에요(화면 좌표). 옆에 놓으면 꼬리표의 가장자리가 선에서 gap만큼 떨어져요.
+ * 선이 화면에서 점으로 보이면(앞뒤가 같은 자리) 셋 다 선 위예요.
+ */
+export function tagSpots(at: Point, before: Point, after: Point, size: { width: number; height: number }, gap: number): Point[] {
+  const dx = after.x - before.x;
+  const dy = after.y - before.y;
+  const length = Math.hypot(dx, dy);
+  // 선을 거의 끝에서 보면(화면에서 아주 짧으면) 옆이 어느 쪽인지 프레임마다 흔들려서, 선 위에만 놓아요.
+  if (length < MIN_RUN) return [at, at, at];
+  // 선에 수직인 방향으로, 꼬리표를 그 방향으로 잰 절반 길이와 gap만큼 비켜요.
+  const nx = -dy / length;
+  const ny = dx / length;
+  const reach = (Math.abs(nx) * size.width) / 2 + (Math.abs(ny) * size.height) / 2 + gap;
+  return [at, { x: at.x + nx * reach, y: at.y + ny * reach }, { x: at.x - nx * reach, y: at.y - ny * reach }];
+}
+
+/** 화면에서 선의 앞뒤 점이 이보다(px) 가까우면 옆을 정하지 않아요. */
+const MIN_RUN = 3;
+/** 꼬리표와 꼬리표 사이 (px) */
+const TAG_GAP = 4;
+/** 시점이 움직이는 동안 지금 곳은 다른 선과 이만큼(px) 더 가까워져도 그대로 둬요. 경계에서 프레임마다 오가지 않게요. */
+const STAY = 2;
+/** 꼬리표와 카드의 점선(avoid) 사이 (px). 점선 끝이 꼬리표 바로 옆에 닿으면 꼬리표를 가리키는 것처럼 보여요. */
+const LEADER_GAP = 10;
+/** 꼬리표와 다른 점퍼선의 가운데 줄 사이 (px). TagArea.wireGap이 없을 때 써요. */
+const WIRE_GAP = 6;
+
+/** 꺾은선이 사각형을 지나는지 */
+const crossesLine = (rect: Rect, line: readonly Point[]) =>
+  line.length === 1 ? passes(line[0], line[0], rect) : line.some((p, i) => i > 0 && passes(line[i - 1], p, rect));
+
+/**
+ * 꼬리표마다 선 위의 자리를 골라요: spots의 차례(놓을 곳이 없으면 null). 받은 순서대로 놓아요.
+ * 막힌 자리, 먼저 놓은 꼬리표, 피할 선(avoid)을 덮지 않고 3D 화면 안에 들어오는 첫 자리예요. 지금 자리가 그런 자리면 그대로 둬요.
+ * 다른 점퍼선(near)도 덮지 않아요.
+ */
+export function placeTags(items: readonly TagItem[], area: TagArea): (number | null)[] {
+  const placed: Rect[] = [];
+  const rectAt = (item: TagItem, at: Point): Rect => ({
+    x: at.x - item.width / 2,
+    y: at.y - item.height / 2,
+    width: item.width,
+    height: item.height,
+  });
+  const clear = (rect: Rect, lines: readonly (readonly Point[])[] | undefined, gap: number) =>
+    !lines?.some((line) => crossesLine(grow(rect, gap), line));
+  const fits = (rect: Rect, item: TagItem) =>
+    rect.x >= area.margin &&
+    rect.y >= area.margin &&
+    rect.x + rect.width <= area.width - area.margin &&
+    rect.y + rect.height <= area.height - area.margin &&
+    !area.blocked.some((block) => overlap(rect, block)) &&
+    !placed.some((other) => overlap(grow(rect, TAG_GAP / 2), grow(other, TAG_GAP / 2))) &&
+    clear(rect, item.avoid, LEADER_GAP) &&
+    clear(rect, item.near, area.wireGap ?? WIRE_GAP);
+  return items.map((item) => {
+    const order = item.spots.map((_, i) => i);
+    if (item.current != null && item.spots[item.current]) order.unshift(item.current);
+    for (const i of order) {
+      const rect = rectAt(item, item.spots[i]);
+      if (!fits(rect, item)) continue;
+      placed.push(rect);
+      return i;
+    }
+    return null;
+  });
+}
+
+/**
+ * 시점이 움직이는 동안 꼬리표가 앉을 곳을 다시 골라요(카드 같은 막힌 자리는 시점이 멈춘 뒤 placeTags가 다시 봐요).
+ * 다른 점퍼선(near)과 먼저 앉힌 꼬리표(taken)를 덮지 않는 곳으로 옮기는데, 지금 곳이 괜찮으면 그대로예요.
+ * 먼저 같은 자리의 선 위와 양옆(spots에서 side개씩 묶인 것)을 보고, 거기도 안 되면(두 선이 화면에서 엇갈리는 곳)
+ * 화면에서 가까운 곳부터 봐요. 괜찮은 곳이 없으면 null이에요(그동안 꼬리표를 감춰요. 다른 선 위에 얹히는 것보다 나아요).
+ * 지금 곳은 STAY만큼 너그럽게 봐서, 다른 선이 경계를 오가도 꼬리표가 프레임마다 뛰지 않아요.
+ */
+export function shiftAside(item: TagItem, side: number, taken: readonly Rect[], wireGap = WIRE_GAP): number | null {
+  const current = item.current;
+  if (current == null || !item.spots[current]) return null;
+  const clear = (i: number, gap = wireGap) => {
+    const at = item.spots[i];
+    const rect = { x: at.x - item.width / 2, y: at.y - item.height / 2, width: item.width, height: item.height };
+    return (
+      !taken.some((other) => overlap(grow(rect, TAG_GAP / 2), grow(other, TAG_GAP / 2))) &&
+      !item.near?.some((line) => crossesLine(grow(rect, gap), line))
+    );
+  };
+  // 대개는 지금 곳이 괜찮아요. 그때는 다른 곳을 늘어놓지 않아요.
+  if (clear(current, Math.max(0, wireGap - STAY))) return current;
+  const first = current - (current % side);
+  const group = Array.from({ length: side }, (_, s) => first + s).filter((i) => i !== current && item.spots[i]);
+  const from = item.spots[current];
+  const rest = item.spots
+    .map((at, i) => ({ i, far: Math.hypot(at.x - from.x, at.y - from.y) }))
+    .filter(({ i }) => i !== current && !group.includes(i))
+    .sort((a, b) => a.far - b.far)
+    .map(({ i }) => i);
+  return [...group, ...rest].find((i) => clear(i)) ?? null;
+}

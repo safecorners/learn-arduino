@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import type { CircuitLesson, Rig, SceneContext } from '../lessons/types';
+import { addFlow } from '../scene/flow';
 import { createWire, wireApex } from '../scene/parts';
 import { createRuntime, type RuntimeHooks } from './runtime';
+import { beadHeading } from './signals';
 import type { BuildEnv, Built, CircuitView, Lane } from './types';
 
 /** 모듈 보기에서 모듈의 머리핀이 놓이는 자리 (보드 오른쪽 옆) */
@@ -65,15 +67,33 @@ export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, 
   hooks.power = (on) => board.led('ON').setLevel(on ? 1 : 0);
   runtime.setValues(values);
 
+  // 전류가 흐르는 선 위로 구슬이 움직여요. 스케치를 실행하지 않아도(스케치 없는 수업) 화면을 그릴 때마다 움직여요.
+  // 점퍼선이 없는 보기(모듈만 꽂는 보기)에서는 프레임마다 할 일이 없어서 듣지 않아요.
+  const beads = wireMeshes.map(addFlow);
+  let flowShown = true;
+  const calm = typeof window === 'undefined' ? null : window.matchMedia('(prefers-reduced-motion: reduce)');
+  const stopBeads = beads.length
+    ? stage.onFrame((dt) => {
+        const signals = runtime.signals();
+        beads.forEach((bead, i) => bead.step(dt, beadHeading(signals[i], flowShown), Boolean(calm?.matches)));
+      })
+    : () => {};
+
   return {
     parts,
     wireAnchors,
     wires: wireMeshes,
+    wirePaths: wireMeshes.map((mesh) => mesh.userData.curve as THREE.Curve<THREE.Vector3>),
+    signals: runtime.signals,
+    setFlow(on) {
+      flowShown = on;
+    },
     setValues: runtime.setValues,
     start: runtime.start,
     update: runtime.update,
     stop: runtime.stop,
     dispose() {
+      stopBeads();
       runtime.stop();
       // 다음 수업에서는 보드에 다시 전원이 들어와 있어요.
       board.led('ON').setLevel(1);

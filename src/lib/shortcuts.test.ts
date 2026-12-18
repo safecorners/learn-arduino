@@ -99,6 +99,30 @@ describe('단축키: 실행', () => {
   });
 });
 
+describe('단축키: 전류 흐름', () => {
+  it('F는 전류 흐름을 켜고 꺼요. Shift와 함께 눌러도 같아요', () => {
+    expect(shortcutOf(letter('f'), free)).toEqual({ type: 'flow' });
+    expect(shortcutOf({ key: 'F', code: 'KeyF', shiftKey: true }, free)).toEqual({ type: 'flow' });
+  });
+
+  it('한글 입력 상태에서도 자판의 자리로 알아봐요', () => {
+    expect(shortcutOf({ key: 'ㄹ', code: 'KeyF' }, free)).toEqual({ type: 'flow' });
+    expect(shortcutOf({ key: 'Process', code: 'KeyF' }, free)).toEqual({ type: 'flow' });
+  });
+
+  it('조절기나 스크롤되는 영역에 초점이 있어도, 좁은 배치에서도 들어요', () => {
+    for (const where of [onControl, inScroller, narrow]) expect(shortcutOf(letter('f'), where)).toEqual({ type: 'flow' });
+  });
+
+  it('글 쓰는 칸과 ⌘ · Ctrl · Alt 조합에서는 양보해요 (⌘F, Ctrl+F는 브라우저의 찾기)', () => {
+    expect(shortcutOf(letter('f'), inText)).toBeNull();
+    expect(shortcutOf({ ...letter('f'), metaKey: true }, free)).toBeNull();
+    expect(shortcutOf({ ...letter('f'), ctrlKey: true }, free)).toBeNull();
+    expect(shortcutOf({ ...letter('f'), altKey: true }, free)).toBeNull();
+    expect(shortcutOf({ ...letter('f'), ctrlKey: true, shiftKey: true }, free)).toBeNull();
+  });
+});
+
 describe('단축키가 양보하는 곳', () => {
   it('Ctrl, ⌘, Alt와 함께 누른 키는 단축키가 아니에요', () => {
     expect(shortcutOf({ ...letter('r'), metaKey: true }, free)).toBeNull();
@@ -264,6 +288,8 @@ describe('단축키를 한곳에서 듣고 나눠 주기', () => {
     hub.on('lesson', () => {});
     // 스케치가 없는 수업은 실행 키를 받지 않아요. Space가 하던 일을 그대로 해요.
     expect(press({ key: ' ' }).defaultPrevented).toBe(false);
+    // 점퍼선이 없는 화면은 전류 흐름 키를 받지 않아요.
+    expect(press(letter('f')).defaultPrevented).toBe(false);
     expect(press({ key: 'Enter' }).defaultPrevented).toBe(false);
     expect(press({ ...letter('r'), metaKey: true }).defaultPrevented).toBe(false);
   });

@@ -14,6 +14,8 @@ export type Shortcut =
   | { type: 'run' }
   /** 3D 화면을 처음 시점으로 */
   | { type: 'reset' }
+  /** 점퍼선의 전류 흐름(구슬과 신호 꼬리표)을 켜고 꺼요. */
+  | { type: 'flow' }
   /** 누르고 있는 동안 3D 시점을 움직여요. */
   | { type: 'steer'; axis: SteerAxis; sign: -1 | 1 };
 
@@ -60,6 +62,7 @@ const LETTERS: Record<string, Shortcut> = {
   KeyQ: steer('turn', 1),
   KeyE: steer('turn', -1),
   KeyR: { type: 'reset' },
+  KeyF: { type: 'flow' },
 };
 
 /** 기호 키: 찍히는 글자로 알아봐요. +는 Shift 없이 누른 =도 받아요. */

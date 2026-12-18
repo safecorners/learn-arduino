@@ -63,12 +63,13 @@ function shapesOf(stage: Stage, scene: SimScene, parts: readonly PartInfo[]): Sh
       const box = stage.board.bounds(info.onBoard);
       if (box.isEmpty()) return [];
       const centre = box.getCenter(new THREE.Vector3());
+      const { x, z } = info.dotShift ?? { x: 0, z: 0 };
       return [
         {
           info,
           object: stage.board.group,
           box,
-          anchor: new THREE.Vector3(centre.x, box.max.y, centre.z),
+          anchor: new THREE.Vector3(centre.x + x, box.max.y, centre.z + z),
           within: box.clone().expandByScalar(AROUND),
           keepOff: boardBox,
         },
@@ -221,6 +222,7 @@ export function StageOverlay({
         box,
         backdrop: BACKDROPS.has(info.id),
         keepOff,
+        yields: info.yields,
         title: info.name,
         text: info.about ?? '',
         icon: info.icon,

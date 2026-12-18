@@ -29,6 +29,8 @@ export interface CalloutItem {
   backdrop?: boolean;
   /** 되도록 비워 둘 자리. 보드 위의 한 부분이라면 보드 전체예요. */
   keepOff?: Shape;
+  /** 자리가 모자라 다른 이름표를 밀어내게 되면 이 이름표를 놓지 않아요. */
+  yields?: boolean;
 }
 
 export interface CalloutArea {
@@ -62,6 +64,8 @@ const REACH = [18, 44, 76, 114, 160, 214, 276, 346, 424];
 const FAR_LINE = 200;
 /** 살펴보는 방향의 수 (한 바퀴를 고르게 나눠요) */
 const TURNS = 24;
+/** 비워 둘 자리(보드)에 이만큼 넘게 얹힌 이름표는 감춰요 (이름표 넓이에 대한 비율) */
+const CROWDED = 0.5;
 
 const overlap = (a: Rect, b: Rect): number => {
   const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
@@ -354,6 +358,44 @@ export function layoutCallouts(items: readonly CalloutItem[], space: CalloutArea
     const { rect } = placed.find((p) => p.id === item.id)!;
     return { id: item.id, x: rect.x, y: rect.y };
   });
+}
+
+/**
+ * 보여 줄 이름표를 골라 자리와 함께 돌려줘요. 여기에 없는 이름표는 감추고 점만 남겨요(점을 누르면 설명이 나와요).
+ * - 놓을 빈 자리가 없어 비워 둘 자리(보드)에 얹힌 이름표는 감춰요. 크게 확대해 보드가 3D 화면을 거의 채우면
+ *   다른 부품 위에 앉아 그 부품의 이름처럼 읽혀요.
+ * - 양보하는 이름표(yields)는 그것 때문에 다른 이름표가 감춰지거나 다른 점이 덮일 때 빠져요.
+ *   보이는 이름표는 그것이 처음부터 없을 때와 같아요. 점은 남으니 나머지는 그 점을 비켜서 다시 놓아요.
+ *   비키느라 감춰지는 이름표나 덮이는 점이 생기면 비키지 않아요.
+ *   양보하는 이름표가 여럿이면 하나 때문이어도 함께 빠져요(지금은 리셋 버튼 하나뿐이에요).
+ */
+export function showCallouts(items: readonly CalloutItem[], space: CalloutArea): Placed[] {
+  const show = (list: readonly CalloutItem[], area = space) =>
+    layoutCallouts(list, area).filter((spot, i) => {
+      const { width, height, keepOff } = list[i];
+      return !keepOff || covered({ x: spot.x, y: spot.y, width, height }, keepOff) <= width * height * CROWDED;
+    });
+  const all = show(items);
+  const yielding = items.filter((item) => item.yields);
+  if (!yielding.length) return all;
+  const others = items.filter((item) => !item.yields);
+  const dotOf = ({ x, y }: CalloutItem): Rect => ({ x: x - DOT, y: y - DOT, width: DOT * 2, height: DOT * 2 });
+  /** 보이는 이름표에 덮인, 양보하지 않는 이름표의 점 */
+  const under = (spots: readonly Placed[]) =>
+    others.filter((dot) =>
+      spots.some((spot) => {
+        if (spot.id === dot.id) return false;
+        const { width, height } = items.find((item) => item.id === spot.id)!;
+        return overlap({ x: spot.x, y: spot.y, width, height }, dotOf(dot)) > 0;
+      }),
+    );
+  const alone = show(others);
+  const before = under(alone);
+  const keeps = (spots: readonly Placed[]) =>
+    alone.every(({ id }) => spots.some((spot) => spot.id === id)) && under(spots).every((dot) => before.includes(dot));
+  if (keeps(all)) return all;
+  const clear = show(others, { ...space, blocked: [...space.blocked, ...yielding.map(dotOf)] });
+  return keeps(clear) ? clear : alone;
 }
 
 /**

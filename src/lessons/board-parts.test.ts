@@ -84,6 +84,20 @@ describe('보드 위 부품의 말풍선 글', () => {
     expect(bare.map((part) => part.id)).toEqual(['board-led']);
   });
 
+  it('점을 윗면 한가운데에서 옮긴 부분은 리셋 버튼 하나예요. 한가운데가 처음 시점에서 USB 포트에 가려요', () => {
+    const moved = Object.values<PartInfo>(BOARD_PARTS).filter((part) => part.dotShift);
+    expect(moved.map((part) => part.id)).toEqual(['board-reset']);
+    // 옮겨도 버튼의 윗면(6.2mm 네모) 안이에요.
+    const { x, z } = moved[0].dotShift!;
+    expect(Math.abs(x)).toBeLessThan(3.1);
+    expect(Math.abs(z)).toBeLessThan(3.1);
+  });
+
+  it('자리가 모자랄 때 카드를 양보하는 부분도 리셋 버튼 하나예요', () => {
+    const yielding = Object.values<PartInfo>(BOARD_PARTS).filter((part) => part.yields);
+    expect(yielding.map((part) => part.id)).toEqual(['board-reset']);
+  });
+
   it('같은 종류의 작은 부품은 같은 글을 써요', () => {
     expect(boardTip('C1')).toEqual(boardTip('C11'));
     expect(boardTip('C1')?.name).toBe('세라믹 커패시터');

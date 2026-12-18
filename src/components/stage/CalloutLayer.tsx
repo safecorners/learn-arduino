@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import * as THREE from 'three';
 import type { IconName } from '@/lessons/types';
-import { beforeDot, covered, dotUnder, enterHull, growHull, hullOf, layoutCallouts, nearestOnRect, type CalloutItem, type Point, type Rect } from '@/lib/callouts';
+import { beforeDot, dotUnder, enterHull, growHull, hullOf, nearestOnRect, showCallouts, type CalloutItem, type Point, type Rect } from '@/lib/callouts';
 import type { Stage } from '@/scene/stage';
 import { Icon } from './Icon';
 
@@ -18,6 +18,8 @@ export interface Callout {
   backdrop?: boolean;
   /** 되도록 비워 둘 상자 (보드 위의 한 부분이라면 보드 전체) */
   keepOff?: THREE.Box3;
+  /** 자리가 모자라면 다른 이름표에 양보하고 점만 남아요. */
+  yields?: boolean;
   title: string;
   /** 이름 밑에 적는 한 줄 설명. 비어 있으면 이름만 적어요 (설명이 구역마다 따로인 부분). */
   text: string;
@@ -86,8 +88,6 @@ interface Offset {
 const CORNERS = [0, 1, 2, 3, 4, 5, 6, 7];
 /** 점보다 이만큼(mm) 더 앞에서 무언가에 닿아야 가려졌다고 봐요. 점이 찍힌 면 자체는 가림이 아니에요. */
 const OCCLUDE_MM = 1.5;
-/** 보드 부분의 카드가 이만큼 넘게 보드 위에 얹히면 감춰요 (카드 넓이에 대한 비율) */
-const CROWDED = 0.5;
 
 /** 보이는 메시인지 (보이지 않는 자리 상자나 숨긴 부분은 가리지 않아요) */
 function isDrawn(object: THREE.Object3D): boolean {
@@ -157,10 +157,7 @@ export function CalloutLayer({
     const toAnchor = new THREE.Vector3();
     /** 시점에 가려졌거나 3D 화면 밖으로 나간 점의 id */
     const hidden = new Set<string>();
-    /**
-     * 놓을 빈 자리가 없어 보드 위에 얹힌 보드 부분의 카드. 크게 확대해 보드가 3D 화면을 거의 채우면
-     * 카드가 다른 부품 위에 앉아 그 부품의 이름처럼 읽혀서, 카드와 선은 감추고 점만 남겨요(점을 누르면 설명이 나와요).
-     */
+    /** 놓을 빈 자리가 없어서 감춘 카드(showCallouts가 골라요). 선도 함께 감추고 점만 남겨요. */
     const crowded = new Set<string>();
     /** 시점이 멈췄을 때 가려진 점을 다시 찾아요. 3D 화면 밖으로 나간 점도 감춰요(크게 확대했을 때). */
     const findHidden = () => {
@@ -220,6 +217,7 @@ export function CalloutLayer({
           body: item.box ? shapeOf(item.box) : undefined,
           backdrop: item.backdrop,
           keepOff: item.keepOff ? shapeOf(item.keepOff) : undefined,
+          yields: item.yields,
         });
       }
       const keepClear = (avoid ?? []).map((point) => {
@@ -228,15 +226,12 @@ export function CalloutLayer({
       });
       const parts = (shun ?? []).map(shapeOf);
       crowded.clear();
-      for (const spot of layoutCallouts(boxes, { width, height, margin: 10, blocked: live.current.blocked(), avoid: keepClear, shun: parts })) {
+      for (const { id } of boxes) crowded.add(id);
+      for (const spot of showCallouts(boxes, { width, height, margin: 10, blocked: live.current.blocked(), avoid: keepClear, shun: parts })) {
+        crowded.delete(spot.id);
         const at = seen.get(spot.id)!;
         const toX = spot.x - at.x;
         const toY = spot.y - at.y;
-        const box = boxes.find((b) => b.id === spot.id)!;
-        if (items.find((item) => item.id === spot.id)?.occluder && box.keepOff) {
-          const rect = { x: spot.x, y: spot.y, width: box.width, height: box.height };
-          if (covered(rect, box.keepOff) > rect.width * rect.height * CROWDED) crowded.add(spot.id);
-        }
         const now = offsets.get(spot.id);
         // 처음 놓을 때는 바로, 그 뒤로는 미끄러지듯 옮겨요.
         offsets.set(spot.id, now ? { ...now, toX, toY } : { x: toX, y: toY, toX, toY });

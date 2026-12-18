@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { lessons } from '@/lessons';
 import type { Lesson } from '@/lessons/types';
 import { checkedCount, isComplete, progressOf, remaining, toggleCheck } from './progress';
 
@@ -78,6 +79,32 @@ describe("실행과 확인을 모두 해야 끝나는 수업 (finish: 'run-and-c
     expect(remaining(sketch, ['sketch'], {})).toBeNull();
     expect(remaining(bare, [], { bare: ['b-1'] })).toBe('checks');
     expect(remaining(bare, [], { bare: ['b-1', 'b-2'] })).toBeNull();
+  });
+});
+
+describe('3D 화면을 열지 못해 실행할 수 없는 브라우저', () => {
+  const allChecked = Object.fromEntries(lessons.map((lesson) => [lesson.id, lesson.checks.map((check) => check.id)]));
+
+  it.each(lessons.map((lesson) => [lesson.id, lesson] as const))('%s: 확인 항목을 모두 체크하면 끝이에요', (id, lesson) => {
+    expect(remaining(lesson, [], {}, false)).toBe('checks');
+    const [, ...rest] = allChecked[id];
+    expect(remaining(lesson, [], { [id]: rest }, false)).toBe('checks');
+    expect(remaining(lesson, [], allChecked, false)).toBeNull();
+    expect(isComplete(lesson, [], allChecked, false)).toBe(true);
+  });
+
+  it('네 수업 모두 확인만으로 진도가 다 차요', () => {
+    expect(progressOf(lessons, [], allChecked, false)).toEqual({ done: 4, total: 4 });
+  });
+
+  it('실행을 세지 않아서, 전에 실행해 본 수업도 확인이 남으면 끝이 아니에요', () => {
+    expect(remaining(sketch, ['sketch'], {}, false)).toBe('checks');
+    expect(remaining(both, ['both'], {}, false)).toBe('checks');
+  });
+
+  it('나중에 실행할 수 있게 되면, 실행해야 끝나는 수업은 실행이 남아요', () => {
+    const left = lessons.map((lesson) => [lesson.id, remaining(lesson, [], allChecked, true)]);
+    expect(Object.fromEntries(left)).toEqual({ board: 'run', circuit: null, meet: 'run', blink: 'run' });
   });
 });
 

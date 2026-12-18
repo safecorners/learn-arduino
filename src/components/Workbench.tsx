@@ -232,7 +232,7 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
   return (
     <>
       <aside className="panel" id="panel" ref={panel} hidden={!open}>
-        <LessonInfo lesson={lesson} kicker={kicker} heading={heading} />
+        <LessonInfo lesson={lesson} kicker={kicker} heading={heading} canRun={!stageFailed} />
 
         {/* 스케치 없는 수업(회로만 꾸미는 수업)은 스케치와 실행 단추, 실행 기록을 보여 주지 않아요. */}
         {hasSketch ? (

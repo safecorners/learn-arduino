@@ -10,27 +10,30 @@ const LEFT: Record<Remaining, string> = {
   checks: '직접 해 본 것에 모두 체크하면 수업이 끝나요.',
   both: '스케치를 실행하고, 아래에 모두 체크하면 수업이 끝나요.',
 };
+/** 다 했을 때 같은 자리에 나오는 말 */
+const FINISHED = '수업을 끝냈어요.';
 
 /**
  * 수업에서 직접 해 보고 표시하는 확인 항목. 체크는 브라우저에 남아요.
- * 실행과 확인을 모두 해야 끝나는 수업(finish)에서는 목록 위의 안내 자리에 남은 일을 알려 줘요.
- * 같은 자리의 한 줄이라서 낮은 창에서도 보이고, 끝내서 사라져도 목록이 움직이지 않아요.
+ * 실행과 확인을 모두 해야 끝나는 수업(finish)에서는 목록 위의 안내 자리에 남은 일을, 다 하면 끝냈다고 알려 줘요.
+ * 늘 같은 자리의 한 줄이라서 낮은 창에서도 보이고, 글이 바뀌어도 목록이 움직이지 않아요.
  */
-export function Checklist({ lesson }: { lesson: Lesson }) {
+export function Checklist({ lesson, canRun }: { lesson: Lesson; /** 이 브라우저에서 스케치를 실행할 수 있는지 */ canRun: boolean }) {
   const checks = usePersistent(savedChecks);
   const done = usePersistent(doneLessons);
   const ticked = checks[lesson.id] ?? [];
-  const left = lesson.finish ? remaining(lesson, done, checks) : null;
+  const left = lesson.finish ? remaining(lesson, done, checks, canRun) : null;
   return (
     <>
       <p className="checks-intro">
-        {left ? null : '직접 해 본 것에 체크해요.'}
-        {/* 바뀐 글을 읽기 도구가 읽도록, 끝낸 뒤에도 칸은 두고 글만 비워요. */}
+        {/* 바뀐 글을 읽기 도구가 읽도록, 칸은 늘 두고 글만 바꿔요. */}
         {lesson.finish ? (
           <span className="checks-left" id="checks-left" role="status">
-            {left ? LEFT[left] : null}
+            {left ? LEFT[left] : FINISHED}
           </span>
-        ) : null}
+        ) : (
+          '직접 해 본 것에 체크해요.'
+        )}
       </p>
       <ul className="checks" id="lesson-checks">
         {lesson.checks.map((check) => (

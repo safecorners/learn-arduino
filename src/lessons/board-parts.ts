@@ -85,6 +85,9 @@ export const BOARD_PARTS = {
     icon: 'reset',
     about: '누르면 스케치가 처음(setup)부터 다시 시작해요.',
     onBoard: ['RESET'],
+    // 처음 시점에서 버튼의 왼쪽 앞이 USB 포트에 가려요. 보이는 오른쪽 뒤에 점을 찍어요.
+    dotShift: { x: 2, z: -0.8 },
+    yields: true,
   },
 } as const satisfies Record<string, PartInfo>;
 

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useS
 import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { pinLabel } from '@/circuit/pins';
+import type { WireSignal } from '@/circuit/signals';
 import { BOARD, BOARD_SMALL, SMALL_LIST } from '@/lessons/board-parts';
 import type { Param, PartInfo, Value, Values, WireInfo, Wiring } from '@/lessons/types';
 import type { Rect } from '@/lib/callouts';
@@ -13,6 +14,7 @@ import { bodyId, noteOf, pointables, wireId, wireOf } from '@/lib/tips';
 import type { Inset, Stage } from '@/scene/stage';
 import { CalloutLayer, type Callout } from './CalloutLayer';
 import { Inspector } from './Inspector';
+import { SignalLayer } from './SignalLayer';
 import { SmallPartList } from './SmallPartList';
 import { Tooltip } from './Tooltip';
 
@@ -22,6 +24,10 @@ export interface SimScene {
   wireAnchors: THREE.Vector3[];
   /** 점퍼선의 3D 물체. wireAnchors와 같은 차례예요. */
   wires: THREE.Object3D[];
+  /** 점퍼선이 지나는 곡선: wires와 같은 차례예요. 회로를 선언한 수업만 있어요. */
+  wirePaths: THREE.Curve<THREE.Vector3>[];
+  /** 점퍼선마다 지금의 신호(꼬리표, 흐름, 방향). 회로를 선언한 수업만 있어요. */
+  signals?: () => readonly WireSignal[];
 }
 
 /** 카드로 보고 있는 것. 작은 부품의 목록은 3D 화면에 자리가 없어요. */
@@ -144,6 +150,8 @@ interface StageOverlayProps {
   /** 지금 보기의 배선. 점퍼선이 없으면 없어요. */
   wiring: Wiring | undefined;
   labels: LabelMode;
+  /** 전류 흐름을 보여 줄지 (도구 막대의 "전류 흐름", F). 켜져 있으면 점퍼선에 신호 꼬리표가 붙어요. */
+  flow: boolean;
   values: Values;
   /** 부품 id → 그 부품을 조작하는 값 */
   controls: Record<string, Param[]>;
@@ -168,6 +176,7 @@ export function StageOverlay({
   scene,
   wiring,
   labels,
+  flow,
   values,
   controls,
   inspecting,
@@ -487,12 +496,24 @@ export function StageOverlay({
   }, [host]);
 
   const toggleWire = useCallback((id: string) => setPickedWire((now) => (now === id ? null : id)), []);
+  const wireColors = useMemo(() => wires.map((wire) => wire.color), [wires]);
 
   const partWires = shown ? wires.filter((wire) => shown.info.id === 'board' || wire.part === shown.info.id) : [];
   const params = shown ? (controls[shown.info.id] ?? []) : [];
   const shownList = shownId === SMALL_LIST.id;
   return (
     <>
+      {/* 신호 꼬리표는 카드 아래에 깔아요. 카드를 피해 놓지만, 시점을 움직이는 동안에는 잠깐 겹칠 수 있어요. */}
+      {flow && scene.signals && scene.wirePaths.length === wires.length && wires.length ? (
+        <SignalLayer
+          stage={stage}
+          host={host}
+          wires={scene.wires}
+          paths={scene.wirePaths}
+          colors={wireColors}
+          signals={scene.signals}
+        />
+      ) : null}
       {wireMode ? (
         <>
           <div className="wire-intro" id="wire-intro" aria-live="polite" ref={intro}>

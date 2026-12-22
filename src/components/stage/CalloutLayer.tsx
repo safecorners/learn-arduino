@@ -201,6 +201,15 @@ export function CalloutLayer({
         }),
       );
 
+    /** 카드가 닿을 자리를 지워요. 시점이 움직이기 시작하면 그 자리는 더 맞지 않아요. */
+    const forgetRest = () => {
+      for (const { card } of nodes.current.values()) {
+        if (!card) continue;
+        delete card.dataset.restX;
+        delete card.dataset.restY;
+      }
+    };
+
     const arrange = () => {
       const { width, height } = stage.size;
       const boxes: CalloutItem[] = [];
@@ -227,8 +236,15 @@ export function CalloutLayer({
       const parts = (shun ?? []).map(shapeOf);
       crowded.clear();
       for (const { id } of boxes) crowded.add(id);
+      forgetRest();
       for (const spot of showCallouts(boxes, { width, height, margin: 10, blocked: live.current.blocked(), avoid: keepClear, shun: parts })) {
         crowded.delete(spot.id);
+        // 카드가 미끄러져 가 닿을 자리예요. 신호 꼬리표(SignalLayer)가 카드가 닿기 전에 그 자리를 비켜요.
+        const card = nodes.current.get(spot.id)?.card;
+        if (card) {
+          card.dataset.restX = spot.x.toFixed(1);
+          card.dataset.restY = spot.y.toFixed(1);
+        }
         const at = seen.get(spot.id)!;
         const toX = spot.x - at.x;
         const toY = spot.y - at.y;
@@ -236,6 +252,8 @@ export function CalloutLayer({
         // 처음 놓을 때는 바로, 그 뒤로는 미끄러지듯 옮겨요.
         offsets.set(spot.id, now ? { ...now, toX, toY } : { x: toX, y: toY, toX, toY });
       }
+      // 카드의 자리를 새로 잡았다고 알려요. 신호 꼬리표가 다음 그림에서 자리를 다시 골라요.
+      host.dataset.cardsPlaced = String(Number(host.dataset.cardsPlaced ?? 0) + 1);
     };
 
     const stop = stage.onFrame(() => {
@@ -248,6 +266,7 @@ export function CalloutLayer({
         seen.set(item.id, p);
       }
       if (moved) {
+        if (settled) forgetRest();
         movedAt = now;
         settled = false;
       } else if ((!settled && now - movedAt > SETTLE_MS) || stale.current) {
@@ -320,7 +339,7 @@ export function CalloutLayer({
       stage.pointer.spotAt = null;
       stop();
     };
-  }, [stage, items, tether, avoid, shun]);
+  }, [stage, host, items, tether, avoid, shun]);
 
   // 카드를 켜거나 끄거나, 3D 화면이나 핀 표시의 크기가 바뀌면 자리를 다시 잡아요.
   useEffect(() => {

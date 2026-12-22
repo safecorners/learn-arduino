@@ -108,7 +108,7 @@ export class Stage {
   private readonly outline: OutlinePass;
   private readonly resizeObserver: ResizeObserver;
   private onTick: ((now: number, dt: number) => void) | null = null;
-  private readonly frameListeners = new Set<() => void>();
+  private readonly frameListeners = new Set<(dt: number) => void>();
   private last = performance.now();
   private width = 1;
   private height = 1;
@@ -209,9 +209,10 @@ export class Stage {
 
   /**
    * 화면을 그릴 때마다 불려요 (시점이 정해진 뒤, 그리기 직전). 3D 위에 얹은 DOM을 부품에 맞출 때 써요.
+   * dt는 지난 프레임에서 흐른 시간(ms, 100ms까지)이에요. 스케치를 실행하지 않아도 불려서, 실행과 상관없이 움직이는 것(전류의 구슬)도 여기서 움직여요.
    * 돌려주는 함수를 부르면 그만 불려요.
    */
-  onFrame(listener: () => void): () => void {
+  onFrame(listener: (dt: number) => void): () => void {
     this.frameListeners.add(listener);
     return () => {
       this.frameListeners.delete(listener);
@@ -271,7 +272,8 @@ export class Stage {
       max.set(Math.max(max.x, seen.x + halfX), Math.max(max.y, seen.y + halfY), Math.max(max.z, seen.z));
     };
     const visit = (obj: THREE.Object3D) => {
-      if (!obj.visible) return;
+      // 잴 필요가 없는 효과(전선에 덧씌운 전류의 구슬)는 빼요.
+      if (!obj.visible || obj.userData.unmeasured) return;
       if (obj instanceof THREE.Sprite) {
         // 이름표는 늘 화면을 보고 있어요.
         obj.getWorldPosition(point);
@@ -607,7 +609,7 @@ export class Stage {
     this.controls.update();
     // 그리기 전에 카메라 행렬을 맞춰 둬야 toScreen()이 이번 그림과 같은 자리를 돌려줘요.
     this.camera.updateMatrixWorld();
-    for (const listener of this.frameListeners) listener();
+    for (const listener of this.frameListeners) listener(dt);
     // 시점이 바뀌었으면 가만히 있는 마우스 아래의 부품도 다시 찾아요. 점의 자리가 이번 그림에 맞춰진 뒤(위)라야 커서가 점과 어긋나지 않아요.
     this.pointer.refresh();
     this.outline.render(this.scene, this.camera, this.overlayScene);

@@ -8,7 +8,7 @@ import { lessons, locate, unitLabel } from '@/lessons';
 import type { Lesson } from '@/lessons/types';
 import { labelsOf } from '@/lib/labels';
 import { layoutOf, type Fold } from '@/lib/layout';
-import { doneLessons, savedChecks, savedLabels, savedLayout, savedView, usePersistent } from '@/lib/persist';
+import { doneLessons, flowOf, savedChecks, savedFlow, savedLabels, savedLayout, savedView, usePersistent } from '@/lib/persist';
 import { progressOf } from '@/lib/progress';
 import { lessonHref } from '@/lib/routes';
 import { onShortcut, steerOf, type SteerAxis } from '@/lib/shortcuts';
@@ -17,18 +17,22 @@ import type { Stage } from '@/scene/stage';
 import { LessonNav } from './LessonNav';
 import { NO_PINS, PinReadout, type PinStates } from './PinReadout';
 import { StageCanvas } from './StageCanvas';
+import { FlowToggle } from './stage/FlowToggle';
 import { LabelsToggle } from './stage/LabelsToggle';
 import { ViewToggle } from './ViewToggle';
 import { Workbench } from './Workbench';
 
-/** 도구 막대의 안내 글에 올리면 보이는 시점 키 목록 */
-const KEY_HINT = [
-  '이동: W A S D, 방향키',
-  '회전: Q, E',
-  '확대와 축소: +, −',
-  '처음 시점: R, Home',
-  '페이지가 위아래로 스크롤되는 좁은 화면에서는 방향키와 Home이 페이지를 움직여요.',
-].join('\n');
+/** 도구 막대의 안내 글에 올리면 보이는 키 목록. 점퍼선이 있는 화면에서는 전류 흐름 키도 적어요. */
+function keyHint(hasWires: boolean): string {
+  return [
+    '이동: W A S D, 방향키',
+    '회전: Q, E',
+    '확대와 축소: +, −',
+    '처음 시점: R, Home',
+    ...(hasWires ? ['전류 흐름 켜기와 끄기: F'] : []),
+    '페이지가 위아래로 스크롤되는 좁은 화면에서는 방향키와 Home이 페이지를 움직여요.',
+  ].join('\n');
+}
 
 interface StepProps {
   id: string;
@@ -124,6 +128,8 @@ export function Lab({ children }: { children: ReactNode }) {
   // 3D 화면의 카드: 부품, 배선, 숨김. 점퍼선이 없는 화면에서는 배선을 고를 수 없어요.
   const hasWires = Boolean(wiringOf(lesson, view)?.wires.length);
   const labels = labelsOf(usePersistent(savedLabels), hasWires);
+  // 점퍼선의 전류 흐름(구슬과 신호 꼬리표). 점퍼선이 있는 화면에서만 단추와 F 키가 있어요.
+  const flow = flowOf(usePersistent(savedFlow));
 
   // 수업 목록과 수업 패널은 접을 수 있어요. 접으면 3D 화면이 그만큼 넓어져요.
   const layout = layoutOf(usePersistent(savedLayout));
@@ -185,6 +191,14 @@ export function Lab({ children }: { children: ReactNode }) {
       stage.steer(null);
     };
   }, [stage]);
+
+  // F: 전류 흐름을 켜고 꺼요. 점퍼선이 없는 화면에서는 듣지 않아서 F가 하던 일을 그대로 해요.
+  useEffect(() => {
+    if (!stage || !hasWires) return;
+    return onShortcut('flow', (_, e) => {
+      if (!e.repeat) savedFlow.set(!flowOf(savedFlow.get()));
+    });
+  }, [stage, hasWires]);
 
   // [ 와 ]: 이전, 다음 수업으로 가요. 처음과 끝에서는 아무 일도 없어요.
   const router = useRouter();
@@ -283,8 +297,9 @@ export function Lab({ children }: { children: ReactNode }) {
             <ViewToggle lesson={lesson} views={views} view={view} onChange={(next) => savedView.set(next)} />
           ) : null}
           {stage ? <LabelsToggle mode={labels} hasWires={hasWires} onChange={(next) => savedLabels.set(next)} /> : null}
+          {stage && hasWires ? <FlowToggle on={flow} onChange={(next) => savedFlow.set(next)} /> : null}
           <span className="toolbar-slot" ref={setTools} />
-          <span className="hint" id="stage-hint" title={KEY_HINT}>
+          <span className="hint" id="stage-hint" title={keyHint(hasWires)}>
             드래그 회전 · 스크롤 확대 · 키보드
           </span>
           <button
@@ -324,6 +339,7 @@ export function Lab({ children }: { children: ReactNode }) {
         overlay={overlay}
         tools={tools}
         labels={labels}
+        flow={flow}
         pins={pins}
         open={layout.panel}
         onStarted={markDone}

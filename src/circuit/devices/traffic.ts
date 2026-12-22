@@ -97,6 +97,8 @@ export function trafficLight(
       return {
         handle,
         reset: lamp.reset,
+        // 잇는 불빛은 하나라서, 그 불빛이 켜져 있으면 두 선(불빛의 선, GND 선)에 전류가 흘러요.
+        flowing: () => lamp.handle.level > 0,
         build(view, buildEnv) {
           if (view === 'breadboard') {
             const built = buildLamp(layout, TRAFFIC_COLORS[light], buildEnv);

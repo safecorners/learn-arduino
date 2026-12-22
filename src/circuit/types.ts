@@ -79,6 +79,11 @@ export interface Device<H> {
   setValues?(values: Values): void;
   /** 3D 부품을 만들어요 (브라우저에서만). 이 보기에 부품이 없으면 null이에요. 만든 뒤에는 handle이 부품도 함께 움직여요. */
   build(view: CircuitView, env: BuildEnv): Built | null;
+  /**
+   * 지금 이 선(Lead의 id)으로 전류가 흐르는지 (예: LED가 켜져 있으면 두 선 모두). 점퍼선의 구슬이 이것을 따라요.
+   * 적지 않으면 흐르지 않는 것으로 봐요. 선이 빠졌는지와 보드가 일하는지는 런타임이 따로 봐요.
+   */
+  flowing?(lead: string): boolean;
 }
 
 /** 수업의 회로에 적는 장치 선언 */

@@ -73,6 +73,14 @@ export const savedLayout = createPersistentStore<Partial<Layout> | null>('layout
 /** 3D 화면의 이름표 표시(부품, 배선, 숨김). 모든 수업이 함께 써요. 읽을 때는 labelsOf()를 거쳐요. */
 export const savedLabels = createPersistentStore<LabelMode | null>('labels', null);
 
+/** 점퍼선의 전류 흐름(구슬과 신호 꼬리표)을 보여 줄지. 모든 수업이 함께 써요. 고른 적이 없으면 null이고, 읽을 때는 flowOf()를 거쳐요. */
+export const savedFlow = createPersistentStore<boolean | null>('flow', null);
+
+/** 전류 흐름을 보여 줄지: 끈 적이 없으면(처음이거나 저장된 값이 깨졌으면) 켜져 있어요. */
+export function flowOf(saved: unknown): boolean {
+  return saved !== false;
+}
+
 export function usePersistent<T>(store: PersistentStore<T>): T {
   return useSyncExternalStore(store.subscribe, store.get, store.getServer);
 }

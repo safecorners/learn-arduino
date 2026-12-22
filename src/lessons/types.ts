@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { WireSignal } from '../circuit/signals';
 import type { Behaviour, Circuit, CircuitContext, CircuitView } from '../circuit/types';
 import type { Stage, StageView } from '../scene/stage';
 
@@ -127,6 +128,12 @@ export interface Rig {
   wireAnchors?: THREE.Vector3[];
   /** 점퍼선의 3D 물체: wireAnchors와 같은 차례예요. 올리고 누를 때 써요. 빼 둔 선은 숨겨져 있어요. */
   wires?: THREE.Object3D[];
+  /** 점퍼선이 지나는 곡선(보드 핀에서 부품 쪽으로): wires와 같은 차례예요. 신호 꼬리표를 선 위에 놓을 때 써요. */
+  wirePaths?: THREE.Curve<THREE.Vector3>[];
+  /** 점퍼선마다 지금의 꼬리표, 흐름, 방향: wires와 같은 차례예요. 화면을 그릴 때마다 읽어요. */
+  signals?(): readonly WireSignal[];
+  /** 전류 흐름(구슬과 꼬리표)을 보여 줄지. 구슬은 3D 장면이 그려요. */
+  setFlow?(on: boolean): void;
   setValues(values: Values): void;
   start(io: SimIO): void;
   update(now: number, dt: number): void;

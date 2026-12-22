@@ -126,11 +126,14 @@ function wirePlug(g: THREE.Group, hole: THREE.Vector3, color: string): THREE.Vec
   return above(HOUSING_H + 2);
 }
 
+/** 점퍼선의 반지름 (mm). 신호 꼬리표가 다른 선에서 비켜설 거리를 셀 때도 써요. */
+export const WIRE_RADIUS = 0.8;
+
 /** 점들을 부드럽게 잇는 전선. 곡선도 함께 돌려줘요 (배선 카드의 점을 선 위에서 옮길 때 써요). */
 function wireTube(points: THREE.Vector3[], color: string): { mesh: THREE.Mesh; curve: THREE.CatmullRomCurve3 } {
   const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
   const segments = Math.max(24, Math.round(curve.getLength() * 1.2));
-  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, segments, 0.8, 12, false), mat.wire(color));
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, segments, WIRE_RADIUS, 12, false), mat.wire(color));
   return { mesh, curve };
 }
 

@@ -2,12 +2,14 @@ import type { WireInfo } from '../lessons/types';
 import type { Hole } from '../scene/grid';
 import { WIRE_COLORS } from './colors';
 import { isDigital } from './pins';
-import type { Circuit, CircuitView } from './types';
+import type { Circuit, CircuitView, Net } from './types';
 
 /** 보드와 장치를 잇는 점퍼선 한 가닥. 3D 전선과 배선 카드가 모두 이것에서 나와요. */
 export interface PlannedWire extends WireInfo {
   /** "장치 이름.선 이름" (예: lamp.gnd) */
   lead: string;
+  /** 보드 쪽 연결점 (5V, GND, D13 …). pin은 그중 실제로 꽂는 핀이에요 (GND는 GND.1 …). */
+  net: Net;
   /** 브레드보드 보기: 꽂는 구멍. 모듈 보기에서는 모듈의 단자에 꽂아요. */
   hole?: Hole;
 }
@@ -51,7 +53,7 @@ export function planWiring(circuit: Circuit, view: CircuitView): WirePlan {
       const other = taken.get(pin);
       if (other) throw new Error(`${pin} 핀을 두 선(${other}, ${id})이 함께 쓸 수 없어요.`);
       taken.set(pin, id);
-      wires.push({ lead: id, pin, to: lead.to, color, colorName, note: lead.note, hole: lead.hole, part: name });
+      wires.push({ lead: id, net: lead.net, pin, to: lead.to, color, colorName, note: lead.note, hole: lead.hole, part: name });
     }
   }
   return { wires, intro: intros.join(' ') };

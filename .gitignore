@@ -9,3 +9,5 @@ next-env.d.ts
 .DS_Store
 # 화면 구성을 참고하려고 모아 둔 다른 제작자의 스크린샷. 저장소에는 올리지 않아요.
 docs/references/
+# verify-arduino-lab 스킬이 남기는 서버 기록과 증거(스크린샷, report.json). 저장소에는 올리지 않아요.
+.verify/

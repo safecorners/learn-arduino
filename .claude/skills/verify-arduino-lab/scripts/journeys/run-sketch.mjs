@@ -1,4 +1,4 @@
-// 스케치 실행과 멈춤 (features/run-sketch.md). blink 수업에서 세 가지 들머리를 모두 지나요.
+// 스케치 실행과 멈춤 (features/run-sketch.md). blink 수업에서 세 가지 들머리를 모두 지나고, meet 수업에서 박자가 밀리지 않는지 봐요.
 const near = (value, target, slack = 70) => Math.abs(value - target) <= slack;
 
 /** 핀 표시가 바뀐 때의 목록에서 HIGH와 LOW가 이어진 시간(ms)을 뽑아요. 처음과 끝의 잘린 토막은 버려요. */
@@ -68,4 +68,27 @@ export default async function ({ page, lab, proof }) {
   await proof.shot('3-running-from-card');
   await page.click('#run-from-part');
   proof.check('조작 카드에서 멈춤', (await lab.runState()) === 'idle');
+
+  // meet: 간격을 가장 작은 값(100ms)으로 줄여도 박자가 밀려 쌓이지 않아요.
+  await lab.open('meet');
+  await page.locator('#code .code-param[data-param="interval"]').first().click();
+  await page.waitForSelector('#inspector');
+  await page.locator('#card-param-interval').focus();
+  await page.keyboard.press('Home');
+  proof.check('meet: 간격을 100 ms로 줄임', (await page.locator('output[for="card-param-interval"]').innerText()) === '100 ms');
+  await page.click('#run-from-part');
+  await page.waitForSelector('#serial-status[data-state="running"]', { timeout: 5_000 });
+  // 첫 토막은 잘려 있어요. 둘째 변화부터, 스케치대로면 k번째 변화는 그 뒤 k × 100ms예요.
+  const beats = (await lab.watchPins(3_300)).slice(1).map((change) => change.at);
+  const late = beats.map((at, k) => at - beats[0] - k * 100);
+  proof.save('meet-pin-changes', { beats, late });
+  proof.check('meet: 30번 넘게 깜빡여도 밀린 시간이 한 프레임(40ms) 안', beats.length >= 31 && late.every((ms) => Math.abs(ms) <= 40), { changes: beats.length, last: late.at(-1) });
+  const meetLines = (await lab.serial()).slice(3, 7);
+  proof.check(
+    'meet: 실행 기록에 HIGH, LOW가 번갈아 남음',
+    meetLines.join('|') === ['HIGH', 'LOW', 'HIGH', 'LOW'].map((level) => `LED_BUILTIN(13) → ${level}`).join('|'),
+    meetLines,
+  );
+  await page.click('#run-from-part');
+  proof.check('meet: 조작 카드에서 멈춤', (await lab.runState()) === 'idle');
 }

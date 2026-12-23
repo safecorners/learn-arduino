@@ -1,4 +1,5 @@
-import { Timeline } from '../../sim/timeline';
+import { SimClock } from '../../sim/clock';
+import { createProgram } from '../../sim/program';
 import { BOARD_PARTS } from '../board-parts';
 import type { SceneLesson, SimIO, Values } from '../types';
 
@@ -54,11 +55,32 @@ void loop() {
 
   mount({ values: initial }) {
     let values: Values = initial;
-
-    const timeline = new Timeline();
     let io: SimIO | null = null;
-    let level = 0;
-    let phaseEnd = 0;
+
+    // 스케치를 blink처럼 옮겨 써요. 시간은 프레임의 시각이 아니라 스케치의 시계에서 재요.
+    // 프레임이 늦어도 다음 깜빡임이 밀리지 않아요.
+    const program = createProgram(
+      {
+        get values() {
+          return values;
+        },
+        clock: new SimClock(),
+      },
+      {
+        // setup()의 pinMode 줄은 강조하지 않아요. 실행 줄은 loop()에서 시작해요.
+        *loop(a) {
+          a.line('digitalWrite(LED_BUILTIN, HIGH)');
+          // Workbench가 D13 신호로 보드의 L LED를 켜고 꺼요.
+          io?.pin('D13', 1);
+          a.log('LED_BUILTIN(13) → HIGH');
+          yield* a.delay(Number(a.values.interval), 'delay(', 0);
+          a.line('digitalWrite(LED_BUILTIN, LOW)');
+          io?.pin('D13', 0);
+          a.log('LED_BUILTIN(13) → LOW');
+          yield* a.delay(Number(a.values.interval), 'delay(', 1);
+        },
+      },
+    );
 
     return {
       setValues(v) {
@@ -66,31 +88,16 @@ void loop() {
       },
       start(simIO) {
         io = simIO;
-        level = 0;
-        phaseEnd = 0;
+        program.start?.(simIO);
       },
-      update(now) {
-        if (!io) return;
-        timeline.run(now);
-        if (now < phaseEnd) return;
-        const sim = io;
-        level = level ? 0 : 1;
-        // Workbench가 D13 신호로 보드의 L LED를 켜고 꺼요.
-        sim.pin('D13', level);
-        sim.log(`LED_BUILTIN(13) → ${level ? 'HIGH' : 'LOW'}`);
-        sim.highlight(level ? 'digitalWrite(LED_BUILTIN, HIGH)' : 'digitalWrite(LED_BUILTIN, LOW)');
-        const interval = Number(values.interval);
-        const nth = level ? 0 : 1;
-        timeline.at(now + Math.min(120, interval / 2), () => sim.highlight('delay(', nth));
-        phaseEnd = now + interval;
+      update(now, dt) {
+        program.update?.(now, dt);
       },
       stop() {
+        program.stop?.();
         io = null;
-        timeline.clear();
       },
-      dispose() {
-        timeline.clear();
-      },
+      dispose() {},
     };
   },
 };

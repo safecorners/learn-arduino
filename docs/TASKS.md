@@ -34,6 +34,7 @@
 | 6 | `add-small-part-cards` 작은 부품과 점퍼선의 설명 카드 (R7) | `feat/small-part-cards` | 완료 ([#32](https://github.com/safecorners/learn-arduino/pull/32)) |
 | — | `fix-lesson-gaps` 첫 수업들에 남은 작은 문제 다섯(리셋 버튼의 카드, 3D 없이 끝내기, 끝냈다는 말, 없는 주소, 초점) | `fix/lesson-gaps` | 완료 ([#33](https://github.com/safecorners/learn-arduino/pull/33)) |
 | — | `add-current-flow` 점퍼선의 전류 흐름과 신호 꼬리표, "전류 흐름" 단추와 `F` (R6) | `feat/current-flow` | 완료 ([#34](https://github.com/safecorners/learn-arduino/pull/34)) |
+| — | `fix-meet-blink-drift` `meet`의 깜빡임이 프레임이 늦은 만큼 밀려 쌓이는 문제 | `claude/charming-elion-c80624` | 커밋 (PR 전) |
 | — | **멈춤: 보드 알아보기와 1일차 확인** | | |
 | 7~ | 2일차부터 하루에 변경 하나 | | 대기 |
 
@@ -131,6 +132,8 @@
     - 끌어서 돌린 뒤 시점이 아주 천천히 흐르는 동안(놓고 1초쯤) 카드가 두 번 자리를 잡으면, 두 꼬리표가 서로 자리를 바꿨다가 하나가 돌아올 때가 있습니다(임의로 멈춘 84곳 가운데 1곳).
     - 숨기 시작한 꼬리표가 곧바로 60px 넘게 떨어진 곳에 다시 놓이면, 서서히 나타나지 않고 바로 보입니다(키를 눌러 돌려 멈춘 14곳 가운데 3곳. 옛 자리는 카드 밑이라 선을 가로지르는 것으로는 보이지 않음).
     - 실제 브라우저 창으로는 보지 않았습니다(Chromium과 WebKit을 headless로 띄워 확인). ⌘F와 Ctrl+F는 막지 않는 것(`defaultPrevented`가 아님)만 확인했고, 찾기 막대가 뜨는 것은 보지 않았습니다.
+  - `fix-meet-blink-drift`에서 고친 것(2026-12-23): `meet`의 깜빡임이 프레임이 늦은 만큼 밀려 쌓이던 것. 깜빡인 프레임의 시각에서 다음 때를 다시 쟀습니다(간격 100ms, 60ms 프레임이면 한 박자가 120ms). `meet`의 동작을 `blink`처럼 `createProgram()`으로 옮겨 스케치의 시각에서 재고, 쓰는 곳이 없어진 `src/sim/timeline.ts`를 지웠습니다. 스케치, 실행 기록의 글, 실행 줄의 차례는 그대로입니다. 프레임 나누기의 모든 경우를 돌리는 검사(`.claude/skills/verify-sketch-timing/`)에서 `meet`을 알려진 발견에서 뺐고 `4 passed`입니다.
+  - `fix-meet-blink-drift`에서 남긴 것: `meet`은 `setup()`의 `pinMode` 줄을 강조하지 않습니다(`blink`는 실행을 시작할 때 잠깐 강조). 박자와 다른 일이라 전처럼 두었습니다(스펙의 "정해야 할 것" 1번). 검사 스킬의 동기화 커밋은 이 변경이 main에 들어간 뒤 그 커밋으로 올립니다(`SKILL.md`에 적어 둠).
 
 ## 지금 있는 것
 

@@ -97,7 +97,7 @@ src/
                __fixtures__/sketches/: 원본 수업의 스케치 (기본값을 채운 코드와 비교하는 테스트용)
   circuit/     회로 선언: 장치(devices/: LED, 신호등), 배선 계획(plan), 브레드보드 회로 검사(netlist),
                실행(runtime), 점퍼선마다의 신호와 흐름(signals), 3D 조립(assemble), 보기(views)
-  sim/         실행 상태 머신(Runner), 스케치를 옮겨 쓰는 도우미(program), 가상 시계(clock), 시간 예약(Timeline)
+  sim/         실행 상태 머신(Runner), 스케치를 옮겨 쓰는 도우미(program), 가상 시계(clock)
   scene/       Three.js 장면(Stage), 보드, 브레드보드와 격자(grid), LED, 저항, 전선,
                신호등 모듈(modules), 부품 가리키기(pointer: 누르기와 올리기), 안내 표시(callout),
                시점 계산(camera), 윤곽선 후처리(OutlinePass), 점퍼선 위의 흐름 구슬(flow)
@@ -189,6 +189,8 @@ Arduino는 Arduino SA의 상표이며, 이 프로젝트는 Arduino와 관련이 
    - `view`: `'board'`면 보드만 크게, `'direct'`면 브레드보드 없이 보드와 부품을, 생략하면 보드와 브레드보드를 함께 보여 줘요.
    - `parts`(선택): 부품 카드에 나올 부품 목록(`id`, `name`, `icon`, `about`, `detail`). 생략하면 보드 하나예요. 보드 위의 한 부분이면 `onBoard`에 설계 파일의 부품 이름을 적어요 (`board-parts.ts`). 처음 시점에서 점이 다른 부품에 가리면 `dotShift`(mm)로 그 부분 안에서 옮기고, 자리가 모자랄 때 먼저 비켜 설 카드에는 `yields`를 적어요(지금은 리셋 버튼만).
    - `mount({ stage, values })`: 부품을 배치하고 `{ setValues, start, update, stop, dispose }`를 반환합니다.
+     시간이 흐르는 스케치는 여기서도 `createProgram()`으로 옮겨 적고 그 `start` · `update` · `stop`을 불러요 (`day1/meet.ts`: 지금 값을 읽는 `values`와 `new SimClock()`을 넘겨요).
+     `update(now)`의 `now`에서 다음 때를 다시 재면 프레임이 늦은 만큼 밀려 쌓여요.
      카드가 붙을 자리를 알려 주려면 `parts`(부품 id → 3D 물체)도 함께 돌려줘요. 부품은 `stage.lessonGroup`에 넣어요.
 4. 그 묶음의 `index.ts`에 있는 `lessons`에 추가합니다 (새 묶음이면 `src/lessons/index.ts`의 `units`에도). `/lessons/<id>` 주소와 페이지 제목, 설명은 자동으로 만들어집니다.
 5. 원본 수업(`docs/10days-arduino/day-NN.mdx`)에서 옮긴 수업이면 `source`에 일차와 단계를 적고, 스케치가 있으면 `node scripts/sync-sketches.mjs <일차>`로 비교용 파일을 뽑은 뒤 `npm test`로 확인합니다.

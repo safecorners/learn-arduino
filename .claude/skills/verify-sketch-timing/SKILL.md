@@ -1,6 +1,6 @@
 ---
 name: verify-sketch-timing
-description: 스케치의 시간(delay, 깜빡이는 박자)이 프레임 속도와 무관한지를, 정해 둔 범위의 모든 프레임 나누기로 실제 수업 코드를 돌려 확인합니다. `src/sim/program.ts`, `src/sim/clock.ts`, `src/sim/timeline.ts`, `src/circuit/runtime.ts`, 수업의 `program()`이나 `mount()`처럼 시간을 재는 코드를 고쳤을 때, 스케치가 있는 수업을 새로 넣거나 되살렸을 때, "느린 기기에서 깜빡임이 느려진다", "delay가 밀린다", "다시 실행하면 이상하다"를 볼 때 씁니다. 테스트가 프레임 길이 한두 가지만 보는 곳을 범위 안의 모든 경우로 봅니다.
+description: 스케치의 시간(delay, 깜빡이는 박자)이 프레임 속도와 무관한지를, 정해 둔 범위의 모든 프레임 나누기로 실제 수업 코드를 돌려 확인합니다. `src/sim/program.ts`, `src/sim/clock.ts`, `src/circuit/runtime.ts`, 수업의 `program()`이나 `mount()`처럼 시간을 재는 코드를 고쳤을 때, 스케치가 있는 수업을 새로 넣거나 되살렸을 때, "느린 기기에서 깜빡임이 느려진다", "delay가 밀린다", "다시 실행하면 이상하다"를 볼 때 씁니다. 테스트가 프레임 길이 한두 가지만 보는 곳을 범위 안의 모든 경우로 봅니다.
 ---
 
 # 스케치 시간 검증
@@ -36,13 +36,13 @@ git diff --stat 6cbd540 -- src/sim src/circuit/runtime.ts src/circuit/assemble.t
 | 실행 시작 | `Runner.run()`의 1000ms 뒤 `rig.start(io)` | `Session.start()` |
 | 멈춤 | `Runner.stop()`의 `rig.stop()` | `Session.stop()` |
 | 회로 수업의 동작 | `mountCircuit()`(`src/circuit/assemble.ts`)은 `start`, `update`, `stop`을 `createRuntime()`(`src/circuit/runtime.ts`)에 그대로 넘깁니다 → 수업의 `program()` → `createProgram()`(`src/sim/program.ts`), `SimClock`(`src/sim/clock.ts`) | `mount()` |
-| 장면 수업의 동작 | 수업의 `mount()`(`src/lessons/start/board.ts`, `src/lessons/day1/meet.ts`), `Timeline`(`src/sim/timeline.ts`) | `mount()` |
+| 장면 수업의 동작 | 수업의 `mount()`. `src/lessons/start/board.ts`는 지난 시간(`dt`)을 직접 모으고, `src/lessons/day1/meet.ts`는 `createProgram()`(`src/sim/program.ts`)과 `SimClock`에 넘깁니다 | `mount()` |
 | 일어난 일 | `SimIO.pin`, `SimIO.log`(`src/components/Workbench.tsx`의 `io`) | `Session`의 `io` |
 | 수업과 값 | `lessons`(`src/lessons/index.ts`) 가운데 `code`가 있는 것, 수업의 `params` | `valueSets()` |
 
 프레임 한 번은 코드에서도 끊기지 않는 한 걸음입니다. `Stage.frame()`이 `rig.update()`를 같은 호출 안에서 부르고, 시작과 멈춤은 그 사이에 끼어들지 못합니다(자바스크립트는 한 번에 하나만 돕니다).
 
-**동기화 커밋: `6cbd540`** (2026-12-23). 이 커밋에서 위의 표가 코드와 맞는 것을 확인했습니다. 표의 코드가 그 뒤로 바뀌었으면, 검사가 여전히 그 코드를 앱과 같은 방식으로 돌리는지 표를 한 줄씩 확인한 뒤에만 이 커밋과 위 명령의 커밋을 새 커밋으로 올립니다. 확인하지 않고 올리지 않습니다.
+**동기화 커밋: `6cbd540`** (2026-12-23). 이 커밋에서 위의 표가 코드와 맞는 것을 확인했습니다. 같은 날 `fix-meet-blink-drift`(`meet.ts`의 동작을 `createProgram()`으로 옮기고 `src/sim/timeline.ts`를 지움)에서 "장면 수업의 동작" 줄을 고치고 나머지 줄이 그대로인 것을 확인했습니다. 그 변경이 main에 들어가면 이 커밋과 위 명령의 커밋을 그 커밋으로 올립니다. 표의 코드가 그 뒤로 바뀌었으면, 검사가 여전히 그 코드를 앱과 같은 방식으로 돌리는지 표를 한 줄씩 확인한 뒤에만 이 커밋과 위 명령의 커밋을 새 커밋으로 올립니다. 확인하지 않고 올리지 않습니다.
 
 스케치가 있는 수업은 `lessons`에서 저절로 잡힙니다. 수업을 새로 넣거나 되살리면 검사가 그 수업도 돌립니다.
 
@@ -52,21 +52,20 @@ git diff --stat 6cbd540 -- src/sim src/circuit/runtime.ts src/circuit/assemble.t
 npx vitest run --config .claude/skills/verify-sketch-timing/vitest.config.ts
 ```
 
-11초쯤 걸립니다(2026-12-23, 수업 셋, 실행 2,295,879번). `npm test`와 따로 돌아서 `npm run check`에는 들어가지 않습니다.
+14초쯤 걸립니다(2026-12-23, 수업 셋, 실행 3,211,068번). `npm test`와 따로 돌아서 `npm run check`에는 들어가지 않습니다.
 
 지금의 결과입니다. 이것과 같으면 바뀐 것이 없는 것입니다.
 
 ```
 board: 값 1벌, 실행 458,724번, 어긴 경우 없음
-meet: 값 2벌, 실행 2,259번
-알려진 발견 (…)
+meet: 값 2벌, 실행 917,448번, 어긴 경우 없음
 blink: 값 4벌, 실행 1,834,896번, 어긴 경우 없음
 Tests  4 passed (4)
 ```
 
 ## 결과 읽기
 
-- **`4 passed`이고 알려진 발견만 나옴.** 속성이 범위 안에서 지켜집니다(알려진 발견은 빼고).
+- **`4 passed`.** 속성이 범위 안에서 지켜집니다. "알려진 발견"이 함께 나오면 그 수업은 빼고입니다(지금은 없음).
 - **알려진 발견이 없는 수업이 실패.** 검사가 어긴 경우 가운데 프레임 수가 가장 적은 것을 풀어 씁니다. 읽는 법:
   - `프레임 간격 […]ms로 실행했어요`: 그 간격으로 `update()`를 불렀습니다. `먼저 프레임 간격 […]`이 있으면 그만큼 돌리다 `stop()`하고 다시 `start()`했습니다.
   - 줄마다 일어난 일 하나: 몇 번째 프레임에서였는지, 첫 변화 뒤 몇 ms였는지, 스케치의 시간표로는 몇 ms인지. 시간표는 1ms 프레임으로 잰 것이라 스케치의 숫자보다 1ms 작게 나올 수 있습니다(`delay(50)` 뒤의 일이 49ms).
@@ -102,26 +101,18 @@ Tests  4 passed (4)
 
 ## 알려진 발견
 
-### `meet`: 깜빡일 때마다 프레임이 늦은 만큼 밀려요 (2026-12-23, `6cbd540`)
+지금은 없습니다. `check/timing.check.ts`의 `KNOWN`도 비어 있습니다.
 
-`src/lessons/day1/meet.ts`의 `update(now)`는 다음 깜빡임을 그 프레임의 시각에서 다시 잽니다(`phaseEnd = now + interval`). 깜빡임이 프레임 중간에 걸리면 그 프레임이 늦은 만큼 다음 깜빡임도 늦어지고, 그것이 쌓입니다. `blink`와 달리 `createProgram()`을 쓰지 않고 시간을 직접 잽니다.
+고친 것:
 
-가장 짧은 경우(`interval` 100ms, 프레임 간격 16.67, 60, 100, 60ms):
-
-1. 첫 프레임(16.67ms)에 13번 핀이 HIGH가 됩니다.
-2. 스케치대로면 100ms 뒤에 LOW입니다. 그 뒤의 첫 프레임인 3번째 프레임(첫 변화 뒤 160ms)에 LOW가 됩니다. 여기까지는 맞습니다.
-3. 스케치대로면 200ms 뒤에 다시 HIGH입니다. 4번째 프레임(첫 변화 뒤 220ms)에 HIGH여야 하는데 그대로 LOW입니다. `meet`은 160ms에서 100ms를 다시 재서 260ms를 기다립니다.
-
-실제 화면에서는 60fps에서 프레임 시각의 작은 흔들림으로 한 박자가 100ms 또는 117ms가 되고, 30fps에서는 100ms 또는 133ms가 됩니다. 기본값(1000ms)에서는 1~3%라서 눈에 띄지 않습니다.
-
-상태: 보고만 했습니다. 제품 코드는 고치지 않았습니다. `meet`을 `createProgram()`으로 옮기거나 `phaseEnd += interval`로 재면 없어지고, 그때 검사가 `KNOWN`에서 지우라고 알려 줍니다.
+- **`meet`: 깜빡일 때마다 프레임이 늦은 만큼 밀리던 것** (2026-12-23에 `6cbd540`에서 찾음, 같은 날 `fix-meet-blink-drift`에서 고침). `update(now)`가 다음 깜빡임을 그 프레임의 시각에서 다시 쟀습니다(`phaseEnd = now + interval`). 가장 짧은 경우는 `interval` 100ms, 프레임 간격 16.67, 60, 100, 60ms였습니다(4번째 프레임에 와야 할 HIGH가 오지 않음). `meet`의 동작을 `blink`처럼 `createProgram()`으로 옮겨 스케치의 시각에서 재게 했고, 같은 경우가 `src/lessons/day1/day1.test.ts`의 "프레임이 늦어도 다음 깜빡임이 밀리지 않아요"로 남아 있습니다.
 
 ## 검사가 살아 있는지
 
-실패하는 것을 본 적 없는 검사는 아무것도 증명하지 않습니다. 2026-12-23에 실제 코드를 두 가지로 망가뜨려 검사가 잡는 것을 봤습니다. 검사나 `Session`을 고쳤으면 같은 것을 다시 해 봅니다. 끝나면 `git checkout src/sim/program.ts`로 되돌리고 다시 돌려 위 "지금의 결과"와 같은지 봅니다.
+실패하는 것을 본 적 없는 검사는 아무것도 증명하지 않습니다. 2026-12-23에 실제 코드를 두 가지로 망가뜨려 검사가 잡는 것을 봤습니다(`meet`을 `createProgram()`으로 옮긴 뒤에 한 번 더 했습니다). 검사나 `Session`을 고쳤으면 같은 것을 다시 해 봅니다. 끝나면 `git checkout src/sim/program.ts`로 되돌리고 다시 돌려 위 "지금의 결과"와 같은지 봅니다.
 
-- **밀림.** `src/sim/program.ts`에서 `wake = clock.now + Math.max(0, result.value)`의 `clock.now`를 `clock.frame`으로 바꿉니다. `blink`가 값 네 벌 모두에서 실패하고, 가장 짧은 경우는 3프레임입니다(`{"onMs":50,"offMs":50}`, 간격 16.67, 16.67, 100ms: LOW가 3번째 프레임에 일어나고, 그 프레임까지 일어났어야 할 다음 HIGH가 일어나지 않음).
-- **다시 실행.** 같은 파일의 `start()`에서 `clock.reset()`을 지웁니다. `blink`가 "먼저 프레임 간격 [16.67]ms로 실행하다 멈추고, 다시 실행했어요"로 실패합니다(다시 실행한 뒤의 33.33ms 프레임 하나에 HIGH와, 49ms 뒤에 올 LOW가 함께 일어남). `board`와 `meet`의 결과는 그대로입니다.
+- **밀림.** `src/sim/program.ts`에서 `wake = clock.now + Math.max(0, result.value)`의 `clock.now`를 `clock.frame`으로 바꿉니다. `blink`가 값 네 벌 모두에서, `meet`이 값 두 벌 모두에서 실패합니다. `blink`의 가장 짧은 경우는 3프레임입니다(`{"onMs":50,"offMs":50}`, 간격 16.67, 16.67, 100ms: LOW가 3번째 프레임에 일어나고, 그 프레임까지 일어났어야 할 다음 HIGH가 일어나지 않음). `meet`은 고치기 전과 같은 경우입니다(`{"interval":100}`, 간격 16.67, 60, 100, 60ms).
+- **다시 실행.** 같은 파일의 `start()`에서 `clock.reset()`을 지웁니다. `blink`가 "먼저 프레임 간격 [16.67]ms로 실행하다 멈추고, 다시 실행했어요"로 실패합니다(다시 실행한 뒤의 33.33ms 프레임 하나에 HIGH와, 49ms 뒤에 올 LOW가 함께 일어남). `meet`도 같은 까닭으로 실패합니다(`{"interval":100}`, 먼저 60ms 프레임 하나, 다시 실행한 뒤 60ms 프레임 하나). `board`의 결과는 그대로입니다.
 
 두 번째는 처음에 잡지 못했습니다. 속성에 "스케치의 0ms는 실행을 시작한 때와 첫 프레임 사이에 있다"가 빠져 있었고, `drift()`에 그 조건을 넣은 뒤에 잡았습니다.
 

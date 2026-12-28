@@ -27,7 +27,7 @@ description: 스케치의 시간(delay, 깜빡이는 박자)이 프레임 속도
 아래 가운데 하나라도 바뀌면 돌립니다. 바뀌었는지는 동기화 커밋에서부터 봅니다.
 
 ```bash
-git diff --stat ed3fa7d -- src/sim src/circuit/runtime.ts src/circuit/assemble.ts src/scene/stage.ts src/lessons src/components/Workbench.tsx
+git diff --stat 858fec7 -- src/sim src/circuit/runtime.ts src/circuit/assemble.ts src/scene/stage.ts src/lessons src/components/Workbench.tsx
 ```
 
 | 검사가 돌리는 것 | 코드 | 검사에서의 자리 |
@@ -42,7 +42,7 @@ git diff --stat ed3fa7d -- src/sim src/circuit/runtime.ts src/circuit/assemble.t
 
 프레임 한 번은 코드에서도 끊기지 않는 한 걸음입니다. `Stage.frame()`이 `rig.update()`를 같은 호출 안에서 부르고, 시작과 멈춤은 그 사이에 끼어들지 못합니다(자바스크립트는 한 번에 하나만 돕니다).
 
-**동기화 커밋: `ed3fa7d`** (2026-12-23, `fix-meet-blink-drift`가 main에 들어간 커밋). 이 커밋에서 위의 표가 코드와 맞는 것을 줄마다 확인했고, 검사는 "지금의 결과"와 같았습니다. 처음 맞춘 커밋은 `6cbd540`이고, 그 사이에 표의 코드에서 바뀐 것은 `meet.ts`(동작을 `createProgram()`으로 옮김)와 지운 `src/sim/timeline.ts`뿐입니다. 표의 코드가 그 뒤로 바뀌었으면, 검사가 여전히 그 코드를 앱과 같은 방식으로 돌리는지 표를 한 줄씩 확인한 뒤에만 이 커밋과 위 명령의 커밋을 새 커밋으로 올립니다. 확인하지 않고 올리지 않습니다.
+**동기화 커밋: `858fec7`** (2026-12-28, `remove-comments`가 main에 들어간 커밋). 이 커밋에서 위의 표가 코드와 맞는 것을 줄마다 확인했고, 검사는 "지금의 결과"와 같았습니다. 처음 맞춘 커밋은 `6cbd540`입니다. `ed3fa7d`(`fix-meet-blink-drift`)까지 표의 코드에서 바뀐 것은 `meet.ts`(동작을 `createProgram()`으로 옮김)와 지운 `src/sim/timeline.ts`뿐이고, `858fec7`에서는 주석이 빠지고 이름 몇이 바뀌었을 뿐 표에 적힌 이름과 부르는 차례는 그대로입니다. 표의 코드가 그 뒤로 바뀌었으면, 검사가 여전히 그 코드를 앱과 같은 방식으로 돌리는지 표를 한 줄씩 확인한 뒤에만 이 커밋과 위 명령의 커밋을 새 커밋으로 올립니다. 확인하지 않고 올리지 않습니다.
 
 스케치가 있는 수업은 `lessons`에서 저절로 잡힙니다. 수업을 새로 넣거나 되살리면 검사가 그 수업도 돌립니다.
 

@@ -35,7 +35,7 @@
 | — | `fix-lesson-gaps` 첫 수업들에 남은 작은 문제 다섯(리셋 버튼의 카드, 3D 없이 끝내기, 끝냈다는 말, 없는 주소, 초점) | `fix/lesson-gaps` | 완료 ([#33](https://github.com/safecorners/learn-arduino/pull/33)) |
 | — | `add-current-flow` 점퍼선의 전류 흐름과 신호 꼬리표, "전류 흐름" 단추와 `F` (R6) | `feat/current-flow` | 완료 ([#34](https://github.com/safecorners/learn-arduino/pull/34)) |
 | — | `fix-meet-blink-drift` `meet`의 깜빡임이 프레임이 늦은 만큼 밀려 쌓이는 문제 | `claude/charming-elion-c80624` | 완료 ([#35](https://github.com/safecorners/learn-arduino/pull/35)) |
-| — | `remove-comments` 코드에서 주석을 없애고 그 설명을 이름, 타입, 테스트 제목으로 옮김. 주석 검사 테스트 | `refactor/remove-comments` | 커밋 (PR 전) |
+| — | `remove-comments` 코드에서 주석을 없애고 그 설명을 이름, 타입, 테스트 제목으로 옮김. 주석 검사 테스트 | `refactor/remove-comments` | 완료 ([#36](https://github.com/safecorners/learn-arduino/pull/36)) |
 | — | **멈춤: 보드 알아보기와 1일차 확인** | | |
 | 7~ | 2일차부터 하루에 변경 하나 | | 대기 |
 

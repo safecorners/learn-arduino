@@ -45,7 +45,7 @@ Source spec: SPEC-remove-comments.md · 계획: `tasks/plan.md`
 - [x] `README.md`: 스크립트 목록, 바뀐 이름 둘(`selectable`, `noteTarget`)
 - [x] `docs/TASKS.md`: 변경 순서 표
 - [x] 스펙에 확인한 것, 주석이 틀렸던 곳, 이름으로 옮기지 못한 것을 적음
-- [x] 커밋 (푸시, PR, 머지는 하지 않음)
+- [x] 커밋. 그 뒤 요청을 받아 푸시하고 [#36](https://github.com/safecorners/learn-arduino/pull/36)으로 스쿼시 머지함(2026-12-28, `858fec7`)
 
 ## 스펙에 없어서 정한 것
 

@@ -22,7 +22,7 @@ Source spec: SPEC-remove-comments.md · 계획: `tasks/plan.md`
 
 방법과 울타리는 `tasks/plan.md`의 "2단계 작업 방법"에 있습니다.
 
-- [ ] `src/circuit` (먼저 해 보는 폴더)
+- [x] `src/circuit` (먼저 해 보는 폴더). 주석 묶음 138곳 가운데 82곳은 할 일이 없었고, 이름 28, 상수 6, 함수 1, 테스트 제목 7, 타입 6, 자리를 못 찾은 것 8
 - [ ] `src/scene` (셰이더 안의 주석 포함)
 - [ ] `src/lib`
 - [ ] `src/components/stage`

@@ -63,7 +63,7 @@ describe('부품과 짝인 스케치 값', () => {
   const interval: Param = { ...onMs, key: 'interval', pair: 'board-led' };
   const blink: Param = { ...onMs, pair: ['led', 'board-led'] };
 
-  it('짝인 부품이 화면에 있으면 그 부품의 조작 카드에만 놓이고 수업 패널에는 남지 않아요', () => {
+  it('짝인 부품이 화면에 있으면 그 부품의 조작 카드에만 놓이고, 짝이 없는 값만 수업 패널에 남아요', () => {
     const l = lesson([interval, offMs], { code: 'delay({{interval}}); delay({{offMs}});' });
     const placed = routeParams(l, undefined, ['board', 'board-led']);
     expect(keys(placed.byPart['board-led'])).toEqual(['interval']);
@@ -113,7 +113,7 @@ describe('부품과 짝인 스케치 값', () => {
 describe('기본값으로 되돌리는 범위', () => {
   const blink: Param = { ...onMs, pair: ['led', 'board-led'] };
 
-  it('수업 패널의 기본값은 조작 카드에 놓인 값을 빼고 모두 되돌려요', () => {
+  it('수업 패널의 기본값은 조작 카드에 놓인 값을 빼고 모두 되돌려요. 지금 보기에 없는 값도요', () => {
     const l = lesson([power, blink, offMs, color], { code: 'delay({{onMs}}); delay({{offMs}});' });
     const placed = routeParams(l, 'module', ['board', 'board-led']);
     expect(panelKeys(l, placed)).toEqual(['offMs', 'color']);

@@ -12,7 +12,7 @@ describe('말풍선의 글', () => {
     expect(tipOf('breadboard', circuit)).toEqual({ name: BREADBOARD.name, about: BREADBOARD.about, part: 'breadboard' });
   });
 
-  it('부품이 없는 기판은 어느 수업에서나 보드의 이름과 안내 글이에요', () => {
+  it('부품이 없는 기판은 어느 수업에서나 보드의 이름과 안내 글이에요. 보드의 카드가 있는 수업에서도 카드의 설명이 아니에요', () => {
     expect(tipOf('board', tour)).toEqual({ name: 'UNO 보드', about: BOARD_HINT, part: 'board' });
     expect(tipOf('board', circuit)).toEqual({ name: 'UNO 보드', about: BOARD_HINT, part: 'board' });
     expect(tipOf('board', circuit)?.about).not.toBe(BOARD.about);
@@ -28,7 +28,7 @@ describe('말풍선의 글', () => {
     expect(tipOf('board:X2', tour)).toEqual({ name: 'USB 포트', about: BOARD_PARTS.usb.about, part: 'board-usb' });
   });
 
-  it('디지털 핀은 카드가 하나지만 말풍선은 핀 줄마다 따로예요', () => {
+  it('디지털 핀은 카드가 하나지만 말풍선은 핀 줄마다 따로예요. 그 부분 전체로는 말풍선이 없어요', () => {
     const [low, high] = BOARD_PARTS.digital.areas;
     expect(tipOf('board:IOL', tour)).toEqual({ name: '디지털 핀 0~7', about: low.about, part: 'board-digital' });
     expect(tipOf('board:IOH', tour)).toEqual({ name: '디지털 핀 8~13', about: high.about, part: 'board-digital' });
@@ -81,7 +81,7 @@ describe('점퍼선의 글', () => {
 });
 
 describe('설명 카드의 글', () => {
-  it('작은 부품은 종류의 이름, 그림, 설명이고, 보드 위의 그 부품 하나를 가리켜요', () => {
+  it('작은 부품은 종류의 이름, 그림, 설명이고, 같은 종류가 여럿이어도 누른 그 부품 하나를 가리켜요', () => {
     const { name, icon, about, detail } = BOARD_SMALL.find((part) => part.kind === 'crystal')!;
     expect(noteOf('board:Y1', tour)).toEqual({ id: 'board:Y1', name, icon, about, detail, onBoard: ['Y1'] });
     expect(noteOf('board:C3', circuit)).toMatchObject({ id: 'board:C3', name: '세라믹 커패시터', onBoard: ['C3'] });
@@ -174,7 +174,7 @@ describe('가리킬 수 있는 것의 목록', () => {
     expect(tipOf(list[1].id, tour)?.part).toBe('board-usb');
   });
 
-  it('수업의 부품은 그 뒤에, 상자가 있는 것(보드 위의 한 부분)부터 적은 순서대로 놓여요', () => {
+  it('수업의 부품은 그 뒤에, 상자가 있는 것(보드 위의 한 부분)부터 적은 순서대로 놓이고 누를 수 있어요', () => {
     const picks = [
       { id: 'board', object: 'board' },
       { id: 'led', object: 'led' },

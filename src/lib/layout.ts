@@ -15,13 +15,13 @@ export function clampSerialHeight(height: unknown): number {
   return Math.round(Math.min(SERIAL_HEIGHT.max, Math.max(SERIAL_HEIGHT.min, height)));
 }
 
-export function dragSerialHeight(from: number, down: number, set = from): number {
-  const next = clampSerialHeight(from - down);
-  return next < from ? next : Math.max(set, next);
+export function dragSerialHeight(shownHeight: number, draggedDown: number, chosenHeight = shownHeight): number {
+  const next = clampSerialHeight(shownHeight - draggedDown);
+  return next < shownHeight ? next : Math.max(chosenHeight, next);
 }
 
-export function stepSerialHeight(from: number, direction: 1 | -1, set = from): number {
-  return dragSerialHeight(from, -direction * SERIAL_HEIGHT.step, set);
+export function stepSerialHeight(shownHeight: number, direction: 1 | -1, chosenHeight = shownHeight): number {
+  return dragSerialHeight(shownHeight, -direction * SERIAL_HEIGHT.step, chosenHeight);
 }
 
 export function layoutOf(saved: unknown): Layout {

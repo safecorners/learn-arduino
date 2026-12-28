@@ -51,26 +51,26 @@ export function templateValues(lesson: Lesson, values: Values): Values {
 export function parseSketch(source: string): SketchLine[] {
   return source.split('\n').map((raw) => {
     const parts: Part[] = [];
-    let comment = false;
+    let insideComment = false;
     const code = (text: string) => {
       if (!text) return;
-      const tokens: Token[] = comment ? [{ kind: 'comment', text }] : tokenize(text);
-      comment ||= tokens.some((token) => token.kind === 'comment');
+      const tokens: Token[] = insideComment ? [{ kind: 'comment', text }] : tokenize(text);
+      insideComment ||= tokens.some((token) => token.kind === 'comment');
       parts.push({ type: 'code', tokens });
     };
     let last = 0;
     for (const m of raw.matchAll(PLACEHOLDER)) {
       code(raw.slice(last, m.index));
       last = m.index + m[0].length;
-      parts.push({ type: 'param', key: m[1], comment });
+      parts.push({ type: 'param', key: m[1], comment: insideComment });
     }
     code(raw.slice(last));
     return { raw, parts };
   });
 }
 
-export function fill(raw: string, values: Values): string {
-  return raw.replace(PLACEHOLDER, (_, key: string) => String(values[key] ?? ''));
+export function fill(template: string, values: Values): string {
+  return template.replace(PLACEHOLDER, (_, key: string) => String(values[key] ?? ''));
 }
 
 export function sketchSource(lesson: Lesson, values: Values): string {

@@ -10,7 +10,10 @@ export interface Point {
   y: number;
 }
 
-export type Shape = Rect | readonly Point[];
+type Polyline = readonly Point[];
+type ConvexPolygon = readonly Point[];
+
+export type Shape = Rect | ConvexPolygon;
 
 export interface CalloutItem {
   id: string;
@@ -39,14 +42,35 @@ export interface Placed {
   y: number;
 }
 
-const DOT = 10;
-const DOT_REACH = 14;
-const SPACE = 8;
-const HUG = 28;
-const REACH = [18, 44, 76, 114, 160, 214, 276, 346, 424];
-const FAR_LINE = 200;
-const TURNS = 24;
-const CROWDED = 0.5;
+const DOT_RADIUS_PX = 10;
+const DOT_HIT_RADIUS_PX = 14;
+const CALLOUT_GAP_PX = 8;
+const NEIGHBOUR_CLEARANCE_PX = 28;
+const CALLOUT_DISTANCES_PX = [18, 44, 76, 114, 160, 214, 276, 346, 424];
+const LONG_LEADER_PX = 200;
+const DIRECTIONS_PER_TURN = 24;
+const REFINEMENT_ROUNDS = 2;
+const MAX_KEEP_OFF_COVER_RATIO = 0.5;
+
+const PENALTY = {
+  overlap: 10_000,
+  coversOtherDot: 2_400,
+  leaderUnderCallout: 1_200,
+  leaderGrazesOtherDot: 900,
+  leaderAcrossPart: 600,
+  leadersCross: 420,
+  hugsOtherPart: 320,
+  besideOtherDot: 240,
+  coversWire: 90,
+  touchesPart: 40,
+  coversPartFully: 900,
+  touchesBackdrop: 24,
+  coversOtherBackdropFully: 560,
+  coversOwnBackdropFully: 460,
+  coversKeepOffFully: 360,
+  belowDot: 9,
+  longLeaderPerPx: 1.5,
+};
 
 const overlap = (a: Rect, b: Rect): number => {
   const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
@@ -55,6 +79,7 @@ const overlap = (a: Rect, b: Rect): number => {
 };
 const grow = (r: Rect, by: number): Rect => ({ x: r.x - by, y: r.y - by, width: r.width + by * 2, height: r.height + by * 2 });
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+const dotRect = ({ x, y }: Point): Rect => ({ x: x - DOT_RADIUS_PX, y: y - DOT_RADIUS_PX, width: DOT_RADIUS_PX * 2, height: DOT_RADIUS_PX * 2 });
 
 function polygonArea(points: readonly Point[]): number {
   let twice = 0;
@@ -66,13 +91,13 @@ function polygonArea(points: readonly Point[]): number {
   return Math.abs(twice) / 2;
 }
 
-function clip(points: readonly Point[], keep: (p: Point) => boolean, cut: (a: Point, b: Point) => Point): Point[] {
+function clip(points: readonly Point[], keep: (p: Point) => boolean, boundaryPoint: (a: Point, b: Point) => Point): Point[] {
   const out: Point[] = [];
   for (let i = 0; i < points.length; i++) {
     const a = points[i];
     const b = points[(i + 1) % points.length];
     if (keep(a)) out.push(a);
-    if (keep(a) !== keep(b)) out.push(cut(a, b));
+    if (keep(a) !== keep(b)) out.push(boundaryPoint(a, b));
   }
   return out;
 }
@@ -83,7 +108,7 @@ export function shapeArea(shape: Shape): number {
   return Math.max(isRect(shape) ? shape.width * shape.height : polygonArea(shape), 1);
 }
 
-export function covered(rect: Rect, shape: Shape): number {
+export function coveredArea(rect: Rect, shape: Shape): number {
   if (isRect(shape)) return overlap(rect, shape);
   const left = rect.x;
   const right = rect.x + rect.width;
@@ -115,12 +140,12 @@ export function hullOf(points: readonly Point[]): Point[] {
   return [...half(sorted), ...half([...sorted].reverse())];
 }
 
-export function growHull(hull: readonly Point[], by: number): Point[] {
-  const turns = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
-  return hullOf(hull.flatMap((p) => turns.map((angle) => ({ x: p.x + Math.cos(angle) * by, y: p.y + Math.sin(angle) * by }))));
+export function growHull(hull: ConvexPolygon, by: number): Point[] {
+  const cornerAngles = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
+  return hullOf(hull.flatMap((p) => cornerAngles.map((angle) => ({ x: p.x + Math.cos(angle) * by, y: p.y + Math.sin(angle) * by }))));
 }
 
-export function enterHull(from: Point, to: Point, hull: readonly Point[]): Point {
+export function enterHull(from: Point, to: Point, hull: ConvexPolygon): Point {
   let first = 1;
   hull.forEach((a, i) => {
     const b = hull[(i + 1) % hull.length];
@@ -135,14 +160,14 @@ export function enterHull(from: Point, to: Point, hull: readonly Point[]): Point
   return first === 1 ? to : { x: from.x + (to.x - from.x) * first, y: from.y + (to.y - from.y) * first };
 }
 
-function cover(rect: Rect, body: Shape, size: number): number {
-  const hidden = covered(rect, body);
-  return hidden > 1 ? 40 + (900 * hidden) / Math.min(size, shapeArea(body)) : 0;
+function partCoverPenalty(rect: Rect, part: Shape, rectArea: number): number {
+  const hidden = coveredArea(rect, part);
+  return hidden > 1 ? PENALTY.touchesPart + (PENALTY.coversPartFully * hidden) / Math.min(rectArea, shapeArea(part)) : 0;
 }
 
-function rest(rect: Rect, ground: Shape, size: number, weight: number): number {
-  const hidden = covered(rect, ground);
-  return hidden > 1 ? 24 + (weight * hidden) / size : 0;
+function backdropCoverPenalty(rect: Rect, backdrop: Shape, rectArea: number, fullCoverPenalty: number): number {
+  const hidden = coveredArea(rect, backdrop);
+  return hidden > 1 ? PENALTY.touchesBackdrop + (fullCoverPenalty * hidden) / rectArea : 0;
 }
 
 function inside(p: Point, shape: Shape): boolean {
@@ -156,16 +181,17 @@ function inside(p: Point, shape: Shape): boolean {
   return hit;
 }
 
-function through(a: Point, b: Point, shape: Shape): number {
+function ratioInside(a: Point, b: Point, shape: Shape): number {
+  const samples = 10;
   let count = 0;
-  for (let k = 0; k < 10; k++) {
-    const t = (k + 0.5) / 10;
+  for (let k = 0; k < samples; k++) {
+    const t = (k + 0.5) / samples;
     if (inside({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, shape)) count++;
   }
-  return count / 10;
+  return count / samples;
 }
 
-function away(p: Point, a: Point, b: Point): number {
+function distanceToSegment(p: Point, a: Point, b: Point): number {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const span = dx * dx + dy * dy;
@@ -178,7 +204,7 @@ export function dotUnder(dots: readonly (Point & { id: string })[], x: number, y
   let nearest = Infinity;
   for (const dot of dots) {
     const distance = Math.hypot(dot.x - x, dot.y - y);
-    if (distance > DOT_REACH || distance >= nearest) continue;
+    if (distance > DOT_HIT_RADIUS_PX || distance >= nearest) continue;
     nearest = distance;
     found = dot.id;
   }
@@ -191,33 +217,33 @@ export function nearestOnRect(rect: Rect, x: number, y: number): Point {
 
 export function beforeDot(from: Point, dot: Point): Point {
   const length = Math.hypot(from.x - dot.x, from.y - dot.y);
-  if (length <= DOT) return from;
-  const part = DOT / length;
+  if (length <= DOT_RADIUS_PX) return from;
+  const part = DOT_RADIUS_PX / length;
   return { x: dot.x + (from.x - dot.x) * part, y: dot.y + (from.y - dot.y) * part };
 }
 
-function crosses(a: Point, b: Point, c: Point, d: Point): boolean {
+function segmentsCross(a: Point, b: Point, c: Point, d: Point): boolean {
   const side = (p: Point, q: Point, r: Point) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
   return side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b) && side(a, b, c) !== 0 && side(c, d, a) !== 0;
 }
 
-function passes(a: Point, b: Point, rect: Rect): boolean {
+function segmentCrossesRect(a: Point, b: Point, rect: Rect): boolean {
   const inside = (p: Point) => p.x > rect.x && p.x < rect.x + rect.width && p.y > rect.y && p.y < rect.y + rect.height;
   if (inside(a) || inside(b)) return true;
   const tl = { x: rect.x, y: rect.y };
   const tr = { x: rect.x + rect.width, y: rect.y };
   const bl = { x: rect.x, y: rect.y + rect.height };
   const br = { x: rect.x + rect.width, y: rect.y + rect.height };
-  return crosses(a, b, tl, tr) || crosses(a, b, tr, br) || crosses(a, b, br, bl) || crosses(a, b, bl, tl);
+  return segmentsCross(a, b, tl, tr) || segmentsCross(a, b, tr, br) || segmentsCross(a, b, br, bl) || segmentsCross(a, b, bl, tl);
 }
 
 export function layoutCallouts(items: readonly CalloutItem[], space: CalloutArea): Placed[] {
   const { width, height, margin } = space;
-  const order = [...items].sort((a, b) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id));
+  const topToBottom = [...items].sort((a, b) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id));
   type Spot = { id: string; rect: Rect; from: Point; to: Point };
 
-  const place = (item: CalloutItem, placed: readonly Spot[]): Spot => {
-    const size = item.width * item.height || 1;
+  const cheapestSpot = (item: CalloutItem, placed: readonly Spot[]): Spot => {
+    const rectArea = item.width * item.height || 1;
     const fit = (x: number, y: number): Rect => ({
       x: clamp(x, margin, width - margin - item.width),
       y: clamp(y, margin, height - margin - item.height),
@@ -226,69 +252,79 @@ export function layoutCallouts(items: readonly CalloutItem[], space: CalloutArea
     });
 
     let best: { rect: Rect; cost: number; from: Point } | null = null;
-    for (const reach of REACH) {
-      for (let turn = 0; turn < TURNS; turn++) {
-        const angle = (turn / TURNS) * Math.PI * 2 - Math.PI / 2;
+    for (const distance of CALLOUT_DISTANCES_PX) {
+      for (let direction = 0; direction < DIRECTIONS_PER_TURN; direction++) {
+        const angle = (direction / DIRECTIONS_PER_TURN) * Math.PI * 2 - Math.PI / 2;
         const dx = Math.cos(angle);
         const dy = Math.sin(angle);
         const rect = fit(
-          item.x + dx * reach - (dx < -0.01 ? item.width : dx > 0.01 ? 0 : item.width / 2),
-          item.y + dy * reach - (dy < -0.01 ? item.height : dy > 0.01 ? 0 : item.height / 2),
+          item.x + dx * distance - (dx < -0.01 ? item.width : dx > 0.01 ? 0 : item.width / 2),
+          item.y + dy * distance - (dy < -0.01 ? item.height : dy > 0.01 ? 0 : item.height / 2),
         );
         const from = nearestOnRect(rect, item.x, item.y);
-        const length = Math.hypot(from.x - item.x, from.y - item.y);
-        if (length < DOT) continue;
+        const leaderLength = Math.hypot(from.x - item.x, from.y - item.y);
+        const coversOwnDot = leaderLength < DOT_RADIUS_PX;
+        if (coversOwnDot) continue;
 
-        let cost = length;
-        if (length > FAR_LINE) cost += (length - FAR_LINE) * 1.5;
-        cost += (dy + 1) * 9;
-        const spaced = grow(rect, SPACE / 2);
+        let cost = leaderLength;
+        if (leaderLength > LONG_LEADER_PX) cost += (leaderLength - LONG_LEADER_PX) * PENALTY.longLeaderPerPx;
+        cost += (dy + 1) * PENALTY.belowDot;
+        const spaced = grow(rect, CALLOUT_GAP_PX / 2);
         for (const other of placed) {
-          if (overlap(spaced, grow(other.rect, SPACE / 2))) cost += 10_000;
-          if (crosses(from, item, other.from, other.to)) cost += 420;
-          if (passes(from, item, other.rect) || passes(other.from, other.to, rect)) cost += 1_200;
+          if (overlap(spaced, grow(other.rect, CALLOUT_GAP_PX / 2))) cost += PENALTY.overlap;
+          if (segmentsCross(from, item, other.from, other.to)) cost += PENALTY.leadersCross;
+          if (segmentCrossesRect(from, item, other.rect) || segmentCrossesRect(other.from, other.to, rect)) cost += PENALTY.leaderUnderCallout;
         }
-        for (const block of space.blocked) if (overlap(spaced, block)) cost += 10_000;
-        for (const spot of space.avoid ?? []) if (overlap(rect, spot)) cost += 90;
+        for (const block of space.blocked) if (overlap(spaced, block)) cost += PENALTY.overlap;
+        for (const spot of space.avoid ?? []) if (overlap(rect, spot)) cost += PENALTY.coversWire;
         for (const part of space.shun ?? []) {
-          cost += cover(rect, part, size);
-          const crossing = through(from, item, part);
-          if (crossing > 0 && !inside(item, part)) cost += crossing * 600;
+          cost += partCoverPenalty(rect, part, rectArea);
+          const crossedRatio = ratioInside(from, item, part);
+          if (crossedRatio > 0 && !inside(item, part)) cost += crossedRatio * PENALTY.leaderAcrossPart;
         }
-        const near = grow(rect, DOT + 8);
+        const near = grow(rect, DOT_RADIUS_PX + 8);
         for (const other of items) {
           if (other.id === item.id) continue;
-          const dot = { x: other.x - DOT, y: other.y - DOT, width: DOT * 2, height: DOT * 2 };
-          if (overlap(rect, dot)) cost += 2_400;
-          else if (overlap(near, dot)) cost += 240;
-          if (away(other, from, item) < DOT + 6) cost += 900;
-          if (other.body) cost += other.backdrop ? rest(rect, other.body, size, 560) : cover(rect, other.body, size);
-          if (other.body && !other.backdrop && covered(grow(rect, HUG), other.body) > 1) cost += 320;
-          if (other.body && !other.backdrop && !inside(item, other.body)) cost += through(from, item, other.body) * 600;
+          const dot = dotRect(other);
+          if (overlap(rect, dot)) cost += PENALTY.coversOtherDot;
+          else if (overlap(near, dot)) cost += PENALTY.besideOtherDot;
+          if (distanceToSegment(other, from, item) < DOT_RADIUS_PX + 6) cost += PENALTY.leaderGrazesOtherDot;
+          if (other.body) {
+            cost += other.backdrop
+              ? backdropCoverPenalty(rect, other.body, rectArea, PENALTY.coversOtherBackdropFully)
+              : partCoverPenalty(rect, other.body, rectArea);
+          }
+          if (other.body && !other.backdrop && coveredArea(grow(rect, NEIGHBOUR_CLEARANCE_PX), other.body) > 1) cost += PENALTY.hugsOtherPart;
+          if (other.body && !other.backdrop && !inside(item, other.body)) cost += ratioInside(from, item, other.body) * PENALTY.leaderAcrossPart;
         }
-        if (item.body) cost += item.backdrop ? rest(rect, item.body, size, 460) : cover(rect, item.body, size);
-        if (item.keepOff) cost += rest(rect, item.keepOff, size, 360);
+        if (item.body) {
+          cost += item.backdrop
+            ? backdropCoverPenalty(rect, item.body, rectArea, PENALTY.coversOwnBackdropFully)
+            : partCoverPenalty(rect, item.body, rectArea);
+        }
+        if (item.keepOff) cost += backdropCoverPenalty(rect, item.keepOff, rectArea, PENALTY.coversKeepOffFully);
         if (!best || cost < best.cost) best = { rect, cost, from };
       }
     }
-    const { rect, from } = best ?? {
-      rect: fit(item.x - item.width / 2, item.y - DOT - item.height),
+    const aboveDot = {
+      rect: fit(item.x - item.width / 2, item.y - DOT_RADIUS_PX - item.height),
       from: { x: item.x, y: item.y },
     };
+    const { rect, from } = best ?? aboveDot;
     return { id: item.id, rect, from, to: { x: item.x, y: item.y } };
   };
 
   const placed: Spot[] = [];
-  for (const item of order) placed.push(place(item, placed));
-  for (let round = 0; round < 2; round++) {
-    order.forEach((item, i) => {
-      placed[i] = place(
+  for (const item of topToBottom) placed.push(cheapestSpot(item, placed));
+  for (let round = 0; round < REFINEMENT_ROUNDS; round++) {
+    topToBottom.forEach((item, i) => {
+      placed[i] = cheapestSpot(
         item,
         placed.filter((_, j) => j !== i),
       );
     });
   }
-  untangle(order, placed, space);
+  untangle(topToBottom, placed, space);
   return items.map((item) => {
     const { rect } = placed.find((p) => p.id === item.id)!;
     return { id: item.id, x: rect.x, y: rect.y };
@@ -296,31 +332,31 @@ export function layoutCallouts(items: readonly CalloutItem[], space: CalloutArea
 }
 
 export function showCallouts(items: readonly CalloutItem[], space: CalloutArea): Placed[] {
-  const show = (list: readonly CalloutItem[], area = space) =>
+  const layoutVisible = (list: readonly CalloutItem[], area = space) =>
     layoutCallouts(list, area).filter((spot, i) => {
       const { width, height, keepOff } = list[i];
-      return !keepOff || covered({ x: spot.x, y: spot.y, width, height }, keepOff) <= width * height * CROWDED;
+      return !keepOff || coveredArea({ x: spot.x, y: spot.y, width, height }, keepOff) <= width * height * MAX_KEEP_OFF_COVER_RATIO;
     });
-  const all = show(items);
+  const withYielding = layoutVisible(items);
   const yielding = items.filter((item) => item.yields);
-  if (!yielding.length) return all;
+  if (!yielding.length) return withYielding;
   const others = items.filter((item) => !item.yields);
-  const dotOf = ({ x, y }: CalloutItem): Rect => ({ x: x - DOT, y: y - DOT, width: DOT * 2, height: DOT * 2 });
-  const under = (spots: readonly Placed[]) =>
+  const coveredDots = (spots: readonly Placed[]) =>
     others.filter((dot) =>
       spots.some((spot) => {
         if (spot.id === dot.id) return false;
         const { width, height } = items.find((item) => item.id === spot.id)!;
-        return overlap({ x: spot.x, y: spot.y, width, height }, dotOf(dot)) > 0;
+        return overlap({ x: spot.x, y: spot.y, width, height }, dotRect(dot)) > 0;
       }),
     );
-  const alone = show(others);
-  const before = under(alone);
-  const keeps = (spots: readonly Placed[]) =>
-    alone.every(({ id }) => spots.some((spot) => spot.id === id)) && under(spots).every((dot) => before.includes(dot));
-  if (keeps(all)) return all;
-  const clear = show(others, { ...space, blocked: [...space.blocked, ...yielding.map(dotOf)] });
-  return keeps(clear) ? clear : alone;
+  const withoutYielding = layoutVisible(others);
+  const coveredAnyway = coveredDots(withoutYielding);
+  const keepsOthersIntact = (spots: readonly Placed[]) =>
+    withoutYielding.every(({ id }) => spots.some((spot) => spot.id === id)) &&
+    coveredDots(spots).every((dot) => coveredAnyway.includes(dot));
+  if (keepsOthersIntact(withYielding)) return withYielding;
+  const dodging = layoutVisible(others, { ...space, blocked: [...space.blocked, ...yielding.map(dotRect)] });
+  return keepsOthersIntact(dodging) ? dodging : withoutYielding;
 }
 
 export function untangle(
@@ -332,7 +368,7 @@ export function untangle(
   const tangles = (spots: readonly { from: Point; to: Point }[]) => {
     let count = 0;
     for (let i = 0; i < spots.length; i++)
-      for (let j = i + 1; j < spots.length; j++) if (crosses(spots[i].from, spots[i].to, spots[j].from, spots[j].to)) count++;
+      for (let j = i + 1; j < spots.length; j++) if (segmentsCross(spots[i].from, spots[i].to, spots[j].from, spots[j].to)) count++;
     return count;
   };
   const moveTo = (item: CalloutItem, at: Rect) => {
@@ -346,14 +382,13 @@ export function untangle(
   };
   const clear = (index: number, spots: readonly { rect: Rect; from: Point; to: Point }[], skip: number) => {
     const { rect, from, to } = spots[index];
-    if (Math.hypot(from.x - to.x, from.y - to.y) < DOT) return false;
-    const spaced = grow(rect, SPACE / 2);
+    if (Math.hypot(from.x - to.x, from.y - to.y) < DOT_RADIUS_PX) return false;
+    const spaced = grow(rect, CALLOUT_GAP_PX / 2);
     if (space.blocked.some((block) => overlap(spaced, block))) return false;
     for (let k = 0; k < spots.length; k++) {
       if (k === index) continue;
-      const dot = { x: spots[k].to.x - DOT, y: spots[k].to.y - DOT, width: DOT * 2, height: DOT * 2 };
-      if (overlap(rect, dot)) return false;
-      if (k !== skip && overlap(spaced, grow(spots[k].rect, SPACE / 2))) return false;
+      if (overlap(rect, dotRect(spots[k].to))) return false;
+      if (k !== skip && overlap(spaced, grow(spots[k].rect, CALLOUT_GAP_PX / 2))) return false;
     }
     return true;
   };
@@ -364,11 +399,11 @@ export function untangle(
       for (let j = i + 1; j < placed.length; j++) {
         const a = placed[i];
         const b = placed[j];
-        if (!crosses(a.from, a.to, b.from, b.to)) continue;
+        if (!segmentsCross(a.from, a.to, b.from, b.to)) continue;
         const next = [...placed];
         next[i] = moveTo(order[i], b.rect);
         next[j] = moveTo(order[j], a.rect);
-        if (overlap(grow(next[i].rect, SPACE / 2), grow(next[j].rect, SPACE / 2))) continue;
+        if (overlap(grow(next[i].rect, CALLOUT_GAP_PX / 2), grow(next[j].rect, CALLOUT_GAP_PX / 2))) continue;
         if (!clear(i, next, -1) || !clear(j, next, -1)) continue;
         if (tangles(next) >= tangles(placed)) continue;
         placed[i] = next[i];
@@ -380,13 +415,15 @@ export function untangle(
   }
 }
 
+type SpotIndex = number;
+
 export interface TagItem {
   width: number;
   height: number;
   spots: readonly Point[];
-  current?: number | null;
-  avoid?: readonly (readonly Point[])[];
-  near?: readonly (readonly Point[])[];
+  current?: SpotIndex | null;
+  avoid?: readonly Polyline[];
+  near?: readonly Polyline[];
 }
 
 export interface TagArea {
@@ -397,27 +434,38 @@ export interface TagArea {
   wireGap?: number;
 }
 
-export function tagSpots(at: Point, before: Point, after: Point, size: { width: number; height: number }, gap: number): Point[] {
-  const dx = after.x - before.x;
-  const dy = after.y - before.y;
+export function tagSpots(
+  onWire: Point,
+  wireBefore: Point,
+  wireAfter: Point,
+  size: { width: number; height: number },
+  gap: number,
+): [onWire: Point, oneSide: Point, otherSide: Point] {
+  const dx = wireAfter.x - wireBefore.x;
+  const dy = wireAfter.y - wireBefore.y;
   const length = Math.hypot(dx, dy);
-  if (length < MIN_RUN) return [at, at, at];
-  const nx = -dy / length;
-  const ny = dx / length;
-  const reach = (Math.abs(nx) * size.width) / 2 + (Math.abs(ny) * size.height) / 2 + gap;
-  return [at, { x: at.x + nx * reach, y: at.y + ny * reach }, { x: at.x - nx * reach, y: at.y - ny * reach }];
+  if (length < END_ON_WIRE_PX) return [onWire, onWire, onWire];
+  const normalX = -dy / length;
+  const normalY = dx / length;
+  const halfTagAcrossWire = (Math.abs(normalX) * size.width) / 2 + (Math.abs(normalY) * size.height) / 2;
+  const offset = halfTagAcrossWire + gap;
+  return [
+    onWire,
+    { x: onWire.x + normalX * offset, y: onWire.y + normalY * offset },
+    { x: onWire.x - normalX * offset, y: onWire.y - normalY * offset },
+  ];
 }
 
-const MIN_RUN = 3;
-const TAG_GAP = 4;
-const STAY = 2;
-const LEADER_GAP = 10;
-const WIRE_GAP = 6;
+const END_ON_WIRE_PX = 3;
+const TAG_GAP_PX = 4;
+const STAY_TOLERANCE_PX = 2;
+const LEADER_GAP_PX = 10;
+const DEFAULT_WIRE_GAP_PX = 6;
 
-const crossesLine = (rect: Rect, line: readonly Point[]) =>
-  line.length === 1 ? passes(line[0], line[0], rect) : line.some((p, i) => i > 0 && passes(line[i - 1], p, rect));
+const polylineCrossesRect = (line: Polyline, rect: Rect) =>
+  line.length === 1 ? segmentCrossesRect(line[0], line[0], rect) : line.some((p, i) => i > 0 && segmentCrossesRect(line[i - 1], p, rect));
 
-export function placeTags(items: readonly TagItem[], area: TagArea): (number | null)[] {
+export function placeTags(items: readonly TagItem[], area: TagArea): (SpotIndex | null)[] {
   const placed: Rect[] = [];
   const rectAt = (item: TagItem, at: Point): Rect => ({
     x: at.x - item.width / 2,
@@ -425,17 +473,17 @@ export function placeTags(items: readonly TagItem[], area: TagArea): (number | n
     width: item.width,
     height: item.height,
   });
-  const clear = (rect: Rect, lines: readonly (readonly Point[])[] | undefined, gap: number) =>
-    !lines?.some((line) => crossesLine(grow(rect, gap), line));
+  const clear = (rect: Rect, lines: readonly Polyline[] | undefined, gap: number) =>
+    !lines?.some((line) => polylineCrossesRect(line, grow(rect, gap)));
   const fits = (rect: Rect, item: TagItem) =>
     rect.x >= area.margin &&
     rect.y >= area.margin &&
     rect.x + rect.width <= area.width - area.margin &&
     rect.y + rect.height <= area.height - area.margin &&
     !area.blocked.some((block) => overlap(rect, block)) &&
-    !placed.some((other) => overlap(grow(rect, TAG_GAP / 2), grow(other, TAG_GAP / 2))) &&
-    clear(rect, item.avoid, LEADER_GAP) &&
-    clear(rect, item.near, area.wireGap ?? WIRE_GAP);
+    !placed.some((other) => overlap(grow(rect, TAG_GAP_PX / 2), grow(other, TAG_GAP_PX / 2))) &&
+    clear(rect, item.avoid, LEADER_GAP_PX) &&
+    clear(rect, item.near, area.wireGap ?? DEFAULT_WIRE_GAP_PX);
   return items.map((item) => {
     const order = item.spots.map((_, i) => i);
     if (item.current != null && item.spots[item.current]) order.unshift(item.current);
@@ -449,25 +497,25 @@ export function placeTags(items: readonly TagItem[], area: TagArea): (number | n
   });
 }
 
-export function shiftAside(item: TagItem, side: number, taken: readonly Rect[], wireGap = WIRE_GAP): number | null {
+export function shiftAside(item: TagItem, spotsPerPlace: number, taken: readonly Rect[], wireGap = DEFAULT_WIRE_GAP_PX): SpotIndex | null {
   const current = item.current;
   if (current == null || !item.spots[current]) return null;
   const clear = (i: number, gap = wireGap) => {
     const at = item.spots[i];
     const rect = { x: at.x - item.width / 2, y: at.y - item.height / 2, width: item.width, height: item.height };
     return (
-      !taken.some((other) => overlap(grow(rect, TAG_GAP / 2), grow(other, TAG_GAP / 2))) &&
-      !item.near?.some((line) => crossesLine(grow(rect, gap), line))
+      !taken.some((other) => overlap(grow(rect, TAG_GAP_PX / 2), grow(other, TAG_GAP_PX / 2))) &&
+      !item.near?.some((line) => polylineCrossesRect(line, grow(rect, gap)))
     );
   };
-  if (clear(current, Math.max(0, wireGap - STAY))) return current;
-  const first = current - (current % side);
-  const group = Array.from({ length: side }, (_, s) => first + s).filter((i) => i !== current && item.spots[i]);
+  if (clear(current, Math.max(0, wireGap - STAY_TOLERANCE_PX))) return current;
+  const placeStart = current - (current % spotsPerPlace);
+  const samePlace = Array.from({ length: spotsPerPlace }, (_, s) => placeStart + s).filter((i) => i !== current && item.spots[i]);
   const from = item.spots[current];
-  const rest = item.spots
+  const otherPlacesNearestFirst = item.spots
     .map((at, i) => ({ i, far: Math.hypot(at.x - from.x, at.y - from.y) }))
-    .filter(({ i }) => i !== current && !group.includes(i))
+    .filter(({ i }) => i !== current && !samePlace.includes(i))
     .sort((a, b) => a.far - b.far)
     .map(({ i }) => i);
-  return [...group, ...rest].find((i) => clear(i)) ?? null;
+  return [...samePlace, ...otherPlacesNearestFirst].find((i) => clear(i)) ?? null;
 }

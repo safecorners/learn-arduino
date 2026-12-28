@@ -6,22 +6,22 @@ export interface Controls {
   sketch: Param[];
 }
 
-export function pairedPart(param: Param, partIds: readonly string[] | null): string | undefined {
-  if (param.pair === undefined || !partIds) return undefined;
+export function pairedPart(param: Param, stagePartIds: readonly string[] | null): string | undefined {
+  if (param.pair === undefined || !stagePartIds) return undefined;
   const wanted = typeof param.pair === 'string' ? [param.pair] : param.pair;
-  return wanted.find((id) => partIds.includes(id));
+  return wanted.find((id) => stagePartIds.includes(id));
 }
 
-export function routeParams(lesson: Lesson, view: CircuitView | undefined, partIds: readonly string[] | null): Controls {
+export function routeParams(lesson: Lesson, view: CircuitView | undefined, stagePartIds: readonly string[] | null): Controls {
   const controls: Controls = { byPart: {}, sketch: [] };
   const paired: [part: string, param: Param][] = [];
   for (const param of lesson.params) {
     if (!isVisible(param, view)) continue;
-    if (param.on && partIds?.includes(param.on)) {
+    if (param.on && stagePartIds?.includes(param.on)) {
       (controls.byPart[param.on] ??= []).push(param);
       continue;
     }
-    const part = pairedPart(param, partIds);
+    const part = pairedPart(param, stagePartIds);
     if (part) paired.push([part, param]);
     else controls.sketch.push(param);
   }
@@ -40,8 +40,8 @@ export function panelKeys(lesson: Lesson, controls: Controls): string[] {
 
 export type ChangedFrom = 'panel' | 'card';
 
-export function followsChange(from: ChangedFrom, ownScroller: boolean): boolean {
-  return from === 'panel' || ownScroller;
+export function followsChange(from: ChangedFrom, codeHasOwnScroller: boolean): boolean {
+  return from === 'panel' || codeHasOwnScroller;
 }
 
 export function resetValues(lesson: Lesson, values: Values, keys: readonly string[]): Values {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beforeDot, covered, dotUnder, enterHull, growHull, hullOf, layoutCallouts, nearestOnRect, placeTags, shiftAside, tagSpots, shapeArea, showCallouts, untangle, type CalloutArea, type CalloutItem, type Point, type Rect } from './callouts';
+import { beforeDot, coveredArea, dotUnder, enterHull, growHull, hullOf, layoutCallouts, nearestOnRect, placeTags, shiftAside, tagSpots, shapeArea, showCallouts, untangle, type CalloutArea, type CalloutItem, type Point, type Rect } from './callouts';
 
 const AREA: CalloutArea = { width: 900, height: 700, margin: 10, blocked: [] };
 const CARD = { width: 200, height: 70 };
@@ -14,7 +14,7 @@ const overlaps = (a: Rect, b: Rect) =>
   Math.min(a.x + a.width, b.x + b.width) > Math.max(a.x, b.x) && Math.min(a.y + a.height, b.y + b.height) > Math.max(a.y, b.y);
 
 const BOARD: Rect = { x: 250, y: 220, width: 400, height: 260 };
-const EIGHT: CalloutItem[] = [
+const EIGHT_PARTS: CalloutItem[] = [
   item('led', 470, 300),
   item('mcu', 520, 400),
   item('usb', 270, 290),
@@ -27,27 +27,27 @@ const EIGHT: CalloutItem[] = [
 
 describe('이름표 자리 잡기', () => {
   it('받은 순서대로 하나씩 자리를 돌려줘요', () => {
-    const placed = layoutCallouts(EIGHT, AREA);
-    expect(placed.map((p) => p.id)).toEqual(EIGHT.map((i) => i.id));
+    const placed = layoutCallouts(EIGHT_PARTS, AREA);
+    expect(placed.map((p) => p.id)).toEqual(EIGHT_PARTS.map((i) => i.id));
   });
 
   it('같은 입력에는 늘 같은 자리가 나와요', () => {
-    expect(layoutCallouts(EIGHT, AREA)).toEqual(layoutCallouts([...EIGHT], AREA));
+    expect(layoutCallouts(EIGHT_PARTS, AREA)).toEqual(layoutCallouts([...EIGHT_PARTS], AREA));
   });
 
   it('이름표끼리 겹치지 않아요', () => {
-    const placed = layoutCallouts(EIGHT, AREA);
-    for (const a of EIGHT) {
-      for (const b of EIGHT) {
-        if (a.id < b.id) expect(overlaps(rectOf(EIGHT, placed, a.id), rectOf(EIGHT, placed, b.id)), `${a.id} × ${b.id}`).toBe(false);
+    const placed = layoutCallouts(EIGHT_PARTS, AREA);
+    for (const a of EIGHT_PARTS) {
+      for (const b of EIGHT_PARTS) {
+        if (a.id < b.id) expect(overlaps(rectOf(EIGHT_PARTS, placed, a.id), rectOf(EIGHT_PARTS, placed, b.id)), `${a.id} × ${b.id}`).toBe(false);
       }
     }
   });
 
   it('화면 밖으로 나가지 않아요', () => {
-    const placed = layoutCallouts(EIGHT, AREA);
-    for (const it of EIGHT) {
-      const r = rectOf(EIGHT, placed, it.id);
+    const placed = layoutCallouts(EIGHT_PARTS, AREA);
+    for (const it of EIGHT_PARTS) {
+      const r = rectOf(EIGHT_PARTS, placed, it.id);
       expect(r.x).toBeGreaterThanOrEqual(AREA.margin);
       expect(r.y).toBeGreaterThanOrEqual(AREA.margin);
       expect(r.x + r.width).toBeLessThanOrEqual(AREA.width - AREA.margin);
@@ -56,10 +56,10 @@ describe('이름표 자리 잡기', () => {
   });
 
   it('다른 점과 자기 점을 덮지 않아요', () => {
-    const placed = layoutCallouts(EIGHT, AREA);
-    for (const card of EIGHT) {
-      const r = rectOf(EIGHT, placed, card.id);
-      for (const dot of EIGHT) {
+    const placed = layoutCallouts(EIGHT_PARTS, AREA);
+    for (const card of EIGHT_PARTS) {
+      const r = rectOf(EIGHT_PARTS, placed, card.id);
+      for (const dot of EIGHT_PARTS) {
         const inside = dot.x > r.x && dot.x < r.x + r.width && dot.y > r.y && dot.y < r.y + r.height;
         expect(inside, `${card.id}의 이름표가 ${dot.id}의 점을 덮음`).toBe(false);
       }
@@ -94,7 +94,7 @@ describe('이름표 자리 잡기', () => {
     expect(overlaps(rectOf(items, placed, 'board'), backdrop)).toBe(true);
   });
 
-  it('가까이에 빈 자리가 있으면 큰 바탕 바깥에 놓아요', () => {
+  it('가까이에 빈 자리가 있으면 큰 바탕 바깥에 놓아요. 귀퉁이에 살짝 걸치는 것은 괜찮아요', () => {
     const backdrop: Rect = { x: 300, y: 200, width: 400, height: 300 };
     const items = [item('board', 330, 470, { body: backdrop, backdrop: true })];
     const placed = layoutCallouts(items, AREA);
@@ -106,12 +106,12 @@ describe('이름표 자리 잡기', () => {
   });
 
   it('점선이 다른 이름표 밑으로 지나가지 않아요', () => {
-    const placed = layoutCallouts(EIGHT, AREA);
-    for (const a of EIGHT) {
-      const from = nearestOnRect(rectOf(EIGHT, placed, a.id), a.x, a.y);
-      for (const b of EIGHT) {
+    const placed = layoutCallouts(EIGHT_PARTS, AREA);
+    for (const a of EIGHT_PARTS) {
+      const from = nearestOnRect(rectOf(EIGHT_PARTS, placed, a.id), a.x, a.y);
+      for (const b of EIGHT_PARTS) {
         if (a.id === b.id) continue;
-        const r = rectOf(EIGHT, placed, b.id);
+        const r = rectOf(EIGHT_PARTS, placed, b.id);
         for (let t = 0; t <= 1; t += 0.05) {
           const x = from.x + (a.x - from.x) * t;
           const y = from.y + (a.y - from.y) * t;
@@ -123,12 +123,12 @@ describe('이름표 자리 잡기', () => {
   });
 
   it('보드 위의 부분은 되도록 보드 바깥에 이름표를 둬요', () => {
-    const placed = layoutCallouts(EIGHT, AREA);
-    const outside = EIGHT.filter((it) => !overlaps(rectOf(EIGHT, placed, it.id), { ...BOARD, x: BOARD.x + 40, y: BOARD.y + 40, width: BOARD.width - 80, height: BOARD.height - 80 }));
+    const placed = layoutCallouts(EIGHT_PARTS, AREA);
+    const outside = EIGHT_PARTS.filter((it) => !overlaps(rectOf(EIGHT_PARTS, placed, it.id), { ...BOARD, x: BOARD.x + 40, y: BOARD.y + 40, width: BOARD.width - 80, height: BOARD.height - 80 }));
     expect(outside.length).toBeGreaterThanOrEqual(6);
   });
 
-  it('비스듬한 판의 빈 모서리에는 이름표를 놓을 수 있어요', () => {
+  it('비스듬한 판의 빈 모서리에는 이름표를 놓을 수 있어서, 점에서 멀리 달아나지 않아요', () => {
     const diamond: Point[] = [
       { x: 500, y: 200 },
       { x: 700, y: 350 },
@@ -137,7 +137,7 @@ describe('이름표 자리 잡기', () => {
     ];
     const items = [item('board', 330, 350, { body: diamond, backdrop: true })];
     const r = rectOf(items, layoutCallouts(items, AREA), 'board');
-    expect(covered(r, diamond)).toBeLessThan(r.width * r.height * 0.05);
+    expect(coveredArea(r, diamond)).toBeLessThan(r.width * r.height * 0.05);
     expect(Math.hypot(nearestOnRect(r, 330, 350).x - 330, nearestOnRect(r, 330, 350).y - 350)).toBeLessThan(120);
   });
 
@@ -158,10 +158,10 @@ describe('이름표 자리 잡기', () => {
   });
 
   it('다른 점 바로 옆에는 이름표를 두지 않아요 (그 점의 이름표처럼 보여요)', () => {
-    const placed = layoutCallouts(EIGHT, AREA);
-    for (const a of EIGHT) {
-      const r = rectOf(EIGHT, placed, a.id);
-      for (const b of EIGHT) {
+    const placed = layoutCallouts(EIGHT_PARTS, AREA);
+    for (const a of EIGHT_PARTS) {
+      const r = rectOf(EIGHT_PARTS, placed, a.id);
+      for (const b of EIGHT_PARTS) {
         if (a.id === b.id) continue;
         const gap = Math.hypot(nearestOnRect(r, b.x, b.y).x - b.x, nearestOnRect(r, b.x, b.y).y - b.y);
         expect(gap, `${a.id}의 이름표가 ${b.id}의 점에 붙음`).toBeGreaterThan(10);
@@ -182,7 +182,7 @@ describe('보여 줄 이름표 고르기', () => {
     const dx = (width - AREA.width) / 2;
     const dy = (height - AREA.height) / 2;
     const shift = (r: Rect): Rect => ({ ...r, x: r.x + dx, y: r.y + dy });
-    const items = EIGHT.map((it): CalloutItem => ({ ...it, x: it.x + dx, y: it.y + dy, body: shift(it.body as Rect), keepOff: shift(BOARD), yields: it.id === 'reset' }));
+    const items = EIGHT_PARTS.map((it): CalloutItem => ({ ...it, x: it.x + dx, y: it.y + dy, body: shift(it.body as Rect), keepOff: shift(BOARD), yields: it.id === 'reset' }));
     return { area: { ...AREA, width, height }, items, others: items.filter((it) => !it.yields) };
   };
 
@@ -191,10 +191,10 @@ describe('보여 줄 이름표 고르기', () => {
     expect(showCallouts(items, area)).toEqual(layoutCallouts(items, area));
   });
 
-  const onDot = (items: readonly CalloutItem[], shown: ReturnType<typeof showCallouts>) => {
+  const coveringYieldingDot = (items: readonly CalloutItem[], shown: ReturnType<typeof showCallouts>) => {
     const { x, y } = items.find((it) => it.yields)!;
     const dot: Rect = { x: x - 10, y: y - 10, width: 20, height: 20 };
-    return ids(shown.filter((spot) => covered(rectOf(items, shown, spot.id), dot) > 0));
+    return ids(shown.filter((spot) => coveredArea(rectOf(items, shown, spot.id), dot) > 0));
   };
 
   it('다른 이름표를 밀어내게 되면 양보하는 이름표만 빠져요. 보이는 이름표는 그것이 처음부터 없을 때와 같아요', () => {
@@ -210,7 +210,7 @@ describe('보여 줄 이름표 고르기', () => {
     const { area, items, others } = scene(620, 380);
     const dotsUnder = (shown: ReturnType<typeof showCallouts>) =>
       others.filter((dot) =>
-        shown.some((spot) => spot.id !== dot.id && covered(rectOf(items, shown, spot.id), { x: dot.x - 10, y: dot.y - 10, width: 20, height: 20 }) > 0),
+        shown.some((spot) => spot.id !== dot.id && coveredArea(rectOf(items, shown, spot.id), { x: dot.x - 10, y: dot.y - 10, width: 20, height: 20 }) > 0),
       ).map((dot) => dot.id);
     const stubborn = items.map((it) => ({ ...it, yields: false }));
     expect(ids(showCallouts(stubborn, area))).toEqual(ids(items));
@@ -224,11 +224,11 @@ describe('보여 줄 이름표 고르기', () => {
 
   it('양보해도 점은 남으니, 나머지는 그 점을 비켜서 놓아요', () => {
     const { area, items, others } = scene(820, 380);
-    expect(onDot(items, showCallouts(others, area))).toEqual(['power']);
+    expect(coveringYieldingDot(items, showCallouts(others, area))).toEqual(['power']);
 
     const shown = showCallouts(items, area);
     expect(ids(shown)).toEqual(ids(showCallouts(others, area)));
-    expect(onDot(items, shown)).toEqual([]);
+    expect(coveringYieldingDot(items, shown)).toEqual([]);
   });
 
   it('점을 비키느라 다른 이름표가 감춰지게 되면 비키지 않아요. 보이던 이름표가 먼저예요', () => {
@@ -290,15 +290,15 @@ describe('모양의 넓이', () => {
   });
 
   it('네모끼리 겹친 넓이', () => {
-    expect(covered(rect, { x: 50, y: 50, width: 100, height: 100 })).toBe(2_500);
-    expect(covered(rect, { x: 200, y: 0, width: 10, height: 10 })).toBe(0);
+    expect(coveredArea(rect, { x: 50, y: 50, width: 100, height: 100 })).toBe(2_500);
+    expect(coveredArea(rect, { x: 200, y: 0, width: 10, height: 10 })).toBe(0);
   });
 
-  it('네모와 다각형이 겹친 넓이', () => {
-    expect(covered(rect, diamond)).toBeCloseTo(5_000);
-    expect(covered({ x: 0, y: 0, width: 50, height: 100 }, diamond)).toBeCloseTo(2_500);
-    expect(covered({ x: 0, y: 0, width: 20, height: 20 }, diamond)).toBeCloseTo(0);
-    expect(covered(rect, [...diamond].reverse())).toBeCloseTo(5_000);
+  it('네모와 다각형이 겹친 넓이. 꼭짓점이 도는 방향과 상관없어요', () => {
+    expect(coveredArea(rect, diamond)).toBeCloseTo(5_000);
+    expect(coveredArea({ x: 0, y: 0, width: 50, height: 100 }, diamond)).toBeCloseTo(2_500);
+    expect(coveredArea({ x: 0, y: 0, width: 20, height: 20 }, diamond)).toBeCloseTo(0);
+    expect(coveredArea(rect, [...diamond].reverse())).toBeCloseTo(5_000);
   });
 
   it('점들을 둘러싸는 볼록한 다각형', () => {
@@ -383,7 +383,7 @@ describe('작은 부품의 둘레 선', () => {
     { x: 0, y: 10 },
   ];
 
-  it('어느 쪽으로나 같은 만큼 넓혀요', () => {
+  it('어느 쪽으로나 같은 만큼 넓히고, 귀퉁이는 둥글게 돌아가요', () => {
     const grown = growHull(square, 4);
     const xs = grown.map((p) => p.x);
     const ys = grown.map((p) => p.y);
@@ -406,20 +406,20 @@ describe('작은 부품의 둘레 선', () => {
 describe('선 위의 꼬리표 자리', () => {
   const TAG = { width: 40, height: 18 };
   const AREA = { width: 600, height: 400, margin: 8, blocked: [] as Rect[] };
-  const ALONG: Point[] = [300, 250, 350, 200, 400].map((x) => ({ x, y: 200 }));
+  const SPOTS_CENTER_FIRST: Point[] = [300, 250, 350, 200, 400].map((x) => ({ x, y: 200 }));
 
   it('막힌 곳이 없으면 첫 자리에 놓아요', () => {
-    expect(placeTags([{ ...TAG, spots: ALONG }], AREA)).toEqual([0]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST }], AREA)).toEqual([0]);
   });
 
   it('카드나 점이 덮인 자리는 건너뛰고 선을 따라 다음 자리로 옮겨요', () => {
     const card: Rect = { x: 270, y: 180, width: 70, height: 40 };
-    expect(placeTags([{ ...TAG, spots: ALONG }], { ...AREA, blocked: [card] })).toEqual([1]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST }], { ...AREA, blocked: [card] })).toEqual([1]);
   });
 
   it('먼저 놓은 꼬리표와 겹치지 않아요', () => {
-    const below = ALONG.map((p) => ({ x: p.x, y: p.y + 10 }));
-    expect(placeTags([{ ...TAG, spots: ALONG }, { ...TAG, spots: below }], AREA)).toEqual([0, 1]);
+    const below = SPOTS_CENTER_FIRST.map((p) => ({ x: p.x, y: p.y + 10 }));
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST }, { ...TAG, spots: below }], AREA)).toEqual([0, 1]);
   });
 
   it('3D 화면 밖으로 나가는 자리에는 놓지 않아요', () => {
@@ -429,65 +429,77 @@ describe('선 위의 꼬리표 자리', () => {
 
   it('놓을 자리가 없으면 그 꼬리표만 감춰요', () => {
     const wall: Rect = { x: 0, y: 150, width: 600, height: 100 };
-    const free = ALONG.map((p) => ({ x: p.x, y: 320 }));
-    expect(placeTags([{ ...TAG, spots: ALONG }, { ...TAG, spots: free }], { ...AREA, blocked: [wall] })).toEqual([null, 0]);
+    const free = SPOTS_CENTER_FIRST.map((p) => ({ x: p.x, y: 320 }));
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST }, { ...TAG, spots: free }], { ...AREA, blocked: [wall] })).toEqual([null, 0]);
   });
 
-  it('지금 자리가 비어 있으면 앞의 자리가 비어도 그대로 둬요', () => {
-    expect(placeTags([{ ...TAG, spots: ALONG, current: 3 }], AREA)).toEqual([3]);
+  it('지금 자리가 비어 있으면 앞의 자리가 비어도 그대로 두고, 막히면 처음부터 다시 골라요', () => {
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, current: 3 }], AREA)).toEqual([3]);
     const card: Rect = { x: 180, y: 180, width: 40, height: 40 };
-    expect(placeTags([{ ...TAG, spots: ALONG, current: 3 }], { ...AREA, blocked: [card] })).toEqual([0]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, current: 3 }], { ...AREA, blocked: [card] })).toEqual([0]);
   });
 
-  it('다른 점퍼선을 덮는 자리는 되도록 건너뛰어요: 두 선이 가까운 가운데가 아니라 벌어진 쪽에 놓아요', () => {
-    const other: Point[] = [
+  it('다른 점퍼선을 덮는 자리는 되도록 건너뛰어요: 두 선이 가까운 가운데가 아니라 벌어진 쪽에, 간격이 넓으면 더 벌어진 쪽에 놓아요', () => {
+    const divergingWire: Point[] = [
       { x: 200, y: 205 },
       { x: 300, y: 205 },
       { x: 350, y: 220 },
       { x: 400, y: 260 },
     ];
-    expect(placeTags([{ ...TAG, spots: ALONG, near: [other] }], { ...AREA, wireGap: 3 })).toEqual([2]);
-    expect(placeTags([{ ...TAG, spots: ALONG, near: [other] }], AREA)).toEqual([4]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, near: [divergingWire] }], { ...AREA, wireGap: 3 })).toEqual([2]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, near: [divergingWire] }], AREA)).toEqual([4]);
     const far: Point[] = [{ x: 0, y: 350 }, { x: 600, y: 350 }];
-    expect(placeTags([{ ...TAG, spots: ALONG, near: [far] }], AREA)).toEqual([0]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, near: [far] }], AREA)).toEqual([0]);
   });
 
   it('모든 자리가 다른 점퍼선을 덮으면 꼬리표를 감춰요(다른 선의 것으로 읽히지 않게)', () => {
     const along: Point[] = [{ x: 0, y: 205 }, { x: 600, y: 205 }];
-    expect(placeTags([{ ...TAG, spots: ALONG, near: [along] }], AREA)).toEqual([null]);
-    expect(placeTags([{ ...TAG, spots: ALONG, current: 3, near: [along] }], AREA)).toEqual([null]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, near: [along] }], AREA)).toEqual([null]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, current: 3, near: [along] }], AREA)).toEqual([null]);
   });
 
   it('카드에서 그 선으로 이어진 점선이 끝나는 자리를 덮지 않아요', () => {
     const leader: Point[] = [{ x: 300, y: 40 }, { x: 300, y: 196 }];
-    expect(placeTags([{ ...TAG, spots: ALONG, avoid: [leader] }], AREA)).toEqual([1]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, avoid: [leader] }], AREA)).toEqual([1]);
   });
 
-  it('시점이 움직이는 동안 지금 곳은 조금 너그럽게 봐요: 다른 선이 경계를 오가도 프레임마다 뛰지 않아요', () => {
-    const three: Point[] = [{ x: 300, y: 200 }, { x: 300, y: 220 }, { x: 300, y: 180 }];
-    const close: Point[] = [{ x: 0, y: 214 }, { x: 600, y: 214 }];
-    expect(shiftAside({ ...TAG, spots: three, current: 0, near: [close] }, 3, [], 6)).toBe(0);
-    expect(placeTags([{ ...TAG, spots: three, near: [close] }], { ...AREA, wireGap: 6 })).toEqual([2]);
-    const closer: Point[] = [{ x: 0, y: 212 }, { x: 600, y: 212 }];
-    expect(shiftAside({ ...TAG, spots: three, current: 0, near: [closer] }, 3, [], 6)).toBe(2);
+  it('시점이 움직이는 동안 지금 곳은 새로 고를 때보다 2px 너그럽게 봐요: 다른 선이 경계를 오가도 프레임마다 뛰지 않아요', () => {
+    const onBelowAbove: Point[] = [{ x: 300, y: 200 }, { x: 300, y: 220 }, { x: 300, y: 180 }];
+    const wire5pxBelow: Point[] = [{ x: 0, y: 214 }, { x: 600, y: 214 }];
+    expect(shiftAside({ ...TAG, spots: onBelowAbove, current: 0, near: [wire5pxBelow] }, 3, [], 6)).toBe(0);
+    expect(placeTags([{ ...TAG, spots: onBelowAbove, near: [wire5pxBelow] }], { ...AREA, wireGap: 6 })).toEqual([2]);
+    const wire3pxBelow: Point[] = [{ x: 0, y: 212 }, { x: 600, y: 212 }];
+    expect(shiftAside({ ...TAG, spots: onBelowAbove, current: 0, near: [wire3pxBelow] }, 3, [], 6)).toBe(2);
   });
 
-  it('시점이 움직이는 동안: 다른 점퍼선이 넘어오면 같은 자리의 다른 쪽으로 옮겨 앉아요', () => {
-    const three: Point[] = [{ x: 300, y: 200 }, { x: 300, y: 220 }, { x: 300, y: 180 }];
-    const below: Point[] = [{ x: 0, y: 212 }, { x: 600, y: 212 }];
-    const item = { ...TAG, spots: three, near: [below] };
-    expect(shiftAside({ ...item, current: 1 }, 3, [])).toBe(2);
-    expect(shiftAside({ ...item, current: 0 }, 3, [])).toBe(2);
-    expect(shiftAside({ ...item, current: 2 }, 3, [])).toBe(2);
-    expect(shiftAside({ ...item, current: 1 }, 3, [{ x: 280, y: 170, width: 40, height: 14 }])).toBeNull();
-    const across: Point[] = [{ x: 300, y: 0 }, { x: 300, y: 400 }];
-    expect(shiftAside({ ...item, current: 1, near: [across] }, 3, [])).toBeNull();
-    const far: Point[] = [{ x: 0, y: 300 }, { x: 600, y: 300 }];
-    expect(shiftAside({ ...item, current: 1, near: [far] }, 3, [])).toBe(1);
-    const six: Point[] = [...three, { x: 100, y: 200 }, { x: 100, y: 220 }, { x: 100, y: 180 }];
-    const under: Point[] = [{ x: 50, y: 212 }, { x: 150, y: 212 }];
-    expect(shiftAside({ ...TAG, spots: six, current: 4, near: [under] }, 3, [])).toBe(5);
-    expect(shiftAside({ ...TAG, spots: six, current: null }, 3, [])).toBeNull();
+  describe('시점이 움직이는 동안 다른 점퍼선이 넘어오면', () => {
+    const onBelowAbove: Point[] = [{ x: 300, y: 200 }, { x: 300, y: 220 }, { x: 300, y: 180 }];
+    const wire3pxBelow: Point[] = [{ x: 0, y: 212 }, { x: 600, y: 212 }];
+    const item = { ...TAG, spots: onBelowAbove, near: [wire3pxBelow] };
+
+    it('같은 자리의 다른 쪽으로 옮겨 앉고, 이미 괜찮은 곳이면 그대로 있어요', () => {
+      expect(shiftAside({ ...item, current: 1 }, 3, [])).toBe(2);
+      expect(shiftAside({ ...item, current: 0 }, 3, [])).toBe(2);
+      expect(shiftAside({ ...item, current: 2 }, 3, [])).toBe(2);
+    });
+
+    it('다른 꼬리표가 있거나 두 선이 엇갈려서 괜찮은 곳이 없으면 감춰요', () => {
+      expect(shiftAside({ ...item, current: 1 }, 3, [{ x: 280, y: 170, width: 40, height: 14 }])).toBeNull();
+      const across: Point[] = [{ x: 300, y: 0 }, { x: 300, y: 400 }];
+      expect(shiftAside({ ...item, current: 1, near: [across] }, 3, [])).toBeNull();
+    });
+
+    it('그 선이 멀어져도 지금 곳 그대로예요. 가운데로 돌아가지 않아요', () => {
+      const far: Point[] = [{ x: 0, y: 300 }, { x: 600, y: 300 }];
+      expect(shiftAside({ ...item, current: 1, near: [far] }, 3, [])).toBe(1);
+    });
+
+    it('다른 자리가 비어 있어도 같은 자리의 양옆을 먼저 봐요. 앉은 곳이 없으면 고르지 않아요', () => {
+      const twoPlaces: Point[] = [...onBelowAbove, { x: 100, y: 200 }, { x: 100, y: 220 }, { x: 100, y: 180 }];
+      const under: Point[] = [{ x: 50, y: 212 }, { x: 150, y: 212 }];
+      expect(shiftAside({ ...TAG, spots: twoPlaces, current: 4, near: [under] }, 3, [])).toBe(5);
+      expect(shiftAside({ ...TAG, spots: twoPlaces, current: null }, 3, [])).toBeNull();
+    });
   });
 
   it('시점이 움직이는 동안: 같은 자리가 모두 다른 선에 덮이면 화면에서 가장 가까운 괜찮은 곳으로 가요', () => {
@@ -502,13 +514,13 @@ describe('선 위의 꼬리표 자리', () => {
   });
 
   it('다른 점퍼선과의 거리(wireGap)는 확대하면 커져요: 가까운 선이 넓은 간격에서만 막아요', () => {
-    const line: Point[] = [{ x: 0, y: 215 }, { x: 600, y: 215 }];
-    expect(placeTags([{ ...TAG, spots: ALONG.slice(0, 1), near: [line] }], { ...AREA, wireGap: 3 })).toEqual([0]);
-    expect(placeTags([{ ...TAG, spots: ALONG.slice(0, 1), near: [line] }], { ...AREA, wireGap: 12 })).toEqual([null]);
-    expect(placeTags([{ ...TAG, spots: [ALONG[0], { x: 300, y: 100 }], near: [line] }], { ...AREA, wireGap: 12 })).toEqual([1]);
+    const wire6pxBelow: Point[] = [{ x: 0, y: 215 }, { x: 600, y: 215 }];
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST.slice(0, 1), near: [wire6pxBelow] }], { ...AREA, wireGap: 3 })).toEqual([0]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST.slice(0, 1), near: [wire6pxBelow] }], { ...AREA, wireGap: 12 })).toEqual([null]);
+    expect(placeTags([{ ...TAG, spots: [SPOTS_CENTER_FIRST[0], { x: 300, y: 100 }], near: [wire6pxBelow] }], { ...AREA, wireGap: 12 })).toEqual([1]);
   });
 
-  it('선 옆에 놓을 곳: 가로로 가는 선이면 위아래로, 세로로 가는 선이면 좌우로 꼬리표가 선에서 gap만큼 떨어져요', () => {
+  it('선 옆에 놓을 곳: 가로로 가는 선이면 위아래로, 세로로 가는 선이면 좌우로 꼬리표가 선에서 gap만큼 떨어져요. 선이 점처럼 짧게 보이면 선 위뿐이에요', () => {
     const size = { width: 40, height: 18 };
     const at = { x: 100, y: 100 };
     expect(tagSpots(at, { x: 90, y: 100 }, { x: 110, y: 100 }, size, 5)).toEqual([at, { x: 100, y: 114 }, { x: 100, y: 86 }]);
@@ -520,6 +532,6 @@ describe('선 위의 꼬리표 자리', () => {
 
   it('다른 점퍼선 때문에 지금 자리가 덮이면 다시 골라요', () => {
     const other: Point[] = [{ x: 380, y: 150 }, { x: 420, y: 250 }];
-    expect(placeTags([{ ...TAG, spots: ALONG, current: 4, near: [other] }], AREA)).toEqual([0]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, current: 4, near: [other] }], AREA)).toEqual([0]);
   });
 });

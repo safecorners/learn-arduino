@@ -15,7 +15,7 @@ export function returnButton({ by, focusInside, opened }: Closing): CodeButton |
   return by !== 'stage' && focusInside ? opened : null;
 }
 
-export interface ListItem {
+export interface SmallPartListItem {
   card: string;
   kind: string;
 }
@@ -24,7 +24,7 @@ export interface Inspecting {
   part: string;
   from?: CodeButton;
   nonce?: number;
-  back?: ListItem;
+  back?: SmallPartListItem;
   at?: string;
 }
 

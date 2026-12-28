@@ -10,7 +10,7 @@ const inText: Where = { focus: 'text', pageScrolls: false };
 const narrow: Where = { focus: 'none', pageScrolls: true };
 
 const letter = (ch: string) => ({ key: ch, code: `Key${ch.toUpperCase()}` });
-const NAVIGATION = [' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home'];
+const SCROLL_KEYS = [' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home'];
 
 describe('단축키: 수업 옮기기', () => {
   it('[는 이전 수업, ]는 다음 수업이에요', () => {
@@ -26,7 +26,7 @@ describe('단축키: 수업 옮기기', () => {
     expect(shortcutOf({ key: ']' }, onControl)).toEqual({ type: 'lesson', step: 1 });
   });
 
-  it('[ 와 ]를 AltGr이나 Option과 함께 쳐야 하는 자판에서도 들어요', () => {
+  it('[ 와 ]를 AltGr(윈도우에서는 Ctrl+Alt)이나 Option과 함께 쳐야 하는 자판에서도 들어요. Ctrl만이나 ⌘와 함께면 브라우저의 것이에요', () => {
     expect(shortcutOf({ key: '[', code: 'Digit8', ctrlKey: true, altKey: true }, free)).toEqual({ type: 'lesson', step: -1 });
     expect(shortcutOf({ key: ']', code: 'Digit6', altKey: true }, free)).toEqual({ type: 'lesson', step: 1 });
     expect(shortcutOf({ key: '[', code: 'BracketLeft', ctrlKey: true, altKey: true }, free)).toEqual({ type: 'lesson', step: -1 });
@@ -75,7 +75,7 @@ describe('단축키: 3D 시점', () => {
     expect(shortcutOf({ key: 'Process', code: 'KeyR' }, free)).toEqual({ type: 'reset' });
   });
 
-  it('자판 배열이 달라도 한 동작에 글쇠는 하나예요: 자리가 있으면 찍힌 글자는 보지 않아요', () => {
+  it('자판 배열이 달라도(AZERTY) 한 동작에 글쇠는 하나예요: 자리가 있으면 찍힌 글자는 보지 않아요', () => {
     expect(shortcutOf({ key: 'w', code: 'KeyZ' }, free)).toBeNull();
     expect(shortcutOf({ key: 'z', code: 'KeyW' }, free)).toEqual({ type: 'steer', axis: 'y', sign: 1 });
   });
@@ -135,11 +135,11 @@ describe('단축키가 양보하는 곳', () => {
   });
 
   it('조절기에 초점이 있으면 Space, 방향키, Home은 그 조절기의 키예요', () => {
-    for (const key of NAVIGATION) expect(shortcutOf({ key }, onControl), key).toBeNull();
+    for (const key of SCROLL_KEYS) expect(shortcutOf({ key }, onControl), key).toBeNull();
   });
 
   it('스크롤되는 영역(수업 패널, 실행 기록)에서는 Space, 방향키, Home이 그 영역을 스크롤해요', () => {
-    for (const key of NAVIGATION) expect(shortcutOf({ key }, inScroller), key).toBeNull();
+    for (const key of SCROLL_KEYS) expect(shortcutOf({ key }, inScroller), key).toBeNull();
   });
 
   it('조절기나 스크롤되는 영역에 초점이 있어도 글자와 기호 키는 들어요', () => {
@@ -152,7 +152,7 @@ describe('단축키가 양보하는 곳', () => {
   });
 
   it('페이지가 스크롤되는 좁은 배치에서는 방향키, Space, Home을 페이지 스크롤에 맡겨요', () => {
-    for (const key of NAVIGATION) expect(shortcutOf({ key }, narrow), key).toBeNull();
+    for (const key of SCROLL_KEYS) expect(shortcutOf({ key }, narrow), key).toBeNull();
   });
 
   it('좁은 배치에서도 글자 키와 기호 키는 들어요', () => {
@@ -163,7 +163,7 @@ describe('단축키가 양보하는 곳', () => {
   });
 
   it('Shift와 함께 누른 방향키, Home, Space는 고른 글을 넓히거나 위로 스크롤하는 키예요', () => {
-    for (const key of NAVIGATION) expect(shortcutOf({ key, shiftKey: true }, free), key).toBeNull();
+    for (const key of SCROLL_KEYS) expect(shortcutOf({ key, shiftKey: true }, free), key).toBeNull();
   });
 
   it('그 밖의 키는 단축키가 아니에요', () => {
@@ -276,7 +276,7 @@ describe('단축키를 한곳에서 듣고 나눠 주기', () => {
     expect(got).toEqual(['run', 'lesson 1']);
   });
 
-  it('받는 쪽이 없는 단축키와 단축키가 아닌 키는 건드리지 않아요', () => {
+  it('받는 쪽이 없는 단축키(스케치가 없는 수업의 Space, 점퍼선이 없는 화면의 F)와 단축키가 아닌 키는 건드리지 않아요', () => {
     const { hub, press } = fakeWindow();
     hub.on('lesson', () => {});
     expect(press({ key: ' ' }).defaultPrevented).toBe(false);

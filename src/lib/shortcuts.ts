@@ -27,7 +27,7 @@ export const NARROW_QUERY = '(max-width: 1100px)';
 
 const steer = (axis: SteerAxis, sign: -1 | 1): Shortcut => ({ type: 'steer', axis, sign });
 
-const LETTERS: Record<string, Shortcut> = {
+const SHORTCUTS_BY_KEY_POSITION: Record<string, Shortcut> = {
   KeyW: steer('y', 1),
   KeyS: steer('y', -1),
   KeyA: steer('x', -1),
@@ -38,7 +38,7 @@ const LETTERS: Record<string, Shortcut> = {
   KeyF: { type: 'flow' },
 };
 
-const SYMBOLS: Record<string, Shortcut> = {
+const SHORTCUTS_BY_TYPED_CHARACTER: Record<string, Shortcut> = {
   '[': { type: 'lesson', step: -1 },
   ']': { type: 'lesson', step: 1 },
   '+': steer('zoom', 1),
@@ -46,7 +46,7 @@ const SYMBOLS: Record<string, Shortcut> = {
   '-': steer('zoom', -1),
 };
 
-const NAVIGATION: Record<string, Shortcut> = {
+const SHORTCUTS_ON_SCROLL_KEYS: Record<string, Shortcut> = {
   ArrowUp: steer('y', 1),
   ArrowDown: steer('y', -1),
   ArrowLeft: steer('x', -1),
@@ -58,21 +58,25 @@ const NAVIGATION: Record<string, Shortcut> = {
 export function shortcutOf(input: KeyInput, where: Where): Shortcut | null {
   if (where.focus === 'text') return null;
   if (input.metaKey) return null;
-  const bracket = input.key === '[' || input.key === ']';
-  if ((input.ctrlKey || input.altKey) && !(bracket && input.altKey)) return null;
+  const bracketTypedWithAlt = (input.key === '[' || input.key === ']') && input.altKey;
+  if ((input.ctrlKey || input.altKey) && !bracketTypedWithAlt) return null;
 
-  const letter = input.code ? LETTERS[input.code] : input.key.length === 1 ? LETTERS[`Key${input.key.toUpperCase()}`] : undefined;
+  const letter = input.code
+    ? SHORTCUTS_BY_KEY_POSITION[input.code]
+    : input.key.length === 1
+      ? SHORTCUTS_BY_KEY_POSITION[`Key${input.key.toUpperCase()}`]
+      : undefined;
   if (letter) return letter;
   if (input.code === 'NumpadAdd') return steer('zoom', 1);
   if (input.code === 'NumpadSubtract') return steer('zoom', -1);
-  const symbol = SYMBOLS[input.key];
+  const symbol = SHORTCUTS_BY_TYPED_CHARACTER[input.key];
   if (symbol) return symbol;
 
-  const navigation = NAVIGATION[input.key === 'Spacebar' ? ' ' : input.key];
-  if (!navigation) return null;
+  const onScrollKey = SHORTCUTS_ON_SCROLL_KEYS[input.key === 'Spacebar' ? ' ' : input.key];
+  if (!onScrollKey) return null;
   if (input.shiftKey) return null;
   if (where.focus !== 'none' || where.pageScrolls) return null;
-  return navigation;
+  return onScrollKey;
 }
 
 export function steerOf(held: Iterable<{ axis: SteerAxis; sign: number }>): Record<SteerAxis, number> | null {
@@ -92,7 +96,7 @@ export interface FocusTarget {
   parentElement?: FocusTarget | null;
 }
 
-const INPUT_CONTROLS = new Set(['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file', 'image']);
+const NON_TEXT_INPUT_TYPES = new Set(['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file', 'image']);
 const CONTROL_ROLES = new Set(['button', 'link', 'tab', 'slider', 'separator', 'checkbox', 'radio', 'switch', 'menuitem', 'option']);
 
 export function focusOf(target: unknown): Exclude<Focus, 'scroll'> {
@@ -103,7 +107,7 @@ export function focusOf(target: unknown): Exclude<Focus, 'scroll'> {
     if (!tag) break;
     if (el.isContentEditable) return 'text';
     if (tag === 'textarea' || tag === 'select') return 'text';
-    if (tag === 'input') return INPUT_CONTROLS.has((el.type ?? 'text').toLowerCase()) ? 'control' : 'text';
+    if (tag === 'input') return NON_TEXT_INPUT_TYPES.has((el.type ?? 'text').toLowerCase()) ? 'control' : 'text';
     const role = el.getAttribute?.('role') ?? '';
     if (tag === 'button' || tag === 'summary' || (tag === 'a' && el.getAttribute?.('href') != null) || CONTROL_ROLES.has(role)) {
       found = 'control';
@@ -150,7 +154,7 @@ export function createShortcutHub(source: KeySource, where: (event: KeyboardEven
   };
 }
 
-let pressed: EventTarget | null = null;
+let lastPressed: EventTarget | null = null;
 
 function inScroller(node: unknown, axis: 'x' | 'y'): boolean {
   let el = node instanceof Element ? node : null;
@@ -167,11 +171,13 @@ export function whereOf(event: { target: unknown; key: string }): Where {
   const { target } = event;
   const focus = focusOf(target);
   const key = event.key === 'Spacebar' ? ' ' : event.key;
-  if (focus !== 'none' || !(key in NAVIGATION)) return { focus, pageScrolls: false };
+  const keyMayScroll = focus === 'none' && key in SHORTCUTS_ON_SCROLL_KEYS;
+  if (!keyMayScroll) return { focus, pageScrolls: false };
 
-  const nowhere = !(target instanceof Element) || target === document.body || target === document.documentElement;
-  const from = nowhere ? (pressed instanceof Element && pressed.isConnected ? pressed : null) : target;
-  if (inScroller(from, key === 'ArrowLeft' || key === 'ArrowRight' ? 'x' : 'y')) return { focus: 'scroll', pageScrolls: false };
+  const nothingFocused = !(target instanceof Element) || target === document.body || target === document.documentElement;
+  const scrollOrigin = nothingFocused ? (lastPressed instanceof Element && lastPressed.isConnected ? lastPressed : null) : target;
+  const scrollAxis = key === 'ArrowLeft' || key === 'ArrowRight' ? 'x' : 'y';
+  if (inScroller(scrollOrigin, scrollAxis)) return { focus: 'scroll', pageScrolls: false };
   const root = document.scrollingElement ?? document.documentElement;
   return { focus, pageScrolls: window.matchMedia(NARROW_QUERY).matches && root.scrollHeight > root.clientHeight };
 }
@@ -181,7 +187,7 @@ let hub: ReturnType<typeof createShortcutHub> | undefined;
 export function onShortcut<T extends Shortcut['type']>(type: T, handler: ShortcutHandler<T>): () => void {
   if (!hub) {
     hub = createShortcutHub(window, whereOf);
-    document.addEventListener('pointerdown', (event) => void (pressed = event.target), true);
+    document.addEventListener('pointerdown', (event) => void (lastPressed = event.target), true);
   }
   return hub.on(type, handler);
 }

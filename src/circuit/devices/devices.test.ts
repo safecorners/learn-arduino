@@ -14,13 +14,12 @@ function env() {
 describe('led', () => {
   const spec = led({ pin: 'D13' });
 
-  it('브레드보드 보기: 핀 → LED → 220Ω 저항 → GND로 이어요', () => {
+  it('브레드보드 보기: 핀 → LED → 220Ω 저항 → GND로 이어요. 보드 뒤쪽의 디지털 핀이라 위쪽 절반에 꽂아요', () => {
     const plan = planWiring({ led: spec }, 'breadboard');
     expect(plan.wires.map((w) => [w.lead, w.pin, w.colorName, w.to])).toEqual([
       ['led.led', 'D13', '주황', 'LED 긴 다리 (+)'],
       ['led.gnd', 'GND.1', '검정', '저항 → LED 짧은 다리 (−)'],
     ]);
-    // 13번 핀은 보드 뒤쪽 줄에 있어서 브레드보드의 위쪽 절반에 꽂아요.
     expect(plan.wires.map((w) => w.hole)).toEqual([
       { col: 10, row: 'a' },
       { col: 15, row: 'a' },
@@ -58,14 +57,13 @@ describe('led', () => {
 });
 
 describe('trafficLight', () => {
-  it('모듈 보기: 이은 불빛과 GND를 모듈의 머리핀에 꽂아요', () => {
+  it('모듈 보기: 이은 불빛과 GND를 모듈의 머리핀에 꽂아요. 신호선의 색은 불빛마다 달라요', () => {
     const wires = (pins: Parameters<typeof trafficLight>[0]) =>
       planWiring({ lamp: trafficLight(pins) }, 'module').wires.map((w) => [w.lead, w.pin, w.colorName, w.to, w.hole]);
     expect(wires({ r: 'D11' })).toEqual([
       ['lamp.r', 'D11', '주황', '신호등 R', undefined],
       ['lamp.gnd', 'GND.1', '검정', '신호등 GND', undefined],
     ]);
-    // 신호선의 색은 불빛마다 달라요.
     expect(wires({ y: 'D12' })[0]).toEqual(['lamp.y', 'D12', '노랑', '신호등 Y', undefined]);
     expect(wires({ g: 'D13' })[0]).toEqual(['lamp.g', 'D13', '초록', '신호등 G', undefined]);
   });
@@ -78,14 +76,13 @@ describe('trafficLight', () => {
     ]);
   });
 
-  it('브레드보드 보기: 5V → 220Ω 저항 → LED → GND', () => {
+  it('브레드보드 보기: 5V → 220Ω 저항 → LED → GND로 이어요. 보드 앞쪽의 전원 핀이라 아래쪽 절반에 꽂아요', () => {
     const spec = trafficLight({ r: '5V' }, { series: 'anode', at: 5 });
     const plan = planWiring({ lamp: spec }, 'breadboard');
     expect(plan.wires.map((w) => [w.lead, w.pin, w.to])).toEqual([
       ['lamp.r', '5V', '저항 → LED 긴 다리 (+)'],
       ['lamp.gnd', 'GND.2', 'LED 짧은 다리 (−)'],
     ]);
-    // 전원 핀은 보드 앞쪽 줄에 있어서 브레드보드의 아래쪽 절반에 꽂아요.
     expect(plan.wires.map((w) => w.hole)).toEqual([
       { col: 5, row: 'j' },
       { col: 10, row: 'j' },

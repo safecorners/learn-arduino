@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 
-/** 누르면 getText()의 글자를 클립보드에 복사하고, 잠깐 결과를 보여 줘요. */
 export function CopyButton({ getText }: { getText(): string }) {
   const [label, setLabel] = useState('복사');
 

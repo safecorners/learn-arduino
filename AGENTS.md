@@ -18,7 +18,7 @@
 - `src/sim/`: 실행 상태 머신, 가상 시계, 스케치를 옮겨 쓰는 도우미.
 - `src/scene/`: three.js 장면. 보드, 부품, 카메라, 가리키기.
 - `src/lib/`: 화면과 수업을 잇는 함수와 작은 저장소(진도, 카드 자리, 단축키, localStorage).
-- `scripts/`: 생성 스크립트 둘. `vendor/arduino-uno-r3/`: 보드 설계 파일(CC BY-SA 4.0).
+- `scripts/`: 생성 스크립트 둘과 주석 검사(`comments.mjs`). `vendor/arduino-uno-r3/`: 보드 설계 파일(CC BY-SA 4.0).
 - `docs/10days-arduino/`: 원본 수업 문서. `docs/TASKS.md`: 작업 현황과 순서.
 - `src/scene`, `src/sim`, `src/lessons`, `src/circuit`은 React를 import하지 않습니다.
 - React를 쓰는 곳은 `components`, `app`, 그리고 `lib`의 `store.ts`와 `persist.ts`뿐입니다.
@@ -27,7 +27,8 @@
 ## 지켜야 할 것
 
 **항상**
-- 화면에 보이는 글과 코드 주석은 한국어 해요체로 씁니다.
+- 화면에 보이는 글과 테스트 제목은 한국어 해요체로 씁니다.
+- 코드에 주석을 쓰지 않습니다. 설명은 이름, 타입, 테스트 제목에 담습니다. 테스트가 확인하고, `node scripts/comments.mjs`가 남은 주석을 보여 줍니다. 스케치 템플릿 안의 주석은 원본의 글자라서 그대로 둡니다.
 - 스케치는 원본(`docs/10days-arduino/`) 그대로 옮깁니다. 기본값을 채운 코드가 원본 `.ino`와 글자 하나까지 같아야 하고, 테스트가 이것을 확인합니다.
 - 원본에 없는 단계인 `board`(보드 알아보기)만 새로 쓴 스케치를 갖습니다.
 - "복사" 버튼은 실제 보드에 올릴 수 있는 스케치를 줍니다.

@@ -11,19 +11,12 @@ type TabId = 'overview' | 'checks';
 
 interface LessonInfoProps {
   lesson: Lesson;
-  /** 제목 위의 작은 글: 묶음의 이름 (예: "1일차") */
-  kicker: string;
-  /** 번호를 붙인 수업 제목 */
-  heading: string;
-  /** 이 브라우저에서 스케치를 실행할 수 있는지. 실행할 수 없으면 확인만으로 끝나요. */
+  unitName: string;
+  numberedTitle: string;
   canRun: boolean;
 }
 
-/**
- * 수업 제목과 설명. "개요 | 확인" 탭으로 나눠 보여 줘요. 배선은 3D 화면의 이름표가 보여 줘요.
- * 넓은 배치에서는 패널의 위 구역이고, 길면 여기만 스크롤해요. 키보드로는 탭에 초점을 두고 ↓, PageDown, End로 내려요.
- */
-export function LessonInfo({ lesson, kicker, heading, canRun }: LessonInfoProps) {
+export function LessonInfo({ lesson, unitName, numberedTitle, canRun }: LessonInfoProps) {
   const [tab, setTab] = useState<TabId>('overview');
   const buttons = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
   const checks = usePersistent(savedChecks);
@@ -62,10 +55,10 @@ export function LessonInfo({ lesson, kicker, heading, canRun }: LessonInfoProps)
   return (
     <section className="lesson-info" aria-labelledby="lesson-title">
       <p className="kicker" id="lesson-kicker">
-        <span>{kicker}</span>
+        <span>{unitName}</span>
         {lesson.tag ? <span className="tag">{lesson.tag}</span> : null}
       </p>
-      <h2 id="lesson-title">{heading}</h2>
+      <h2 id="lesson-title">{numberedTitle}</h2>
       <div className="tabs" role="tablist" aria-label="수업 정보" id="info-tabs" onKeyDown={onKeyDown}>
         {tabs.map((t) => (
           <button

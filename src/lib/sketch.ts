@@ -12,15 +12,12 @@ const PLACEHOLDER = /\{\{(\w+)\}\}/g;
 const TOKEN = /(\/\/.*$)|("(?:[^"\\]|\\.)*")|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*(?:\.\w+)?)(\s*\()?/g;
 
 export type TokenKind = 'keyword' | 'const' | 'fn' | 'id' | 'number' | 'string' | 'comment';
-/** kind가 없으면 색을 입히지 않는 글자(공백, 기호)예요. */
 export interface Token {
   kind?: TokenKind;
   text: string;
 }
-/** 코드 한 줄은 색을 입힌 코드 조각과 값({{key}} 자리)으로 이루어져요. comment: 주석 안에 있는 값 */
 export type Part = { type: 'code'; tokens: Token[] } | { type: 'param'; key: string; comment: boolean };
 export interface SketchLine {
-  /** {{key}}가 그대로 들어 있는 원래 줄 */
   raw: string;
   parts: Part[];
 }
@@ -47,45 +44,39 @@ function tokenize(text: string): Token[] {
   return tokens;
 }
 
-/** 실험 값에 수업이 만든 값(derive)을 더한, 코드 템플릿에 채울 값 */
 export function templateValues(lesson: Lesson, values: Values): Values {
   return lesson.derive ? { ...values, ...lesson.derive(values) } : values;
 }
 
-/** 코드 템플릿을 줄과 조각으로 나눠요. */
 export function parseSketch(source: string): SketchLine[] {
   return source.split('\n').map((raw) => {
     const parts: Part[] = [];
-    // 주석(//)이 시작되면 그 줄의 나머지는 값 자리 뒤에 오는 글자까지 모두 주석이에요.
-    let comment = false;
+    let insideComment = false;
     const code = (text: string) => {
       if (!text) return;
-      const tokens: Token[] = comment ? [{ kind: 'comment', text }] : tokenize(text);
-      comment ||= tokens.some((token) => token.kind === 'comment');
+      const tokens: Token[] = insideComment ? [{ kind: 'comment', text }] : tokenize(text);
+      insideComment ||= tokens.some((token) => token.kind === 'comment');
       parts.push({ type: 'code', tokens });
     };
     let last = 0;
     for (const m of raw.matchAll(PLACEHOLDER)) {
       code(raw.slice(last, m.index));
       last = m.index + m[0].length;
-      parts.push({ type: 'param', key: m[1], comment });
+      parts.push({ type: 'param', key: m[1], comment: insideComment });
     }
     code(raw.slice(last));
     return { raw, parts };
   });
 }
 
-/** 줄의 {{key}} 자리에 값을 채운 글자. 실행 줄을 찾거나 바뀐 줄을 가릴 때 써요. */
-export function fill(raw: string, values: Values): string {
-  return raw.replace(PLACEHOLDER, (_, key: string) => String(values[key] ?? ''));
+export function fill(template: string, values: Values): string {
+  return template.replace(PLACEHOLDER, (_, key: string) => String(values[key] ?? ''));
 }
 
-/** 값을 모두 채운, 실제 보드에 올릴 수 있는 코드. 스케치 없는 수업은 빈 글자예요. */
 export function sketchSource(lesson: Lesson, values: Values): string {
   return fill(lesson.code ?? '', templateValues(lesson, values));
 }
 
-/** 값을 모두 채운 코드를 줄 단위로. 스케치 없는 수업은 줄이 없어요. */
 export function sketchLines(lesson: Lesson, values: Values): string[] {
   return lesson.code === undefined ? [] : sketchSource(lesson, values).split('\n');
 }

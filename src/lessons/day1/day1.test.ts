@@ -11,6 +11,8 @@ import { blink } from './blink';
 import { circuit } from './circuit';
 import { meet } from './meet';
 
+type PinChange = [ms: number, level: number];
+
 describe('circuit: 전기가 흐르는 길 만들기', () => {
   function build(view: CircuitView) {
     const state = { power: true, unplugged: new Set<string>() };
@@ -24,7 +26,7 @@ describe('circuit: 전기가 흐르는 길 만들기', () => {
     return { state, lamp, set };
   }
 
-  it('스케치가 없고, 브레드보드 보기로 열려요', () => {
+  it('스케치가 없고, 원본의 첫 배선처럼 낱개 LED를 쓰는 브레드보드 보기로 열려요', () => {
     expect(circuit.code).toBeUndefined();
     expect(resolveView(circuit, null)).toBe('breadboard');
     expect(viewsOf(circuit).map((view) => viewLabel(circuit, view))).toEqual(['모듈', '브레드보드']);
@@ -48,12 +50,11 @@ describe('circuit: 전기가 흐르는 길 만들기', () => {
   it.each([
     ['vcc', 'lamp.r'],
     ['gnd', 'lamp.gnd'],
-  ])('연결을 풀면(%s) 그 선이 빠지고 LED가 꺼져요', (cut, lead) => {
+  ])('연결을 풀면(%s) 그 선이 빠지고 LED가 꺼져요. 다시 이으면 켜져요', (cut, lead) => {
     const { state, lamp, set } = build('breadboard');
     set({ power: true, cut });
     expect([...state.unplugged]).toEqual([lead]);
     expect(lamp.r.level).toBe(0);
-    // 다시 이으면 켜져요.
     set({ power: true, cut: 'none' });
     expect(state.unplugged.size).toBe(0);
     expect(lamp.r.level).toBe(1);
@@ -94,40 +95,36 @@ describe('meet: 내 첫 코드 업로드하기', () => {
     expect(wiringOf(meet, undefined)).toBeUndefined();
   });
 
-  /** 수업의 동작만 만들어 화면처럼 프레임마다 돌려요. meet은 3D 부품을 만들지 않아서 장면 없이 돌아가요. */
   function mount(values: Values = {}) {
     const rig = meet.mount({ stage: {} as Stage, values: { ...defaults(meet), ...values } });
     const rec = recordIO();
-    /** 13번 핀이 바뀐 때: [실행한 뒤 흐른 시간(ms), HIGH면 1] */
-    const at: [number, number][] = [];
-    let now = 5000; // 화면이 주는 시각처럼 0이 아닌 값에서 시작해요.
-    let t = 0;
+    const pinChanges: PinChange[] = [];
+    let pageNow = 5000;
+    let elapsed = 0;
     let seen = 0;
-    /** 프레임 간격(ms)마다 한 프레임씩 돌려요. 화면처럼 now는 간격을 더해 가고 dt는 그 간격이에요. */
     const frames = (...gaps: number[]) => {
       for (const gap of gaps) {
-        now += gap;
-        t += gap;
-        rig.update(now, gap);
-        for (const pin of rec.pins.slice(seen)) at.push([Math.round(t * 100) / 100, pin.level]);
+        pageNow += gap;
+        elapsed += gap;
+        rig.update(pageNow, gap);
+        for (const pin of rec.pins.slice(seen)) pinChanges.push([Math.round(elapsed * 100) / 100, pin.level]);
         seen = rec.pins.length;
       }
     };
     const start = () => {
-      t = 0;
-      at.length = 0;
+      elapsed = 0;
+      pinChanges.length = 0;
       rig.start(rec.io);
     };
     start();
-    return { rig, rec, at, frames, start };
+    return { rig, rec, pinChanges, frames, start };
   }
-  /** 10ms 프레임 count개. 첫 프레임은 실행한 바로 그때(0ms)예요. */
-  const steady = (count: number) => [0, ...Array<number>(count - 1).fill(10)];
+  const tenMsGaps = (frameCount: number) => [0, ...Array<number>(frameCount - 1).fill(10)];
 
   it('13번 핀이 간격마다 켜지고 꺼지기를 되풀이해요', () => {
-    const { at, rec, frames } = mount();
-    frames(...steady(211));
-    expect(at).toEqual([
+    const { pinChanges, rec, frames } = mount();
+    frames(...tenMsGaps(211));
+    expect(pinChanges).toEqual([
       [0, 1],
       [1000, 0],
       [2000, 1],
@@ -136,23 +133,18 @@ describe('meet: 내 첫 코드 업로드하기', () => {
     expect(rec.logs).toEqual(['LED_BUILTIN(13) → HIGH', 'LED_BUILTIN(13) → LOW', 'LED_BUILTIN(13) → HIGH']);
   });
 
-  it('프레임이 늦어도 다음 깜빡임이 밀리지 않아요', () => {
-    const { at, frames } = mount({ interval: 100 });
+  it('프레임이 60ms 늦어도 다음 깜빡임이 밀리지 않아요 (켜진 뒤 200ms가 지난 첫 프레임에 다시 켜져요)', () => {
+    const { pinChanges, frames } = mount({ interval: 100 });
     frames(16.67, 60, 100, 60);
-    expect(at).toEqual([
-      // 1번째 프레임에 켜져요.
+    expect(pinChanges).toEqual([
       [16.67, 1],
-      // 100ms 뒤의 첫 프레임인 3번째 프레임이에요(켜진 뒤 160ms). 이 프레임은 60ms 늦었어요.
       [176.67, 0],
-      // 스케치대로면 켜진 뒤 200ms에 다시 켜지니, 4번째 프레임(220ms)에 켜져야 해요.
-      // 늦은 프레임에서 100ms를 다시 재면 260ms를 기다려서 이 프레임에 켜지지 않아요.
       [236.67, 1],
     ]);
   });
 
-  it('프레임이 느려도 긴 시간 동안 밀려 쌓이지 않아요', () => {
+  it('프레임이 느려도 긴 시간 동안 밀려 쌓이지 않아요 (60ms 프레임으로 6초 동안 60번쯤 바뀌어요. 밀리면 50번이에요)', () => {
     const { rec, frames } = mount({ interval: 100 });
-    // 60ms 프레임 100개(6초)예요. 100ms마다 바뀌면 60번쯤 바뀌어요. 프레임마다 밀리면 120ms마다 바뀌어 50번이에요.
     frames(...Array<number>(100).fill(60));
     expect(rec.pins.length).toBeGreaterThanOrEqual(59);
     expect(rec.pins.length).toBeLessThanOrEqual(61);
@@ -168,23 +160,22 @@ describe('meet: 내 첫 코드 업로드하기', () => {
     again.rig.stop();
     again.start();
     again.frames(...gaps);
-    expect(again.at).toEqual(fresh.at);
-    expect(again.at.length).toBeGreaterThan(3);
+    expect(again.pinChanges).toEqual(fresh.pinChanges);
+    expect(again.pinChanges.length).toBeGreaterThan(3);
   });
 
   it('멈춘 뒤에는 핀이 바뀌지 않아요', () => {
     const { rig, rec, frames } = mount({ interval: 100 });
-    frames(...steady(16));
+    frames(...tenMsGaps(16));
     const before = { pins: rec.pins.length, logs: rec.logs.length, lines: rec.lines.length };
     rig.stop();
     frames(...Array<number>(50).fill(10));
     expect({ pins: rec.pins.length, logs: rec.logs.length, lines: rec.lines.length }).toEqual(before);
   });
 
-  it('실행한 줄을 스케치 순서대로 강조해요', () => {
+  it('실행한 줄을 스케치 순서대로 강조해요 (setup()의 pinMode 줄은 빼요)', () => {
     const { rec, frames } = mount();
-    frames(...steady(116));
-    // setup()의 pinMode 줄은 강조하지 않아요.
+    frames(...tenMsGaps(116));
     expect(rec.lines.map(({ snippet, nth }) => `${snippet}#${nth}`)).toEqual([
       'digitalWrite(LED_BUILTIN, HIGH)#0',
       'delay(#0',
@@ -194,7 +185,6 @@ describe('meet: 내 첫 코드 업로드하기', () => {
   });
 
   it('digitalWrite 줄을 잠깐 보여 준 뒤 delay 줄로 넘어가요 (간격의 절반, 길어도 120ms)', () => {
-    /** delay 줄을 처음 강조한 때(ms) */
     const delayShownAt = (interval: number) => {
       const { rec, frames } = mount({ interval });
       for (let t = 0; t <= 300; t += 10) {
@@ -208,12 +198,11 @@ describe('meet: 내 첫 코드 업로드하기', () => {
   });
 
   it('실행 중에 간격을 바꾸면 다음 delay부터 새 간격이에요', () => {
-    const { rig, at, frames } = mount({ interval: 100 });
+    const { rig, pinChanges, frames } = mount({ interval: 100 });
     frames(0, 10);
     rig.setValues({ ...defaults(meet), interval: 300 });
     frames(...Array<number>(48).fill(10));
-    // 처음 delay는 100ms 그대로이고, 그다음 delay가 300ms예요.
-    expect(at).toEqual([
+    expect(pinChanges).toEqual([
       [0, 1],
       [100, 0],
       [400, 1],
@@ -222,26 +211,24 @@ describe('meet: 내 첫 코드 업로드하기', () => {
 });
 
 describe('blink: 깜빡이는 속도 바꾸기', () => {
-  /** 가상 시간으로 돌리며 13번 핀이 바뀐 시각을 적어요. */
   function run(values: Values, ms: number, view: CircuitView = 'module') {
     const runtime = createRuntime(blink, view, {});
     const rec = recordIO();
-    const at: [number, number][] = [];
+    const pinChanges: PinChange[] = [];
     let seen = 0;
     runtime.setValues({ ...defaults(blink), ...values });
     runtime.start(rec.io);
-    // t는 그때까지 흐른 가상 시간(ms)이에요. 첫 프레임은 0ms에서 시작해요.
-    for (let t = 0; t <= ms; t += 10) {
-      runtime.update(t, t ? 10 : 0);
-      for (const pin of rec.pins.slice(seen)) at.push([t, pin.level]);
+    for (let elapsed = 0; elapsed <= ms; elapsed += 10) {
+      runtime.update(elapsed, elapsed ? 10 : 0);
+      for (const pin of rec.pins.slice(seen)) pinChanges.push([elapsed, pin.level]);
       seen = rec.pins.length;
     }
-    return { at, rec, runtime };
+    return { pinChanges, rec, runtime };
   }
 
   it('13번 핀이 0.2초 켜지고 0.8초 꺼지기를 되풀이해요', () => {
-    const { at, rec } = run({}, 2100);
-    expect(at).toEqual([
+    const { pinChanges, rec } = run({}, 2100);
+    expect(pinChanges).toEqual([
       [0, 1],
       [200, 0],
       [1000, 1],
@@ -252,11 +239,11 @@ describe('blink: 깜빡이는 속도 바꾸기', () => {
   });
 
   it('두 보기에서 똑같이 동작해요', () => {
-    expect(run({}, 2100, 'breadboard').at).toEqual(run({}, 2100, 'module').at);
+    expect(run({}, 2100, 'breadboard').pinChanges).toEqual(run({}, 2100, 'module').pinChanges);
   });
 
   it('값을 바꾸면 그 시간대로 깜빡여요', () => {
-    expect(run({ onMs: 500, offMs: 500 }, 1600).at).toEqual([
+    expect(run({ onMs: 500, offMs: 500 }, 1600).pinChanges).toEqual([
       [0, 1],
       [500, 0],
       [1000, 1],

@@ -7,7 +7,6 @@ const color: ChoiceParam = {
   label: 'LED 색',
   type: 'choice',
   value: 'red',
-  // 브레드보드 보기에만 낱개 LED가 있어요. LED를 누르면 뜨는 조작 카드에서 골라요.
   view: 'breadboard',
   on: 'led',
   options: [
@@ -20,10 +19,6 @@ const color: ChoiceParam = {
 
 const colorOf = (v: Values) => color.options.find((o) => o.value === v.color)?.color ?? '#ff3b30';
 
-/**
- * 1일차 셋째 단계: 켜진 시간과 꺼진 시간을 따로 바꿔요 (원본 blink_timing.ino).
- * 스케치는 보드의 L LED(13번 핀)를 깜빡여요. 브레드보드 보기에서는 같은 13번 핀에 낱개 LED를 더 달아 봐요.
- */
 export const blink = circuitLesson({
   id: 'blink',
   title: '깜빡이는 속도 바꾸기',
@@ -48,7 +43,6 @@ export const blink = circuitLesson({
     { key: 'offMs', label: '꺼져 있는 시간', pair: ['led', 'board-led'], type: 'range', min: 50, max: 2000, step: 50, value: 800, unit: 'ms' },
     color,
   ],
-  // 주석에 적는 초 단위 시간은 값에서 만들어요.
   derive: (v) => ({ onSec: Number(v.onMs) / 1000, offSec: Number(v.offMs) / 1000 }),
   code: `// 1일차: 짧게 켜고, 길게 쉬기
 void setup() {

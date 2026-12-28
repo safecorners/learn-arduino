@@ -1,7 +1,6 @@
 import type { SimIO } from '../lessons/types';
 import type { DeviceSpec, Footprint, Lead, Leg } from './types';
 
-/** 테스트용 장치: 정해 준 선과 다리만 가진, 아무 일도 하지 않는 장치예요. */
 export function fakeDevice(leads: Lead[], legs: Leg[] = []): DeviceSpec<null> {
   const footprint: Footprint = { leads, legs, intro: '' };
   return {
@@ -10,7 +9,6 @@ export function fakeDevice(leads: Lead[], legs: Leg[] = []): DeviceSpec<null> {
   };
 }
 
-/** 테스트용 화면: 실행 기록, 강조한 줄, 핀 상태를 시간 순서대로 받아 적어요. */
 export function recordIO() {
   const logs: string[] = [];
   const lines: { snippet: string | null; nth: number }[] = [];

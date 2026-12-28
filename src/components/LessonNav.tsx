@@ -7,8 +7,7 @@ import type { Lesson } from '@/lessons/types';
 import { isComplete, type CheckState } from '@/lib/progress';
 import { lessonHref } from '@/lib/routes';
 
-/** 넘치는 목록에서 item이 보이는 곳까지 옮겨요. 페이지 전체는 움직이지 않아요. */
-function reveal(box: HTMLElement, item: HTMLElement): void {
+function revealWithin(box: HTMLElement, item: HTMLElement): void {
   const outer = box.getBoundingClientRect();
   const inner = item.getBoundingClientRect();
   if (box.scrollWidth > box.clientWidth) box.scrollLeft += inner.left - outer.left - (outer.width - inner.width) / 2;
@@ -19,38 +18,30 @@ function reveal(box: HTMLElement, item: HTMLElement): void {
 
 interface LessonNavProps {
   current: Lesson;
-  /** 한 번이라도 실행해 본 수업의 id */
-  done: readonly string[];
-  /** 수업마다 체크해 둔 확인 항목 */
+  startedLessonIds: readonly string[];
   checks: CheckState;
-  /** 이 브라우저에서 스케치를 실행할 수 있는지. 3D 화면을 열지 못하면 실행할 수 없어요. */
   canRun: boolean;
-  /** 접혀 있으면 지금 묶음의 수업 번호만 남은 레일이 돼요. */
   collapsed: boolean;
 }
 
-/** 왼쪽의 수업 목록: 일차별 묶음을 하나씩 펴서 봐요. 접으면 지금 묶음의 수업 번호만 남아요. */
-export function LessonNav({ current, done, checks, canRun, collapsed }: LessonNavProps) {
+export function LessonNav({ current, startedLessonIds, checks, canRun, collapsed }: LessonNavProps) {
   const nav = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const currentUnit = locate(current).unit;
-  const here = currentUnit.id;
-  // 펴 둔 묶음. 다른 묶음의 수업으로 옮겨 가면 그 묶음을 펴요.
-  const [open, setOpen] = useState<string | null>(here);
-  const [seen, setSeen] = useState(here);
-  if (seen !== here) {
-    setSeen(here);
-    setOpen(here);
+  const currentUnitId = currentUnit.id;
+  const [openUnitId, setOpenUnitId] = useState<string | null>(currentUnitId);
+  const [previousUnitId, setPreviousUnitId] = useState(currentUnitId);
+  if (previousUnitId !== currentUnitId) {
+    setPreviousUnitId(currentUnitId);
+    setOpenUnitId(currentUnitId);
   }
 
-  // 지금 수업이 목록에서 보이게 해요 (넓은 화면은 위아래로, 좁은 화면은 옆으로 넘쳐요).
-  // 접혀 있을 때는 목록이 보이지 않으니, 다시 펼 때 맞춰요.
   useEffect(() => {
     if (collapsed) return;
     const item = list.current?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!item || !list.current || !nav.current) return;
-    reveal(list.current, item);
-    reveal(nav.current, item);
+    revealWithin(list.current, item);
+    revealWithin(nav.current, item);
   }, [current, collapsed]);
 
   return (
@@ -61,7 +52,7 @@ export function LessonNav({ current, done, checks, canRun, collapsed }: LessonNa
           <p className="rail-unit">{unitLabel(currentUnit)}</p>
           <ol className="rail" id="lesson-rail">
             {currentUnit.lessons.map((lesson, i) => {
-              const isDone = isComplete(lesson, done, checks, canRun);
+              const isDone = isComplete(lesson, startedLessonIds, checks, canRun);
               return (
                 <li key={lesson.id}>
                   <Link
@@ -82,9 +73,8 @@ export function LessonNav({ current, done, checks, canRun, collapsed }: LessonNa
       ) : null}
       <div className="units" id="lesson-list" ref={list} hidden={collapsed}>
         {units.map((unit) => {
-          const isOpen = unit.id === open;
-          // 머리글의 수는 이 묶음의 수업 가운데 끝낸 수예요.
-          const finished = unit.lessons.filter((lesson) => isComplete(lesson, done, checks, canRun)).length;
+          const isOpen = unit.id === openUnitId;
+          const finishedCount = unit.lessons.filter((lesson) => isComplete(lesson, startedLessonIds, checks, canRun)).length;
           return (
             <section key={unit.id} className="unit" data-unit={unit.id}>
               <h3>
@@ -93,21 +83,20 @@ export function LessonNav({ current, done, checks, canRun, collapsed }: LessonNa
                   className="unit-head"
                   aria-expanded={isOpen}
                   aria-controls={`unit-${unit.id}`}
-                  onClick={() => setOpen(isOpen ? null : unit.id)}
+                  onClick={() => setOpenUnitId(isOpen ? null : unit.id)}
                 >
                   <span className="unit-name">{unitLabel(unit)}</span>
                   {unit.day ? <span className="unit-title">{unit.title}</span> : null}
-                  <span className="unit-count" aria-label={`${unit.lessons.length}개 가운데 ${finished}개 끝냄`}>
-                    {`${finished}/${unit.lessons.length}`}
+                  <span className="unit-count" aria-label={`${unit.lessons.length}개 가운데 ${finishedCount}개 끝냄`}>
+                    {`${finishedCount}/${unit.lessons.length}`}
                   </span>
                 </button>
               </h3>
               <ol id={`unit-${unit.id}`} hidden={!isOpen}>
                 {unit.lessons.map((lesson, i) => {
-                  const isDone = isComplete(lesson, done, checks, canRun);
+                  const isDone = isComplete(lesson, startedLessonIds, checks, canRun);
                   return (
                     <li key={lesson.id}>
-                      {/* scroll={false}: 좁은 화면에서 수업을 바꿔도 보던 위치를 그대로 둬요. */}
                       <Link
                         href={lessonHref(lesson)}
                         scroll={false}

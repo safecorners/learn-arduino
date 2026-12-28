@@ -9,12 +9,10 @@ export function castShadows(root: THREE.Object3D): void {
   });
 }
 
-/** 부품을 다 만든 뒤 그림자를 적용해요. 윤곽선은 OutlinePass가 화면에서 그려요. */
 export function finish(root: THREE.Object3D): void {
   castShadows(root);
 }
 
-/** 같은 모양을 여러 곳에 놓을 때 쓰는 InstancedMesh */
 export function instances(
   geometry: THREE.BufferGeometry,
   material: THREE.Material,

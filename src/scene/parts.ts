@@ -1,20 +1,17 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { COLS, PITCH, ROWS, colX, isRail, railGap } from './grid';
+import { COLS, PITCH, ROW_Z, colX, isRail, railGap } from './grid';
 import { canvasTexture, mat } from './materials';
 import { FX_LAYER } from './outlinePass';
 import { finish } from './util';
 
-// ───────────────────────── 브레드보드 ─────────────────────────
-
 const BB_W = 82;
 const BB_H = 9;
 const BB_D = 55;
-const GROOVE = 2.6; // 가운데 홈 너비
+const GROOVE_W = 2.6;
 
 export interface Breadboard {
   group: THREE.Group;
-  /** col: 1~30, row: a~j 또는 top-/top+/bot+/bot- (전원 레일). 구멍 윗면의 월드 좌표 */
   hole(col: number, row: string): THREE.Vector3;
 }
 
@@ -37,9 +34,8 @@ function breadboardTop(): THREE.CanvasTexture {
     rail(17.05, '#de4b3c');
     rail(23.6, '#3b78d8');
 
-    // 구멍: 사각형 + 안쪽 그림자로 깊이감
     const size = 1.05 * s;
-    for (const [name, z] of Object.entries(ROWS)) {
+    for (const [name, z] of Object.entries(ROW_Z)) {
       for (let col = 1; col <= COLS; col++) {
         if (isRail(name) && railGap(col)) continue;
         const x = X(colX(col)) - size / 2;
@@ -63,8 +59,8 @@ function breadboardTop(): THREE.CanvasTexture {
       g.fillText(String(col), X(colX(col)), Z(16.0));
     }
     for (const r of 'abcdefghij') {
-      g.fillText(r, X(colX(1) - 3), Z(ROWS[r]));
-      g.fillText(r, X(colX(COLS) + 3), Z(ROWS[r]));
+      g.fillText(r, X(colX(1) - 3), Z(ROW_Z[r]));
+      g.fillText(r, X(colX(COLS) + 3), Z(ROW_Z[r]));
     }
     g.font = `800 ${1.6 * s}px system-ui, sans-serif`;
     g.fillStyle = '#de4b3c';
@@ -80,13 +76,13 @@ export function createBreadboard(): Breadboard {
   const group = new THREE.Group();
   const base = new THREE.Mesh(new RoundedBoxGeometry(BB_W, BB_H - 1.6, BB_D, 3, 1.2), mat.ivory());
   base.position.y = (BB_H - 1.6) / 2;
-  const halfD = (BB_D - GROOVE) / 2;
+  const halfD = (BB_D - GROOVE_W) / 2;
   for (const sign of [-1, 1]) {
     const slab = new THREE.Mesh(new RoundedBoxGeometry(BB_W, 2.2, halfD, 2, 0.5), mat.ivory());
-    slab.position.set(0, BB_H - 1.1, sign * (GROOVE / 2 + halfD / 2));
+    slab.position.set(0, BB_H - 1.1, sign * (GROOVE_W / 2 + halfD / 2));
     group.add(slab);
   }
-  const grooveFloor = new THREE.Mesh(new THREE.BoxGeometry(BB_W - 1, 0.2, GROOVE), mat.ivoryShade());
+  const grooveFloor = new THREE.Mesh(new THREE.BoxGeometry(BB_W - 1, 0.2, GROOVE_W), mat.ivoryShade());
   grooveFloor.position.y = BB_H - 1.9;
   grooveFloor.userData.noOutline = true;
   const top = new THREE.Mesh(
@@ -101,21 +97,15 @@ export function createBreadboard(): Breadboard {
   return {
     group,
     hole(col, row) {
-      const z = ROWS[row];
+      const z = ROW_Z[row];
       if (z === undefined) throw new Error(`알 수 없는 줄: ${row}`);
       return group.localToWorld(new THREE.Vector3(colX(col), BB_H, z));
     },
   };
 }
 
-// ───────────────────────── 점퍼선 ─────────────────────────
-
 const HOUSING_H = 13;
 
-/**
- * 구멍에 세워 꽂은 점퍼선 끝: 검은 커넥터와 전선 색 마개를 g에 넣어요.
- * 전선이 시작하는 점(마개 위)을 돌려줘요. hole은 구멍 윗면 좌표예요.
- */
 function wirePlug(g: THREE.Group, hole: THREE.Vector3, color: string): THREE.Vector3 {
   const above = (y: number) => hole.clone().setY(hole.y + y);
   const housing = new THREE.Mesh(new RoundedBoxGeometry(2.5, HOUSING_H, 2.5, 2, 0.35), mat.blackPlastic());
@@ -126,10 +116,8 @@ function wirePlug(g: THREE.Group, hole: THREE.Vector3, color: string): THREE.Vec
   return above(HOUSING_H + 2);
 }
 
-/** 점퍼선의 반지름 (mm). 신호 꼬리표가 다른 선에서 비켜설 거리를 셀 때도 써요. */
 export const WIRE_RADIUS = 0.8;
 
-/** 점들을 부드럽게 잇는 전선. 곡선도 함께 돌려줘요 (배선 카드의 점을 선 위에서 옮길 때 써요). */
 function wireTube(points: THREE.Vector3[], color: string): { mesh: THREE.Mesh; curve: THREE.CatmullRomCurve3 } {
   const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
   const segments = Math.max(24, Math.round(curve.getLength() * 1.2));
@@ -137,29 +125,24 @@ function wireTube(points: THREE.Vector3[], color: string): { mesh: THREE.Mesh; c
   return { mesh, curve };
 }
 
-/** 점퍼선이 가장 높이 지나는 점. 배선 카드의 점을 여기에 찍어요. from/to는 구멍 윗면 좌표예요. */
-export function wireApex(from: THREE.Vector3, to: THREE.Vector3, lift = 18): THREE.Vector3 {
-  const mid = from.clone().lerp(to, 0.5);
-  mid.y = Math.max(from.y, to.y) + HOUSING_H + 2 + lift;
-  return mid;
+export function wireApex(fromHole: THREE.Vector3, toHole: THREE.Vector3, lift = 18): THREE.Vector3 {
+  const apex = fromHole.clone().lerp(toHole, 0.5);
+  apex.y = Math.max(fromHole.y, toHole.y) + HOUSING_H + 2 + lift;
+  return apex;
 }
 
-/** 양 끝에 검은 커넥터가 달린 점퍼선. from/to는 구멍 윗면 좌표예요. */
-export function createWire(from: THREE.Vector3, to: THREE.Vector3, color: string, lift = 18): THREE.Group {
+export function createWire(fromHole: THREE.Vector3, toHole: THREE.Vector3, color: string, lift = 18): THREE.Group {
   const g = new THREE.Group();
-  const a = wirePlug(g, from, color);
-  const b = wirePlug(g, to, color);
-  const mid = wireApex(from, to, lift);
+  const fromPlugTop = wirePlug(g, fromHole, color);
+  const toPlugTop = wirePlug(g, toHole, color);
+  const apex = wireApex(fromHole, toHole, lift);
   const up = new THREE.Vector3(0, 5, 0);
-  const tube = wireTube([a, a.clone().add(up), mid, b.clone().add(up), b], color);
+  const tube = wireTube([fromPlugTop, fromPlugTop.clone().add(up), apex, toPlugTop.clone().add(up), toPlugTop], color);
   g.add(tube.mesh);
-  // 배선 카드의 점을 선 위의 다른 자리로 옮길 때 써요 (나란히 가는 선의 점이 한곳에 몰리지 않게).
   g.userData.curve = tube.curve;
   finish(g);
   return g;
 }
-
-// ───────────────────────── LED ─────────────────────────
 
 export interface Led {
   group: THREE.Group;
@@ -183,13 +166,12 @@ function getGlowTexture(): THREE.CanvasTexture {
   return glowTexture;
 }
 
-/** 켜진 LED 렌즈의 빛 세기 */
-const GLOW_GAIN = 0.6;
+const MAX_LENS_EMISSIVE = 0.6;
+const LIGHT_REACH = 26;
 
-/** 5mm LED. 다리 두 개가 x축으로 2.54mm 떨어져 있고, 왼쪽(-x)이 +극이에요. */
 export function createLed(color: string): Led {
   const group = new THREE.Group();
-  const lift = 1.6; // 브레드보드 위로 뜬 높이
+  const bodyLift = 1.6;
 
   const profile: THREE.Vector2[] = [
     new THREE.Vector2(0, 0),
@@ -213,42 +195,40 @@ export function createLed(color: string): Led {
     clearcoatRoughness: 0.08,
   });
   const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 40), lens);
-  body.position.y = lift;
+  body.position.y = bodyLift;
 
-  // 렌즈 안쪽의 금속 받침(앤빌)과 기둥
   const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 0.5), mat.steel());
-  anvil.position.set(0.55, lift + 3.4, 0);
+  anvil.position.set(0.55, bodyLift + 3.4, 0);
   anvil.userData.noOutline = true;
   const post = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.4, 0.5), mat.steel());
-  post.position.set(-0.8, lift + 2.4, 0);
+  post.position.set(-0.8, bodyLift + 2.4, 0);
   post.userData.noOutline = true;
 
-  const legGeo = new THREE.CylinderGeometry(0.25, 0.25, lift + 0.6, 8);
-  for (const x of [-PITCH / 2, PITCH / 2]) {
+  const legGeo = new THREE.CylinderGeometry(0.25, 0.25, bodyLift + 0.6, 8);
+  const anodeX = -PITCH / 2;
+  const cathodeX = PITCH / 2;
+  for (const x of [anodeX, cathodeX]) {
     const leg = new THREE.Mesh(legGeo, mat.metal());
-    leg.position.set(x, (lift + 0.6) / 2 - 0.6, 0);
+    leg.position.set(x, (bodyLift + 0.6) / 2 - 0.6, 0);
     leg.userData.noOutline = true;
     group.add(leg);
   }
   group.add(body, anvil, post);
   finish(group);
 
-  // 판 위로 번지는 빛. 멀리까지 닿으면 옆의 꺼진 LED 렌즈를 비춰 켜진 것처럼 보여요.
-  const light = new THREE.PointLight(color, 0, 26, 2);
-  light.position.y = lift + 6;
+  const light = new THREE.PointLight(color, 0, LIGHT_REACH, 2);
+  light.position.y = bodyLift + 6;
   const glow = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: getGlowTexture(), color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }),
   );
-  // 빛 번짐은 렌즈 아래쪽에 두어 판 위로 퍼지게 해요. 렌즈 한가운데에 겹치면 렌즈 색이 하얗게 바래요.
-  glow.position.y = lift + 1;
-  glow.layers.set(FX_LAYER); // 빛 번짐에는 윤곽선을 그리지 않아요.
+  glow.position.y = bodyLift + 1;
+  glow.layers.set(FX_LAYER);
   group.add(light, glow);
 
-  // 꺼진 LED는 렌즈 색을 회색 쪽으로 흐리고 어둡게 해요. 켜진 LED보다 진해 보이면 켜짐과 꺼짐이 헷갈려요.
   const base = new THREE.Color(color);
   const OFF_GREY = new THREE.Color('#77736c');
-  // 켜진 렌즈는 바탕색을 낮추고 빛(emissive)으로 밝혀요. 합이 1을 넘으면 톤 매핑에서 하얗게 바래요.
-  const shade = (l: number) => lens.color.copy(base).lerp(OFF_GREY, 0.5 * (1 - l)).multiplyScalar(0.55 - 0.2 * l);
+  const bodyShareLeavingRoomForEmissive = (l: number) => 0.55 - 0.2 * l;
+  const shade = (l: number) => lens.color.copy(base).lerp(OFF_GREY, 0.5 * (1 - l)).multiplyScalar(bodyShareLeavingRoomForEmissive(l));
   shade(0);
 
   return {
@@ -256,17 +236,15 @@ export function createLed(color: string): Led {
     setLevel(level) {
       const l = THREE.MathUtils.clamp(level, 0, 1);
       shade(l);
-      // 너무 세면 톤 매핑에서 색이 하얗게 바래요. 색이 남을 만큼만 빛나게 해요.
-      lens.emissiveIntensity = l * GLOW_GAIN;
+      lens.emissiveIntensity = l * MAX_LENS_EMISSIVE;
       lens.opacity = 0.82 + l * 0.15;
       light.intensity = l * 1400;
       glow.material.opacity = l * 0.6;
-      // 번짐이 이웃 LED(신호등 모듈에서 약 11mm 옆)까지 닿으면 그 LED도 켜진 것처럼 물들어요.
       glow.scale.setScalar(8 + l * 15);
     },
     setColor(c) {
       base.set(c);
-      shade(lens.emissiveIntensity / GLOW_GAIN);
+      shade(lens.emissiveIntensity / MAX_LENS_EMISSIVE);
       lens.emissive.set(c);
       light.color.set(c);
       glow.material.color.set(c);
@@ -274,11 +252,8 @@ export function createLed(color: string): Led {
   };
 }
 
-// ───────────────────────── 저항 ─────────────────────────
-
 const BAND_COLORS = ['#1b1b1b', '#7a4a21', '#d33a2c', '#ef8a1f', '#f2d22e', '#3a9a46', '#2f6fd6', '#8150c7', '#8d8d8d', '#f4f4f4'];
 
-/** 양 끝이 볼록한 저항 몸통의 반지름 (y: -3.2 ~ 3.2) */
 function resistorRadius(y: number): number {
   const t = Math.abs(y);
   if (t > 3.2) return 0;
@@ -288,8 +263,7 @@ function resistorRadius(y: number): number {
   return 1.08;
 }
 
-/** span: 두 다리 사이 거리(mm). 중심이 그룹 원점이고 x축으로 놓여요. */
-export function createResistor(ohms: number, span = PITCH * 4): THREE.Group {
+export function createResistor(ohms: number, leadSpan = PITCH * 4): THREE.Group {
   const group = new THREE.Group();
   const y = 3.8;
   const profile: THREE.Vector2[] = [];
@@ -323,9 +297,8 @@ export function createResistor(ohms: number, span = PITCH * 4): THREE.Group {
     group.add(band);
   }
 
-  // 다리: 수평으로 나와 둥글게 꺾여 구멍으로 들어가요.
   for (const sign of [-1, 1]) {
-    const end = span / 2;
+    const end = leadSpan / 2;
     const path = new THREE.CurvePath<THREE.Vector3>();
     path.add(new THREE.LineCurve3(new THREE.Vector3(sign * 3.1, y, 0), new THREE.Vector3(sign * (end - 1), y, 0)));
     path.add(

@@ -29,9 +29,9 @@ describe('문법 강조', () => {
   it('주석 안의 값 자리와 그 뒤의 글자도 주석이에요', () => {
     const [line] = parseSketch('  delay({{onMs}});   // {{onSec}}초 기다리기');
     expect(line.parts.map((p) => (p.type === 'param' ? `${p.key}:${p.comment}` : p.tokens.map((t) => t.kind ?? '-').join(',')))).toEqual([
-      '-,fn,-', // "  ", delay, "("
+      '-,fn,-',
       'onMs:false',
-      '-,comment', // ");   ", "// "
+      '-,comment',
       'onSec:true',
       'comment',
     ]);

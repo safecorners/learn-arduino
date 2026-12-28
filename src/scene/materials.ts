@@ -1,9 +1,5 @@
 import * as THREE from 'three';
 
-/**
- * 여러 부품이 함께 쓰는 재질이에요. userData.shared가 true면
- * Stage.clearLesson()이 해제하지 않아요.
- */
 const cache = new Map<string, THREE.Material>();
 
 function shared<T extends THREE.Material>(key: string, make: () => T): T {
@@ -33,12 +29,11 @@ export const mat = {
   flat: (color: string) => shared(`flat:${color}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.55 })),
 };
 
-/** 글자나 무늬를 그린 캔버스 텍스처 */
 export function canvasTexture(
   widthMm: number,
   heightMm: number,
   pxPerMm: number,
-  draw: (g: CanvasRenderingContext2D, s: number) => void,
+  draw: (g: CanvasRenderingContext2D, pxPerMm: number) => void,
 ): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = Math.round(widthMm * pxPerMm);

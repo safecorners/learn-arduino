@@ -37,9 +37,8 @@ describe('보드 위 부품의 말풍선 글', () => {
     expect(boardTip('X2')).toEqual({ name: BOARD_PARTS.usb.name, about: BOARD_PARTS.usb.about });
   });
 
-  it('디지털 핀은 점과 이름표가 하나이고, 설명은 핀 줄마다 따로예요: 0~7번 줄과 8~13번 줄', () => {
+  it('디지털 핀은 점과 이름표가 하나이고, 설명은 핀 줄마다 따로예요: 0~7번 줄과 8~13번 줄. 줄의 이름은 설계 파일의 핀 자리와 맞아요', () => {
     const digital: PartInfo = BOARD_PARTS.digital;
-    // 이름표에는 이름만 보여요 (제 설명이 없어요). 설명은 두 줄의 것 둘뿐이에요.
     expect(digital.name).toBe('디지털 핀');
     expect(digital.about).toBeUndefined();
     expect(digital.areas?.map((area) => area.name)).toEqual(['디지털 핀 0~7', '디지털 핀 8~13']);
@@ -52,8 +51,7 @@ describe('보드 위 부품의 말풍선 글', () => {
       expect(area.about.length, area.name).toBeLessThanOrEqual(40);
       expect(area.about, area.name).toMatch(/요\.$/);
     }
-    // 줄에 꽂힌 핀이 이름과 맞는지 설계 파일의 핀 자리로 확인해요.
-    const along = (layoutName: string) => {
+    const pinsInRow = (layoutName: string) => {
       const pads = layout.parts.find((part) => part.name === layoutName)!.pads.map((pad) => pad.x);
       const [from, to] = [Math.min(...pads) - 0.1, Math.max(...pads) + 0.1];
       return Object.entries(layout.pins)
@@ -61,8 +59,8 @@ describe('보드 위 부품의 말풍선 글', () => {
         .sort(([, a], [, b]) => b[0] - a[0])
         .map(([pin]) => pin);
     };
-    expect(along('IOL')).toEqual(['D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7']);
-    expect(along('IOH')).toEqual(['D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'GND.1', 'AREF', 'SDA', 'SCL']);
+    expect(pinsInRow('IOL')).toEqual(['D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7']);
+    expect(pinsInRow('IOH')).toEqual(['D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'GND.1', 'AREF', 'SDA', 'SCL']);
   });
 
   it('구역이 없는 부분은 모두 제 설명이 있어요', () => {
@@ -84,13 +82,13 @@ describe('보드 위 부품의 말풍선 글', () => {
     expect(bare.map((part) => part.id)).toEqual(['board-led']);
   });
 
-  it('점을 윗면 한가운데에서 옮긴 부분은 리셋 버튼 하나예요. 한가운데가 처음 시점에서 USB 포트에 가려요', () => {
+  it('점을 윗면 한가운데에서 옮긴 부분은 리셋 버튼 하나예요. 한가운데가 처음 시점에서 USB 포트에 가려요. 옮긴 점도 버튼의 윗면 안이에요', () => {
     const moved = Object.values<PartInfo>(BOARD_PARTS).filter((part) => part.dotShift);
     expect(moved.map((part) => part.id)).toEqual(['board-reset']);
-    // 옮겨도 버튼의 윗면(6.2mm 네모) 안이에요.
     const { x, z } = moved[0].dotShift!;
-    expect(Math.abs(x)).toBeLessThan(3.1);
-    expect(Math.abs(z)).toBeLessThan(3.1);
+    const buttonTopHalfWidth = 3.1;
+    expect(Math.abs(x)).toBeLessThan(buttonTopHalfWidth);
+    expect(Math.abs(z)).toBeLessThan(buttonTopHalfWidth);
   });
 
   it('자리가 모자랄 때 카드를 양보하는 부분도 리셋 버튼 하나예요', () => {
@@ -133,13 +131,12 @@ describe('작은 부품의 설명 카드', () => {
   const tiny = BOARD_SMALL.filter((part) => part.tiny);
   const rest = BOARD_SMALL.filter((part) => !part.tiny);
 
-  it('16종류에는 긴 설명이 있고, 아주 작은 5종류에는 한 줄 설명만 있어요', () => {
+  it('16종류에는 긴 설명이 있고, 아주 작은 5종류에는 한 줄 설명만 있어요. 긴 설명은 휴대폰 화면의 절반을 넘지 않게 110자까지예요', () => {
     expect(rest).toHaveLength(16);
     for (const { name, about, detail } of rest) {
       expect(detail, name).toBeDefined();
       expect(detail, name).toMatch(/요\.$/);
       expect(detail, name).not.toContain(about);
-      // 휴대폰에서도 카드가 화면의 절반을 넘지 않게 짧게 써요.
       expect(detail!.length, name).toBeLessThanOrEqual(110);
     }
     expect(tiny).toHaveLength(5);

@@ -1,7 +1,7 @@
 'use client';
 
 import type { Lesson } from '@/lessons/types';
-import { savedChecks, startedLessonIds, usePersistent } from '@/lib/persist';
+import { savedChecks, savedStartedLessons, usePersistent } from '@/lib/persist';
 import { remaining, toggleCheck, type Remaining } from '@/lib/progress';
 
 const REMAINING_MESSAGE: Record<Remaining, string> = {
@@ -13,9 +13,9 @@ const FINISHED_MESSAGE = '수업을 끝냈어요.';
 
 export function Checklist({ lesson, canRun }: { lesson: Lesson; canRun: boolean }) {
   const checks = usePersistent(savedChecks);
-  const startedIds = usePersistent(startedLessonIds);
+  const startedLessonIds = usePersistent(savedStartedLessons);
   const ticked = checks[lesson.id] ?? [];
-  const left = lesson.finish ? remaining(lesson, startedIds, checks, canRun) : null;
+  const left = lesson.finish ? remaining(lesson, startedLessonIds, checks, canRun) : null;
   return (
     <>
       <p className="checks-intro">

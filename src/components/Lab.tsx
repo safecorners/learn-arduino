@@ -8,7 +8,7 @@ import { lessons, locate, unitLabel } from '@/lessons';
 import type { Lesson } from '@/lessons/types';
 import { labelsOf } from '@/lib/labels';
 import { layoutOf, type Fold } from '@/lib/layout';
-import { flowOf, savedChecks, savedFlow, savedLabels, savedLayout, savedView, startedLessonIds, usePersistent } from '@/lib/persist';
+import { flowOf, savedChecks, savedFlow, savedLabels, savedLayout, savedStartedLessons, savedView, usePersistent } from '@/lib/persist';
 import { progressOf } from '@/lib/progress';
 import { lessonHref } from '@/lib/routes';
 import { onShortcut, steerOf, type SteerAxis } from '@/lib/shortcuts';
@@ -90,10 +90,10 @@ export function Lab({ children }: { children: ReactNode }) {
   const [overlayHost, setOverlayHost] = useState<HTMLDivElement | null>(null);
   const [toolbarSlot, setToolbarSlot] = useState<HTMLSpanElement | null>(null);
   const [pins] = useState(() => createStore<PinLevels>(NO_PINS));
-  const startedIds = usePersistent(startedLessonIds);
+  const startedLessonIds = usePersistent(savedStartedLessons);
   const checks = usePersistent(savedChecks);
   const canRun = !stageFailed;
-  const progress = progressOf(lessons, startedIds, checks, canRun);
+  const progress = progressOf(lessons, startedLessonIds, checks, canRun);
   const { unit, number } = locate(lesson);
   const unitName = unitLabel(unit);
   const numberedTitle = `${number}. ${lesson.title}`;
@@ -108,8 +108,8 @@ export function Lab({ children }: { children: ReactNode }) {
   const toggle = (part: Fold) => savedLayout.set({ ...layout, [part]: !layout[part] });
 
   const markStarted = useCallback((lessonId: string) => {
-    const list = startedLessonIds.get();
-    if (!list.includes(lessonId)) startedLessonIds.set([...list, lessonId]);
+    const list = savedStartedLessons.get();
+    if (!list.includes(lessonId)) savedStartedLessons.set([...list, lessonId]);
   }, []);
 
   const releaseSteerKeys = useRef<() => void>(() => {});
@@ -242,7 +242,7 @@ export function Lab({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <LessonNav current={lesson} startedLessonIds={startedIds} checks={checks} canRun={canRun} collapsed={!layout.nav} />
+      <LessonNav current={lesson} startedLessonIds={startedLessonIds} checks={checks} canRun={canRun} collapsed={!layout.nav} />
 
       <main className="stage">
         <StageCanvas onReady={setStage} onFailed={failStage} />

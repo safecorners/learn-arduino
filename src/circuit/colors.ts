@@ -8,4 +8,4 @@ export const WIRE_COLORS = {
   white: { color: '#e9ecef', name: '흰색' },
 } as const;
 
-export type WireColor = keyof typeof WIRE_COLORS;
+export type SignalWireColor = Exclude<keyof typeof WIRE_COLORS, 'red' | 'black'>;

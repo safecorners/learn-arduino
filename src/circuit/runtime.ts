@@ -2,10 +2,10 @@ import type { CircuitLesson, SimIO, Values } from '../lessons/types';
 import { SimClock } from '../sim/clock';
 import { planWiring, type WirePlan } from './plan';
 import { wireSignals, type WireSignal } from './signals';
-import type { Circuit, CircuitContext, CircuitView, Device, DeviceEnv, DevicesOf } from './types';
+import type { Circuit, CircuitContext, CircuitView, Device, DeviceEnv, DeviceLead, DevicesOf } from './types';
 
 export interface RuntimeHooks {
-  wire?(lead: string, plugged: boolean): void;
+  wire?(lead: DeviceLead, plugged: boolean): void;
   power?(on: boolean): void;
 }
 
@@ -26,14 +26,14 @@ export function createRuntime<C extends Circuit>(
 ): CircuitRuntime {
   let values: Values = {};
   let io: SimIO | null = null;
-  let power = true;
-  const pins = new Map<string, number>();
+  let usbPowered = true;
+  const pinLevels = new Map<string, number>();
   const hasSketch = lesson.code !== undefined;
 
   const clock = new SimClock();
   const env: DeviceEnv = {
     pin(name, level) {
-      pins.set(name, level);
+      pinLevels.set(name, level);
       io?.pin(name, level);
     },
   };
@@ -60,7 +60,7 @@ export function createRuntime<C extends Circuit>(
     },
     board: {
       setPower(on) {
-        power = on;
+        usbPowered = on;
         hooks.power?.(on);
       },
     },
@@ -76,7 +76,7 @@ export function createRuntime<C extends Circuit>(
       behaviour.setValues?.(next);
     },
     start(simIO) {
-      pins.clear();
+      pinLevels.clear();
       io = simIO;
       behaviour.start?.(simIO);
     },
@@ -88,15 +88,16 @@ export function createRuntime<C extends Circuit>(
       behaviour.stop?.();
       for (const device of Object.values(devices)) device.reset();
       io = null;
-      pins.clear();
+      pinLevels.clear();
     },
     signals() {
+      const running = io !== null;
       return wireSignals(
         plan.wires.map((wire) => {
-          const [device, lead] = wire.lead.split('.');
-          return { lead: wire.lead, net: wire.net, plugged: plugged.get(wire.lead) ?? true, flowing: devices[device]?.flowing?.(lead) ?? false };
+          const [device, leadId] = wire.lead.split('.');
+          return { lead: wire.lead, net: wire.net, plugged: plugged.get(wire.lead) ?? true, deviceFlowing: devices[device]?.flowing?.(leadId) ?? false };
         }),
-        { working: power && (hasSketch ? io !== null : true), pins },
+        { working: usbPowered && (hasSketch ? running : true), pinLevels },
       );
     },
   };

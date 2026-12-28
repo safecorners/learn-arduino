@@ -7,26 +7,26 @@ export interface NetIssue {
   detail: string;
 }
 
-interface Insert {
+interface Occupant {
   hole: Hole;
   what: string;
-  net?: string;
+  wireNet?: string;
 }
 
 export function checkBreadboard(circuit: Circuit): NetIssue[] {
   const issues: NetIssue[] = [];
-  const inserts: Insert[] = [];
+  const occupants: Occupant[] = [];
 
   for (const [name, spec] of Object.entries(circuit)) {
     const { leads, legs } = spec.footprint('breadboard');
     for (const lead of leads) {
       const what = `${name}.${lead.id} 선`;
-      if (lead.hole) inserts.push({ hole: lead.hole, what, net: lead.net });
+      if (lead.hole) occupants.push({ hole: lead.hole, what, wireNet: lead.net });
       else issues.push({ kind: 'no-hole', at: what, detail: `${what}을 꽂을 구멍이 정해지지 않았어요.` });
     }
     for (const leg of legs) {
       const what = `${name}의 ${leg.part}`;
-      for (const hole of leg.holes) inserts.push({ hole, what });
+      for (const hole of leg.holes) occupants.push({ hole, what });
       const strips = leg.holes.filter(holeExists).map(stripOf);
       if (new Set(strips).size < strips.length) {
         issues.push({ kind: 'shorted-part', at: strips[0], detail: `${what}의 다리들이 같은 묶음에 꽂혀 있어요.` });
@@ -34,23 +34,23 @@ export function checkBreadboard(circuit: Circuit): NetIssue[] {
     }
   }
 
-  const byHole = new Map<string, Insert>();
-  const byStrip = new Map<string, Insert[]>();
-  for (const insert of inserts) {
-    const at = holeName(insert.hole);
-    if (!holeExists(insert.hole)) {
-      issues.push({ kind: 'no-hole', at, detail: `${insert.what}: ${at}는 없는 구멍이에요.` });
+  const byHole = new Map<string, Occupant>();
+  const byStrip = new Map<string, Occupant[]>();
+  for (const occupant of occupants) {
+    const at = holeName(occupant.hole);
+    if (!holeExists(occupant.hole)) {
+      issues.push({ kind: 'no-hole', at, detail: `${occupant.what}: ${at}는 없는 구멍이에요.` });
       continue;
     }
     const other = byHole.get(at);
-    if (other) issues.push({ kind: 'taken', at, detail: `${at}에 ${other.what}와 ${insert.what}가 함께 꽂혀 있어요.` });
-    byHole.set(at, insert);
-    const strip = stripOf(insert.hole);
-    byStrip.set(strip, [...(byStrip.get(strip) ?? []), insert]);
+    if (other) issues.push({ kind: 'taken', at, detail: `${at}에 ${other.what}와 ${occupant.what}가 함께 꽂혀 있어요.` });
+    byHole.set(at, occupant);
+    const strip = stripOf(occupant.hole);
+    byStrip.set(strip, [...(byStrip.get(strip) ?? []), occupant]);
   }
 
   for (const [strip, items] of byStrip) {
-    const nets = new Set(items.flatMap((item) => (item.net ? [item.net] : [])));
+    const nets = new Set(items.flatMap((item) => (item.wireNet ? [item.wireNet] : [])));
     if (nets.size > 1) {
       issues.push({ kind: 'mixed-nets', at: strip, detail: `${[...nets].join(', ')}가 한 묶음에서 만나요.` });
     }

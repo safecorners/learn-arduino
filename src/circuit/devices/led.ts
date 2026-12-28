@@ -1,12 +1,12 @@
 import type { Values } from '../../lessons/types';
 import type { DeviceSpec, Net } from '../types';
-import { buildLamp, createLamp, lampLayout, lampLeads, lampLegs, type Led, type Series } from './lamp';
+import { buildLamp, createLamp, lampLayout, lampLeads, lampLegs, type Led, type ResistorSide } from './lamp';
 
 export interface LedOptions {
   pin: Net;
   color?: string | ((values: Values) => string);
   at?: number;
-  series?: Series;
+  series?: ResistorSide;
 }
 
 const RED = '#ff3b30';
@@ -45,7 +45,7 @@ export function led({ pin, color = RED, at = 10, series = 'cathode' }: LedOption
           if (view === 'module') return null;
           const built = buildLamp(layout, colorOf(values), buildEnv);
           part = built.led;
-          lamp.attach(built.led);
+          lamp.attachPart(built.led);
           return { object: built.object };
         },
       };

@@ -13,7 +13,8 @@ export function viewsOf(lesson: Lesson): CircuitView[] {
 export function resolveView(lesson: Lesson, preferred: CircuitView | null): CircuitView | undefined {
   if (!isCircuitLesson(lesson)) return undefined;
   const supported = lesson.views ?? CIRCUIT_VIEWS;
-  return preferred && supported.includes(preferred) ? preferred : supported[0];
+  const defaultView = supported[0];
+  return preferred && supported.includes(preferred) ? preferred : defaultView;
 }
 
 export function wiringOf(lesson: Lesson, view: CircuitView | undefined): Wiring | undefined {
@@ -41,6 +42,7 @@ export function partsOf(lesson: Lesson, view: CircuitView | undefined): PartInfo
     return card ? [{ id, ...card, detail: intro || undefined }] : [];
   });
   const stage = stageViewOf(lesson, view);
-  if (stage === 'board') return lesson.code?.includes('LED_BUILTIN') ? [BOARD, BOARD_PARTS.led, ...devices] : [BOARD, ...devices];
+  const usesBoardLed = lesson.code?.includes('LED_BUILTIN');
+  if (stage === 'board') return usesBoardLed ? [BOARD, BOARD_PARTS.led, ...devices] : [BOARD, ...devices];
   return stage === 'bench' ? [BOARD, BREADBOARD, ...devices] : [BOARD, ...devices];
 }

@@ -18,7 +18,7 @@ describe('checkBreadboard', () => {
     expect(checkBreadboard({ part: fakeDevice(leads, legs) })).toEqual([]);
   });
 
-  it('없는 구멍에 꽂은 것을 찾아요', () => {
+  it('없는 구멍(30칸 밖, 전원 레일의 빈칸)에 꽂은 것을 찾아요', () => {
     expect(kinds([wire('led', 'D13', 31, 'a'), leads[1]], legs)).toContain('no-hole');
     expect(kinds([leads[0], wire('gnd', 'GND', 6, 'top-')], legs)).toContain('no-hole');
   });
@@ -36,12 +36,12 @@ describe('checkBreadboard', () => {
     expect(kinds(leads, bad)).toContain('shorted-part');
   });
 
-  it('서로 다른 연결점의 선이 한 묶음에서 만나는 것(단락)을 찾아요', () => {
+  it('서로 다른 연결점의 선이 한 묶음이나 한 전원 레일에서 만나는 것(단락)을 찾아요', () => {
     expect(kinds([leads[0], wire('gnd', 'GND', 10, 'b')], legs)).toContain('mixed-nets');
     expect(kinds([wire('v', '5V', 1, 'top+'), wire('gnd', 'GND', 20, 'top+')], [])).toContain('mixed-nets');
   });
 
-  it('어디에도 이어지지 않은 다리를 찾아요', () => {
+  it('한 칸 어긋나거나 가운데 홈을 건너서 어디에도 이어지지 않은 다리를 찾아요', () => {
     expect(kinds([leads[0], wire('gnd', 'GND', 16, 'a')], legs)).toContain('floating');
     expect(kinds([wire('led', 'D13', 10, 'f'), leads[1]], legs)).toContain('floating');
   });

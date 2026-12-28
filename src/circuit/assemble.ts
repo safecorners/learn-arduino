@@ -4,12 +4,12 @@ import { addFlow } from '../scene/flow';
 import { createWire, wireApex } from '../scene/parts';
 import { createRuntime, type RuntimeHooks } from './runtime';
 import { beadHeading } from './signals';
-import type { BuildEnv, Built, CircuitView, Lane } from './types';
+import type { BoardSide, BuildEnv, Built, CircuitView } from './types';
 
-const SLOTS: Record<Lane, THREE.Vector3Tuple> = { back: [12, 0, -14], front: [12, 0, 14] };
-const LIFTS = [18, 24, 30, 36];
-const DOT_CLOSE = 9;
-const DOT_STEP = 0.13;
+const MODULE_SLOTS: Record<BoardSide, THREE.Vector3Tuple> = { back: [12, 0, -14], front: [12, 0, 14] };
+const STAGGERED_LIFTS = [18, 24, 30, 36];
+const MIN_DOT_GAP_MM = 9;
+const DOT_STEP_RATIO = 0.13;
 
 export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, values }: SceneContext): Rig {
   const { board, breadboard } = stage;
@@ -21,7 +21,7 @@ export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, 
 
   const env: BuildEnv = {
     hole: ({ col, row }) => breadboard.hole(col, row),
-    slot: (lane) => new THREE.Vector3(...SLOTS[lane]),
+    slot: (side) => new THREE.Vector3(...MODULE_SLOTS[side]),
   };
   const builds = new Map<string, Built>();
   const parts: Record<string, THREE.Object3D> = {};
@@ -36,12 +36,13 @@ export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, 
   const wires = new Map<string, THREE.Group>();
   const wireMeshes: THREE.Group[] = [];
   const wireAnchors = runtime.plan.wires.map((wire, i) => {
-    const [device, lead] = wire.lead.split('.');
+    const [device, leadId] = wire.lead.split('.');
     const built = builds.get(device);
-    const end = wire.hole ? env.hole(wire.hole) : built?.socket?.(lead);
+    const end = wire.hole ? env.hole(wire.hole) : built?.socket?.(leadId);
     if (!end) throw new Error(`${lesson.id}: ${wire.lead} 선을 꽂을 곳이 없어요.`);
     const from = board.pin(wire.pin);
-    const lift = Math.min(LIFTS[i % LIFTS.length], 8 + from.distanceTo(end) * 0.3);
+    const liftForLength = 8 + from.distanceTo(end) * 0.3;
+    const lift = Math.min(STAGGERED_LIFTS[i % STAGGERED_LIFTS.length], liftForLength);
     const mesh = createWire(from, end, wire.color, lift);
     wires.set(wire.lead, mesh);
     wireMeshes.push(mesh);
@@ -49,13 +50,14 @@ export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, 
     return wireApex(from, end, lift);
   });
 
-  spreadDots(wireMeshes, wireAnchors);
+  spreadCrowdedDots(wireMeshes, wireAnchors);
 
   hooks.wire = (lead, plugged) => {
     const mesh = wires.get(lead);
     if (mesh) mesh.visible = plugged;
   };
-  hooks.power = (on) => board.led('ON').setLevel(on ? 1 : 0);
+  const showPower = (on: boolean) => board.led('ON').setLevel(on ? 1 : 0);
+  hooks.power = showPower;
   runtime.setValues(values);
 
   const beads = wireMeshes.map(addFlow);
@@ -84,24 +86,24 @@ export function mountCircuit(lesson: CircuitLesson, view: CircuitView, { stage, 
     dispose() {
       stopBeads();
       runtime.stop();
-      board.led('ON').setLevel(1);
+      showPower(true);
     },
   };
 }
 
-function spreadDots(meshes: THREE.Object3D[], anchors: THREE.Vector3[]): void {
+function spreadCrowdedDots(meshes: THREE.Object3D[], anchors: THREE.Vector3[]): void {
   const done = new Set<number>();
   for (let i = 0; i < anchors.length; i++) {
     if (done.has(i)) continue;
-    const group = [i];
+    const crowd = [i];
     for (let j = i + 1; j < anchors.length; j++) {
-      if (!done.has(j) && group.some((k) => anchors[k].distanceTo(anchors[j]) < DOT_CLOSE)) group.push(j);
+      if (!done.has(j) && crowd.some((k) => anchors[k].distanceTo(anchors[j]) < MIN_DOT_GAP_MM)) crowd.push(j);
     }
-    if (group.length < 2) continue;
-    group.forEach((k, n) => {
+    if (crowd.length < 2) continue;
+    crowd.forEach((k, n) => {
       done.add(k);
       const curve = meshes[k].userData.curve as THREE.Curve<THREE.Vector3>;
-      anchors[k] = curve.getPointAt(0.5 + (n - (group.length - 1) / 2) * DOT_STEP);
+      anchors[k] = curve.getPointAt(0.5 + (n - (crowd.length - 1) / 2) * DOT_STEP_RATIO);
     });
   }
 }

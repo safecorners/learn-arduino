@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import type { IconName, SimIO, Values } from '../lessons/types';
 import type { Hole } from '../scene/grid';
 import type { SimClock } from '../sim/clock';
-import type { WireColor } from './colors';
+import type { SignalWireColor } from './colors';
 
 export type CircuitView = 'module' | 'breadboard';
 export const CIRCUIT_VIEWS: readonly CircuitView[] = ['module', 'breadboard'];
@@ -14,7 +14,7 @@ export interface Lead {
   net: Net;
   to: string;
   note: string;
-  color?: WireColor;
+  color?: SignalWireColor;
   hole?: Hole;
 }
 
@@ -34,11 +34,11 @@ export interface DeviceEnv {
   pin: SimIO['pin'];
 }
 
-export type Lane = 'back' | 'front';
+export type BoardSide = 'back' | 'front';
 
 export interface BuildEnv {
   hole(hole: Hole): THREE.Vector3;
-  slot(lane: Lane): THREE.Vector3;
+  slot(side: BoardSide): THREE.Vector3;
 }
 
 export interface Built {
@@ -51,7 +51,7 @@ export interface Device<H> {
   reset(): void;
   setValues?(values: Values): void;
   build(view: CircuitView, env: BuildEnv): Built | null;
-  flowing?(lead: string): boolean;
+  flowing?(leadId: string): boolean;
 }
 
 export interface DeviceSpec<H = unknown> {
@@ -62,6 +62,8 @@ export interface DeviceSpec<H = unknown> {
 export type Circuit = Record<string, DeviceSpec>;
 export type DevicesOf<C extends Circuit> = { [K in keyof C]: C[K] extends DeviceSpec<infer H> ? H : never };
 
+export type DeviceLead = `${string}.${string}`;
+
 export interface WireHandle {
   setPlugged(plugged: boolean): void;
 }
@@ -70,7 +72,7 @@ export interface CircuitContext<C extends Circuit = Circuit> {
   readonly values: Values;
   readonly devices: DevicesOf<C>;
   readonly clock: SimClock;
-  wire(lead: string): WireHandle;
+  wire(lead: DeviceLead): WireHandle;
   board: {
     setPower(on: boolean): void;
   };

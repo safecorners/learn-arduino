@@ -1,50 +1,50 @@
-import type { Net } from './types';
+import type { DeviceLead, Net } from './types';
 
 export type SignalTag = '5 V' | 'GND' | 'HIGH' | 'LOW';
 
 export type FlowDirection = 'out' | 'in';
 
 export interface WireSignal {
-  lead: string;
+  lead: DeviceLead;
   tag: SignalTag | null;
   flow: boolean;
   direction: FlowDirection;
 }
 
 export interface WireState {
-  lead: string;
+  lead: DeviceLead;
   net: Net;
   plugged: boolean;
-  flowing: boolean;
+  deviceFlowing: boolean;
 }
 
 export interface BoardState {
   working: boolean;
-  pins: ReadonlyMap<string, number>;
+  pinLevels: ReadonlyMap<string, number>;
 }
 
-function tagOf(net: Net, pins: ReadonlyMap<string, number>): SignalTag {
+function tagOf(net: Net, pinLevels: ReadonlyMap<string, number>): SignalTag {
   if (net === '5V') return '5 V';
   if (net === 'GND') return 'GND';
-  return (pins.get(net) ?? 0) > 0 ? 'HIGH' : 'LOW';
+  return (pinLevels.get(net) ?? 0) > 0 ? 'HIGH' : 'LOW';
 }
 
-const partOf = (lead: string) => lead.slice(0, lead.indexOf('.'));
+const deviceOf = (lead: DeviceLead) => lead.slice(0, lead.indexOf('.'));
 
 export function wireSignals(wires: readonly WireState[], board: BoardState): WireSignal[] {
-  const open = new Set(wires.filter((wire) => !wire.plugged).map((wire) => partOf(wire.lead)));
+  const openCircuits = new Set(wires.filter((wire) => !wire.plugged).map((wire) => deviceOf(wire.lead)));
   return wires.map((wire) => {
     const live = board.working && wire.plugged;
     return {
       lead: wire.lead,
-      tag: live ? tagOf(wire.net, board.pins) : null,
-      flow: live && wire.flowing && !open.has(partOf(wire.lead)),
+      tag: live ? tagOf(wire.net, board.pinLevels) : null,
+      flow: live && wire.deviceFlowing && !openCircuits.has(deviceOf(wire.lead)),
       direction: wire.net === 'GND' ? 'in' : 'out',
     };
   });
 }
 
-export function beadHeading(signal: Pick<WireSignal, 'flow' | 'direction'>, shown: boolean): -1 | 0 | 1 {
-  if (!shown || !signal.flow) return 0;
+export function beadHeading(signal: Pick<WireSignal, 'flow' | 'direction'>, flowShown: boolean): -1 | 0 | 1 {
+  if (!flowShown || !signal.flow) return 0;
   return signal.direction === 'out' ? 1 : -1;
 }

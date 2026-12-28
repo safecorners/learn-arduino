@@ -1,13 +1,13 @@
 import { createTrafficModule, TRAFFIC_COLORS, type TrafficPin } from '../../scene/modules';
-import type { WireColor } from '../colors';
+import type { SignalWireColor } from '../colors';
 import { isDigital, isSignal, pinLabel } from '../pins';
 import type { DeviceSpec, Lead, Net } from '../types';
-import { buildLamp, createLamp, lampLayout, lampLeads, lampLegs, type Led, type Series } from './lamp';
+import { buildLamp, createLamp, lampLayout, lampLeads, lampLegs, type Led, type ResistorSide } from './lamp';
 
 export type Light = 'r' | 'y' | 'g';
 const LIGHTS: readonly Light[] = ['r', 'y', 'g'];
 
-const NAMES: Record<Light, { pin: string; light: string; wire: WireColor }> = {
+const NAMES: Record<Light, { pin: string; light: string; wire: SignalWireColor }> = {
   r: { pin: 'R', light: '빨간불', wire: 'orange' },
   y: { pin: 'Y', light: '노란불', wire: 'yellow' },
   g: { pin: 'G', light: '초록불', wire: 'green' },
@@ -17,7 +17,7 @@ export type TrafficLight = Record<Light, Led>;
 
 export interface TrafficOptions {
   at?: number;
-  series?: Series;
+  series?: ResistorSide;
 }
 
 export function trafficLight(
@@ -93,13 +93,13 @@ export function trafficLight(
         build(view, buildEnv) {
           if (view === 'breadboard') {
             const built = buildLamp(layout, TRAFFIC_COLORS[light], buildEnv);
-            lamp.attach(built.led);
+            lamp.attachPart(built.led);
             return { object: built.object };
           }
           const module = createTrafficModule();
           module.place(buildEnv.slot(isDigital(net) ? 'back' : 'front'));
-          lamp.attach(module.lights[light]);
-          return { object: module.group, socket: (lead) => module.socket(lead as TrafficPin) };
+          lamp.attachPart(module.lights[light]);
+          return { object: module.group, socket: (leadId) => module.socket(leadId as TrafficPin) };
         },
       };
     },

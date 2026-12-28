@@ -1,26 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { createRuntime } from '@/circuit/runtime';
 import { lessons } from '@/lessons';
-import { defaults, isCircuitLesson, type Lesson, type SimIO, type Values } from '@/lessons/types';
+import { defaults, isCircuitLesson, type Lesson, type Rig, type SimIO, type Values } from '@/lessons/types';
 import type { Stage } from '@/scene/stage';
 
 const GAPS = [16.67, 33.33, 60, 100];
 const DEPTH = 9;
-const RESTART_PREFIX = 2;
-const RESTART_DEPTH = 6;
-const REFERENCE_MS = DEPTH * 100 + 400;
-const T0 = 5000;
-const EPSILON = 1e-6;
+const MAX_FRAMES_BEFORE_RESTART = 2;
+const MAX_FRAMES_AFTER_RESTART = 6;
+const LONGEST_RUN_MS = DEPTH * 100;
+const REFERENCE_RUN_MS = LONGEST_RUN_MS + 400;
+const REFERENCE_FRAME_MS = 1;
+const RAF_TIME_AT_START_MS = 5000;
+const BOUNDARY_SLACK_MS = 1e-6;
 
 const KNOWN: Record<string, string> = {};
 
-interface Subject {
-  start(io: SimIO): void;
-  update(now: number, dt: number): void;
-  stop(): void;
-}
+type RunnerDrivenRig = Pick<Rig, 'start' | 'update' | 'stop'>;
 
-function mount(lesson: Lesson, values: Values): Subject {
+function mount(lesson: Lesson, values: Values): RunnerDrivenRig {
   if (isCircuitLesson(lesson)) {
     const runtime = createRuntime(lesson, lesson.views?.[0] ?? 'module', {});
     runtime.setValues(values);
@@ -29,20 +27,20 @@ function mount(lesson: Lesson, values: Values): Subject {
   return lesson.mount({ stage: {} as Stage, values });
 }
 
-interface Happened {
+interface PinOrLogEvent {
   what: string;
   frame: number;
 }
 
 class Session {
-  private now = T0;
+  private now = RAF_TIME_AT_START_MS;
   private frame = 0;
-  private subject: Subject;
-  happened: Happened[] = [];
-  times = [0];
+  private rig: RunnerDrivenRig;
+  happened: PinOrLogEvent[] = [];
+  msAtFrame = [0];
 
   constructor(lesson: Lesson, values: Values) {
-    this.subject = mount(lesson, values);
+    this.rig = mount(lesson, values);
   }
 
   private io: SimIO = {
@@ -54,68 +52,70 @@ class Session {
   start(): void {
     this.frame = 0;
     this.happened = [];
-    this.times = [0];
-    this.subject.start(this.io);
+    this.msAtFrame = [0];
+    this.rig.start(this.io);
   }
 
   step(gap: number): void {
     this.now += gap;
     this.frame += 1;
-    this.times.push(this.times[this.frame - 1] + gap);
-    this.subject.update(this.now, gap);
+    this.msAtFrame.push(this.msAtFrame[this.frame - 1] + gap);
+    this.rig.update(this.now, gap);
   }
 
   stop(): void {
-    this.subject.stop();
+    this.rig.stop();
   }
 }
 
-function reference(lesson: Lesson, values: Values): Happened[] {
+const referenceMs = (event: PinOrLogEvent) => event.frame * REFERENCE_FRAME_MS;
+
+function referenceEvents(lesson: Lesson, values: Values): PinOrLogEvent[] {
   const session = new Session(lesson, values);
   session.start();
-  for (let ms = 0; ms < REFERENCE_MS; ms++) session.step(1);
+  for (let ms = 0; ms < REFERENCE_RUN_MS; ms += REFERENCE_FRAME_MS) session.step(REFERENCE_FRAME_MS);
   return session.happened;
 }
 
 interface Broken {
   why: string;
-  index: number;
+  eventIndex: number;
 }
 
-function drift(ref: readonly Happened[], seen: readonly Happened[], times: readonly number[]): Broken | null {
-  let lo = -1 - EPSILON;
-  let hi = (times[1] ?? 0) + EPSILON;
+function drift(ref: readonly PinOrLogEvent[], seen: readonly PinOrLogEvent[], msAtFrame: readonly number[]): Broken | null {
+  let minStartOffset = -REFERENCE_FRAME_MS - BOUNDARY_SLACK_MS;
+  let maxStartOffset = (msAtFrame[1] ?? 0) + BOUNDARY_SLACK_MS;
   for (let k = 0; k < seen.length; k++) {
     const expected = ref[k];
     const got = seen[k];
-    if (!expected) return { why: '기준 시간표에는 더 일어날 일이 없는데 일이 일어났어요.', index: k };
-    if (expected.what !== got.what) return { why: `일의 순서가 달라요. 기준은 ${expected.what}예요.`, index: k };
-    if ((expected.frame === 0) !== (got.frame === 0)) return { why: '시작할 때 일어나는 일과 프레임에서 일어나는 일이 뒤바뀌었어요.', index: k };
+    if (!expected) return { why: '기준 시간표에는 더 일어날 일이 없는데 일이 일어났어요.', eventIndex: k };
+    if (expected.what !== got.what) return { why: `일의 순서가 달라요. 기준은 ${expected.what}예요.`, eventIndex: k };
+    if ((expected.frame === 0) !== (got.frame === 0)) return { why: '시작할 때 일어나는 일과 프레임에서 일어나는 일이 뒤바뀌었어요.', eventIndex: k };
     if (got.frame === 0) continue;
-    if (got.frame > 1) lo = Math.max(lo, times[got.frame - 1] - expected.frame);
-    if (expected.frame > 1) hi = Math.min(hi, times[got.frame] - expected.frame + 1);
-    if (lo >= hi) return { why: '실행을 시작한 때를 0ms로 두고는 이 일의 때를 설명할 수 없어요.', index: k };
+    if (got.frame > 1) minStartOffset = Math.max(minStartOffset, msAtFrame[got.frame - 1] - referenceMs(expected));
+    if (expected.frame > 1) maxStartOffset = Math.min(maxStartOffset, msAtFrame[got.frame] - referenceMs(expected) + REFERENCE_FRAME_MS);
+    if (minStartOffset >= maxStartOffset) return { why: '실행을 시작한 때를 0ms로 두고는 이 일의 때를 설명할 수 없어요.', eventIndex: k };
   }
-  const next = ref[seen.length];
-  if (next && Math.max(lo, times[times.length - 1] - next.frame) >= hi) {
-    return { why: `${next.what}가 일어났어야 하는데 아직 일어나지 않았어요.`, index: seen.length };
+  const nextExpected = ref[seen.length];
+  if (nextExpected && Math.max(minStartOffset, msAtFrame[msAtFrame.length - 1] - referenceMs(nextExpected)) >= maxStartOffset) {
+    return { why: `${nextExpected.what}가 일어났어야 하는데 아직 일어나지 않았어요.`, eventIndex: seen.length };
   }
   return null;
 }
 
 interface Finding {
   values: Values;
-  before: number[];
+  gapsBeforeRestart: number[];
   gaps: number[];
-  seen: Happened[];
-  times: number[];
+  seen: PinOrLogEvent[];
+  msAtFrame: number[];
   broken: Broken;
 }
 
-function eachSequence(length: number, visit: (gaps: number[]) => boolean): boolean {
+function someGapSequence(length: number, matches: (gaps: number[]) => boolean): boolean {
   const pick = new Array<number>(length).fill(0);
   for (;;) {
-    if (visit(pick.map((i) => GAPS[i]))) return true;
+    if (matches(pick.map((i) => GAPS[i]))) return true;
     let at = length - 1;
     while (at >= 0 && pick[at] === GAPS.length - 1) pick[at--] = 0;
     if (at < 0) return false;
@@ -125,31 +125,31 @@ function eachSequence(length: number, visit: (gaps: number[]) => boolean): boole
 
 let runs = 0;
 
-function explore(lesson: Lesson, values: Values): Finding | null {
-  const ref = reference(lesson, values);
+function findShortestViolation(lesson: Lesson, values: Values): Finding | null {
+  const ref = referenceEvents(lesson, values);
   let finding: Finding | null = null;
 
-  const check = (before: number[], gaps: number[]): boolean => {
+  const check = (gapsBeforeRestart: number[], gaps: number[]): boolean => {
     runs += 1;
     const session = new Session(lesson, values);
     session.start();
-    if (before.length) {
-      for (const gap of before) session.step(gap);
+    if (gapsBeforeRestart.length) {
+      for (const gap of gapsBeforeRestart) session.step(gap);
       session.stop();
       session.start();
     }
     for (const gap of gaps) session.step(gap);
-    const broken = drift(ref, session.happened, session.times);
-    if (broken) finding = { values, before, gaps, seen: session.happened, times: session.times, broken };
+    const broken = drift(ref, session.happened, session.msAtFrame);
+    if (broken) finding = { values, gapsBeforeRestart, gaps, seen: session.happened, msAtFrame: session.msAtFrame, broken };
     return broken !== null;
   };
 
   for (let length = 1; length <= DEPTH; length++) {
-    if (eachSequence(length, (gaps) => check([], gaps))) return finding;
+    if (someGapSequence(length, (gaps) => check([], gaps))) return finding;
   }
-  for (let prefix = 1; prefix <= RESTART_PREFIX; prefix++) {
-    for (let length = 1; length <= RESTART_DEPTH; length++) {
-      if (eachSequence(prefix, (before) => eachSequence(length, (gaps) => check(before, gaps)))) return finding;
+  for (let prefix = 1; prefix <= MAX_FRAMES_BEFORE_RESTART; prefix++) {
+    for (let length = 1; length <= MAX_FRAMES_AFTER_RESTART; length++) {
+      if (someGapSequence(prefix, (gapsBeforeRestart) => someGapSequence(length, (gaps) => check(gapsBeforeRestart, gaps)))) return finding;
     }
   }
   return null;
@@ -167,24 +167,24 @@ function valueSets(lesson: Lesson): Values[] {
 const ms = (value: number) => `${Math.round(value * 100) / 100}ms`;
 
 function story(lesson: Lesson, finding: Finding): string {
-  const ref = reference(lesson, finding.values);
+  const ref = referenceEvents(lesson, finding.values);
   const ranged = Object.fromEntries(lesson.params.filter((p) => p.type === 'range').map((p) => [p.key, finding.values[p.key]]));
   const lines = [`${lesson.id} ${JSON.stringify(ranged)}`];
-  if (finding.before.length) lines.push(`  먼저 프레임 간격 [${finding.before.join(', ')}]ms로 실행하다 멈추고, 다시 실행했어요.`);
-  lines.push(`  프레임 간격 [${finding.gaps.join(', ')}]ms로 실행했어요. 프레임의 시각은 ${finding.times.slice(1).map(ms).join(', ')}예요.`);
+  if (finding.gapsBeforeRestart.length) lines.push(`  먼저 프레임 간격 [${finding.gapsBeforeRestart.join(', ')}]ms로 실행하다 멈추고, 다시 실행했어요.`);
+  lines.push(`  프레임 간격 [${finding.gaps.join(', ')}]ms로 실행했어요. 프레임의 시각은 ${finding.msAtFrame.slice(1).map(ms).join(', ')}예요.`);
   const firstSeen = finding.seen.find((event) => event.frame > 0);
   const firstRef = ref.find((event) => event.frame > 0);
-  const since = (frame: number) => finding.times[frame] - (firstSeen ? finding.times[firstSeen.frame] : 0);
-  const should = (event: Happened | undefined) => (event && firstRef ? event.frame - firstRef.frame : NaN);
+  const sinceFirstChange = (frame: number) => finding.msAtFrame[frame] - (firstSeen ? finding.msAtFrame[firstSeen.frame] : 0);
+  const scheduledSinceFirstChange = (event: PinOrLogEvent | undefined) => (event && firstRef ? referenceMs(event) - referenceMs(firstRef) : NaN);
   finding.seen.forEach((event, k) => {
     if (event.frame === 0) return lines.push(`  · ${event.what}: 시작할 때`);
-    const mark = k === finding.broken.index ? '  ← 여기서 어겨요' : '';
-    lines.push(`  · ${event.what}: ${event.frame}번째 프레임(첫 변화 뒤 ${ms(since(event.frame))}). 스케치의 시간표로는 첫 변화 뒤 ${ms(should(ref[k]))}${mark}`);
+    const mark = k === finding.broken.eventIndex ? '  ← 여기서 어겨요' : '';
+    lines.push(`  · ${event.what}: ${event.frame}번째 프레임(첫 변화 뒤 ${ms(sinceFirstChange(event.frame))}). 스케치의 시간표로는 첫 변화 뒤 ${ms(scheduledSinceFirstChange(ref[k]))}${mark}`);
   });
   lines.push(`  ${finding.broken.why}`);
-  if (finding.broken.index === finding.seen.length) {
-    const last = finding.times.length - 1;
-    lines.push(`  스케치의 시간표로는 첫 변화 뒤 ${ms(should(ref[finding.seen.length]))}에 일어나요. ${last}번째 프레임은 첫 변화 뒤 ${ms(since(last))}인데 그대로예요.`);
+  if (finding.broken.eventIndex === finding.seen.length) {
+    const last = finding.msAtFrame.length - 1;
+    lines.push(`  스케치의 시간표로는 첫 변화 뒤 ${ms(scheduledSinceFirstChange(ref[finding.seen.length]))}에 일어나요. ${last}번째 프레임은 첫 변화 뒤 ${ms(sinceFirstChange(last))}인데 그대로예요.`);
   }
   return lines.join('\n');
 }
@@ -200,7 +200,7 @@ describe('스케치의 시간은 프레임을 어떻게 나누든 같아요', ()
     it(`${lesson.id}: 핀이 바뀌는 때가 밀리지 않아요`, () => {
       const before = runs;
       const findings = valueSets(lesson)
-        .map((values) => explore(lesson, values))
+        .map((values) => findShortestViolation(lesson, values))
         .filter((finding) => finding !== null);
       const stories = findings.map((finding) => story(lesson, finding)).join('\n\n');
       console.log(`${lesson.id}: 값 ${valueSets(lesson).length}벌, 실행 ${(runs - before).toLocaleString('en-US')}번${findings.length ? '' : ', 어긴 경우 없음'}`);

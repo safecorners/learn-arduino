@@ -1,5 +1,8 @@
 const near = (value, target, slack = 70) => Math.abs(value - target) <= slack;
 const ON_LINE = (ms, sec) => `  delay(${ms});   // ${sec}초 켜진 상태로 기다리기`;
+const PRESSES_FROM_200_TO_500 = 6;
+const VIEW_REFRAME_MS = 700;
+const SCENE_RETURN_MS = 900;
 
 export default async function ({ page, lab, proof }) {
   await lab.open('blink');
@@ -11,7 +14,7 @@ export default async function ({ page, lab, proof }) {
   proof.check('값 단추를 누르면 L LED의 조작 카드가 열림', (await page.locator('#inspector-title').innerText()) === 'L LED');
   proof.check('초점이 그 값의 조절기에 있음', await page.evaluate(() => document.activeElement?.id === 'card-param-onMs'));
 
-  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < PRESSES_FROM_200_TO_500; i++) await page.keyboard.press('ArrowRight');
   proof.check('조절기 옆의 값이 500 ms', (await page.locator('output[for="card-param-onMs"]').innerText()) === '500 ms');
   const code = await lab.code();
   proof.check('코드의 delay와 주석이 함께 바뀜', code.includes(ON_LINE(500, 0.5)), code.filter((line) => line.includes('delay(')));
@@ -48,7 +51,7 @@ export default async function ({ page, lab, proof }) {
 
   await page.click('#view-toggle button[data-view="breadboard"]');
   await page.waitForSelector('.callout[data-id="led"].is-placed');
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(VIEW_REFRAME_MS);
   const dark = await lab.snap('led');
   await lab.inspect('led');
   await page.locator('#inspector [role="radio"]', { hasText: '파랑' }).click();
@@ -59,7 +62,7 @@ export default async function ({ page, lab, proof }) {
   await page.waitForFunction(() => document.querySelector('#pin-readout')?.textContent.includes('HIGH'), null, { timeout: 8_000 });
   await proof.shot('2-blue-led-lit');
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(SCENE_RETURN_MS);
   await page.waitForFunction(() => document.querySelector('#pin-readout')?.textContent.includes('HIGH'), null, { timeout: 8_000 });
   const lit = await lab.glow(dark, await lab.snap('led'));
   proof.check('켜진 LED가 파랗게 보임', lit.count >= 400 && lit.b > lit.r, lit);

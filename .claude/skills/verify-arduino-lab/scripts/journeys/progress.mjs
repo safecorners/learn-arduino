@@ -1,4 +1,5 @@
 const text = (page, selector) => page.locator(selector).innerText();
+const EMPTY_SCENE_SPOT = { x: 12, y: 12 };
 
 export default async function ({ page, lab, proof }) {
   await page.goto(lab.baseUrl + '/', { waitUntil: 'load' });
@@ -39,7 +40,7 @@ export default async function ({ page, lab, proof }) {
   await boxes.nth(0).uncheck();
   proof.check('체크를 풀면 진도가 다시 1/4', (await text(page, '#progress-text')) === '1/4');
 
-  await page.locator('#scene').click({ position: { x: 12, y: 12 } });
+  await page.locator('#scene').click({ position: EMPTY_SCENE_SPOT });
   await page.keyboard.press(']');
   await page.waitForURL('**/lessons/meet');
   proof.check('] 로 다음 수업(meet)', true);

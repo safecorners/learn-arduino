@@ -1,6 +1,8 @@
 const near = (value, target, slack = 70) => Math.abs(value - target) <= slack;
+const EMPTY_SCENE_SPOT = { x: 12, y: 12 };
+const MEET_INTERVAL_MS = 100;
 
-function phases(seen) {
+function completePhasesMs(seen) {
   const out = { HIGH: [], LOW: [] };
   for (let i = 1; i < seen.length - 1; i++) {
     const level = seen[i].text.includes('HIGH') ? 'HIGH' : 'LOW';
@@ -21,7 +23,7 @@ export default async function ({ page, lab, proof }) {
   proof.check('단추가 "■ 멈춤"으로 바뀜', (await page.locator('#run-sketch').innerText()) === '■ 멈춤');
   const seen = await lab.watchPins(3_300);
   proof.save('pin-changes', seen);
-  const { HIGH, LOW } = phases(seen);
+  const { HIGH, LOW } = completePhasesMs(seen);
   proof.check('13번 핀이 0.2초 HIGH, 0.8초 LOW로 되풀이', HIGH.length >= 2 && HIGH.every((ms) => near(ms, 200)) && LOW.every((ms) => near(ms, 800)), { HIGH, LOW });
 
   await page.waitForFunction(() => document.querySelector('#pin-readout')?.textContent.includes('HIGH'));
@@ -49,7 +51,7 @@ export default async function ({ page, lab, proof }) {
   proof.check('실행해 본 수업으로 저장됨 (arduino-lab:done)', storage['arduino-lab:done']?.includes('blink'), storage['arduino-lab:done']);
   proof.check('진도가 1/4', (await page.locator('#progress-text').innerText()) === '1/4');
 
-  await page.locator('#scene').click({ position: { x: 12, y: 12 } });
+  await page.locator('#scene').click({ position: EMPTY_SCENE_SPOT });
   await page.keyboard.press('Space');
   await page.waitForSelector('#serial-status[data-state="running"]', { timeout: 5_000 });
   proof.check('Space로 실행', true);
@@ -73,7 +75,7 @@ export default async function ({ page, lab, proof }) {
   await page.click('#run-from-part');
   await page.waitForSelector('#serial-status[data-state="running"]', { timeout: 5_000 });
   const beats = (await lab.watchPins(3_300)).slice(1).map((change) => change.at);
-  const late = beats.map((at, k) => at - beats[0] - k * 100);
+  const late = beats.map((at, k) => at - beats[0] - k * MEET_INTERVAL_MS);
   proof.save('meet-pin-changes', { beats, late });
   proof.check('meet: 30번 넘게 깜빡여도 밀린 시간이 한 프레임(40ms) 안', beats.length >= 31 && late.every((ms) => Math.abs(ms) <= 40), { changes: beats.length, last: late.at(-1) });
   const meetLines = (await lab.serial()).slice(3, 7);

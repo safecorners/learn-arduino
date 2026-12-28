@@ -11,11 +11,12 @@ const WORK = join(ROOT, '.verify/arduino-lab');
 const STATE = join(WORK, 'server.json');
 const LOG = join(WORK, 'server.log');
 const LOCK = join(ROOT, '.next/dev/lock');
-const CACHE = join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'verify-arduino-lab');
+const PLAYWRIGHT_INSTALL_DIR = join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'verify-arduino-lab');
 const PW_VERSION = '1.61.0';
 const READY_PATH = '/lessons/board';
 const READY_TEXT = '보드 알아보기';
-const GPU_ARGS =
+const CALLOUT_SETTLE_MS = 600;
+const WEBGL_BROWSER_ARGS =
   process.platform === 'darwin'
     ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
     : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
@@ -44,7 +45,7 @@ const git = (...args) => {
   }
 };
 
-function devServer() {
+function runningDevServer() {
   const lock = readJson(LOCK);
   if (!lock || !lock.pid || !alive(lock.pid)) return null;
   const url = lock.appUrl ?? lock.url ?? (lock.port ? `http://localhost:${lock.port}` : null);
@@ -61,7 +62,7 @@ async function answers(url) {
 }
 
 async function loadPlaywright() {
-  const entry = join(CACHE, 'node_modules/playwright-core/package.json');
+  const entry = join(PLAYWRIGHT_INSTALL_DIR, 'node_modules/playwright-core/package.json');
   if (!existsSync(entry)) throw new Error(`playwright-core가 없어요. 먼저 실행하세요: node ${process.argv[1]} setup`);
   const { chromium } = createRequire(entry)('playwright-core');
   return chromium;
@@ -69,19 +70,20 @@ async function loadPlaywright() {
 
 async function openBrowser({ headed = false } = {}) {
   const chromium = await loadPlaywright();
-  if (!existsSync(chromium.executablePath())) {
+  const fullChromiumPath = chromium.executablePath();
+  if (!existsSync(fullChromiumPath)) {
     throw new Error(`Chromium이 없어요. 먼저 실행하세요: node ${process.argv[1]} setup --browser`);
   }
-  return chromium.launch({ executablePath: chromium.executablePath(), headless: !headed, args: GPU_ARGS });
+  return chromium.launch({ executablePath: fullChromiumPath, headless: !headed, args: WEBGL_BROWSER_ARGS });
 }
 
 async function setup(flags) {
-  mkdirSync(CACHE, { recursive: true });
-  if (!existsSync(join(CACHE, 'package.json'))) writeFileSync(join(CACHE, 'package.json'), '{"private":true}\n');
-  const installed = readJson(join(CACHE, 'node_modules/playwright-core/package.json'))?.version;
+  mkdirSync(PLAYWRIGHT_INSTALL_DIR, { recursive: true });
+  if (!existsSync(join(PLAYWRIGHT_INSTALL_DIR, 'package.json'))) writeFileSync(join(PLAYWRIGHT_INSTALL_DIR, 'package.json'), '{"private":true}\n');
+  const installed = readJson(join(PLAYWRIGHT_INSTALL_DIR, 'node_modules/playwright-core/package.json'))?.version;
   if (installed !== PW_VERSION) {
-    console.log(`playwright-core@${PW_VERSION}을 ${CACHE}에 깔아요.`);
-    execFileSync('npm', ['install', `playwright-core@${PW_VERSION}`, '--no-audit', '--no-fund'], { cwd: CACHE, stdio: 'inherit' });
+    console.log(`playwright-core@${PW_VERSION}을 ${PLAYWRIGHT_INSTALL_DIR}에 깔아요.`);
+    execFileSync('npm', ['install', `playwright-core@${PW_VERSION}`, '--no-audit', '--no-fund'], { cwd: PLAYWRIGHT_INSTALL_DIR, stdio: 'inherit' });
   }
   const chromium = await loadPlaywright();
   if (existsSync(chromium.executablePath())) return console.log(`준비됐어요. 브라우저: ${chromium.executablePath()}`);
@@ -90,13 +92,13 @@ async function setup(flags) {
     process.exitCode = 1;
     return;
   }
-  execFileSync('node', [join(CACHE, 'node_modules/playwright-core/cli.js'), 'install', 'chromium'], { stdio: 'inherit' });
+  execFileSync('node', [join(PLAYWRIGHT_INSTALL_DIR, 'node_modules/playwright-core/cli.js'), 'install', 'chromium'], { stdio: 'inherit' });
 }
 
 async function launch() {
   mkdirSync(WORK, { recursive: true });
   if (!existsSync(join(ROOT, 'node_modules/next'))) throw new Error('의존성이 없어요. 먼저 npm install을 실행하세요.');
-  const running = devServer();
+  const running = runningDevServer();
   if (running) {
     if (!(await answers(running.url))) throw new Error(`개발 서버(pid ${running.pid}, ${running.url})가 답하지 않아요. doctor로 확인하세요.`);
     const mine = readJson(STATE);
@@ -109,12 +111,12 @@ async function launch() {
   child.unref();
   for (let waited = 0; waited < 120_000; waited += 500) {
     await sleep(500);
-    const server = devServer();
+    const server = runningDevServer();
     if (server && (await answers(server.url))) {
       writeFileSync(STATE, JSON.stringify({ ...server, devPid: server.pid, ours: true, group: child.pid }, null, 2));
       return console.log(`개발 서버를 띄웠어요: ${server.url} (기록: ${LOG})`);
     }
-    if (!alive(child.pid) && !devServer()) break;
+    if (!alive(child.pid) && !runningDevServer()) break;
   }
   try {
     process.kill(-child.pid, 'SIGTERM');
@@ -126,7 +128,7 @@ async function doctor() {
   const rows = [];
   const row = (ok, label, detail = '') => rows.push({ ok, label, detail });
   const state = readJson(STATE);
-  const server = devServer();
+  const server = runningDevServer();
   row(existsSync(join(ROOT, 'node_modules/next')), '의존성(node_modules)');
   row(Boolean(server), '이 체크아웃의 개발 서버(.next/dev/lock)', server ? `pid ${server.pid}, ${server.url}` : 'launch를 먼저 실행하세요');
   row(Boolean(state && server && state.devPid === server.pid), 'launch가 적어 둔 서버와 같은 서버', state ? (state.ours ? '이 도우미가 띄움' : '다른 곳에서 띄운 것을 빌려 씀') : 'server.json 없음');
@@ -190,7 +192,7 @@ function labFor(page, baseUrl) {
       await page.goto(`${baseUrl}/lessons/${lessonId}`, { waitUntil: 'load' });
       await page.waitForSelector('#scene', { timeout: 60_000 });
       await page.waitForSelector('.callouts .callout.is-placed', { timeout: 30_000 });
-      await page.waitForTimeout(600);
+      await page.waitForTimeout(CALLOUT_SETTLE_MS);
     },
     serial: () => page.locator('#serial-lines > *').allInnerTexts(),
     runState: () => page.locator('#serial-status').getAttribute('data-state'),
@@ -227,17 +229,17 @@ function labFor(page, baseUrl) {
       ),
     tags: () => page.locator('.signal-tag.is-placed').evaluateAll((tags) => tags.map((tag) => tag.textContent).filter(Boolean).sort()),
     async stored(key, test, timeout = 3_000) {
-      let value;
+      let lastRead;
       for (let waited = 0; waited <= timeout; waited += 100) {
-        value = (await lab.storage())[key];
-        if (test(value)) break;
+        lastRead = (await lab.storage())[key];
+        if (test(lastRead)) break;
         await page.waitForTimeout(100);
       }
-      return value;
+      return lastRead;
     },
-    async snap(partId, size = 120) {
+    async snap(partId, sidePx = 120) {
       const box = await page.locator(`.hotspot[data-id="${partId}"]`).boundingBox();
-      const clip = { x: Math.round(box.x + box.width / 2 - size / 2), y: Math.round(box.y + box.height / 2 - size / 2), width: size, height: size };
+      const clip = { x: Math.round(box.x + box.width / 2 - sidePx / 2), y: Math.round(box.y + box.height / 2 - sidePx / 2), width: sidePx, height: sidePx };
       return (await page.screenshot({ clip })).toString('base64');
     },
     glow: (before, after) =>
@@ -254,9 +256,11 @@ function labFor(page, baseUrl) {
           let count = 0;
           const sum = [0, 0, 0];
           for (let i = 0; i < p.length; i += 4) {
-            const [max0, min0] = [Math.max(p[i], p[i + 1], p[i + 2]), Math.min(p[i], p[i + 1], p[i + 2])];
-            const [max1, min1] = [Math.max(q[i], q[i + 1], q[i + 2]), Math.min(q[i], q[i + 1], q[i + 2])];
-            if (max1 - max0 < 24 || max1 - min1 - (max0 - min0) < 24) continue;
+            const [maxBefore, minBefore] = [Math.max(p[i], p[i + 1], p[i + 2]), Math.min(p[i], p[i + 1], p[i + 2])];
+            const [maxAfter, minAfter] = [Math.max(q[i], q[i + 1], q[i + 2]), Math.min(q[i], q[i + 1], q[i + 2])];
+            const brightnessGain = maxAfter - maxBefore;
+            const colorfulnessGain = maxAfter - minAfter - (maxBefore - minBefore);
+            if (brightnessGain < 24 || colorfulnessGain < 24) continue;
             count++;
             for (let c = 0; c < 3; c++) sum[c] += q[i + c];
           }
@@ -273,7 +277,7 @@ function labFor(page, baseUrl) {
 async function drive(file, flags) {
   if (!file) throw new Error('여정 파일을 적어 주세요: drive <journey.mjs>');
   const state = readJson(STATE);
-  const server = devServer();
+  const server = runningDevServer();
   const baseUrl = flags['base-url'] ?? (state && server && state.devPid === server.pid ? server.url : null);
   if (!baseUrl) throw new Error('이 실행이 확인한 서버가 없어요. launch와 doctor를 먼저 실행하세요.');
   const name = basename(file).replace(/\.mjs$/, '');
@@ -286,10 +290,10 @@ async function drive(file, flags) {
   const context = await browser.newContext({ viewport: { width, height }, permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await context.newPage();
   const report = { journey: name, baseUrl, head: git('rev-parse', '--short', 'HEAD'), startedAt: new Date().toISOString(), checks: [], notes: {}, files: [], console: [] };
-  const allowed = ['/favicon.ico'];
-  const logError = (line) => allowed.some((part) => line.includes(part)) || report.console.push(line);
-  page.on('console', (msg) => msg.type() === 'error' && logError(`${msg.text()} (${msg.location().url})`));
-  page.on('pageerror', (error) => logError(`pageerror: ${error.message}`));
+  const expectedErrors = ['/favicon.ico'];
+  const logUnlessExpected = (line) => expectedErrors.some((part) => line.includes(part)) || report.console.push(line);
+  page.on('console', (msg) => msg.type() === 'error' && logUnlessExpected(`${msg.text()} (${msg.location().url})`));
+  page.on('pageerror', (error) => logUnlessExpected(`pageerror: ${error.message}`));
 
   const proof = {
     dir: out,
@@ -298,7 +302,7 @@ async function drive(file, flags) {
       console.log(`${ok ? '✓' : '✗'} ${label}${detail === undefined ? '' : ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`}`);
     },
     note: (label, value) => (report.notes[label] = value),
-    allowConsole: (part) => allowed.push(part),
+    allowConsole: (part) => expectedErrors.push(part),
     async shot(label, selector) {
       const path = join(out, `${label}.png`);
       await (selector ? page.locator(selector).screenshot({ path }) : page.screenshot({ path }));

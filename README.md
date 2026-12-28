@@ -107,6 +107,7 @@ src/
                작은 상태 저장소(store), localStorage 저장(persist), 화면 틀과 실행 기록 높이(layout), 수업 주소(routes)
 scripts/extract-board.mjs   공식 보드 설계 파일 → src/scene/uno-layout.json
 scripts/sync-sketches.mjs   원본 수업 문서의 스케치 → src/lessons/__fixtures__/sketches/
+scripts/comments.mjs        코드에 남은 주석 찾기 (--strip을 붙이면 걷어내요). 코드에는 주석을 쓰지 않아요
 vendor/arduino-uno-r3/      Arduino UNO R3 EAGLE 보드 파일 (CC BY-SA 4.0)
 AGENTS.md                   관례와 작업 방식. 변경마다 SPEC-<변경>.md 하나, 계획과 할 일은 tasks/
 docs/TASKS.md               작업 현황과 순서
@@ -122,8 +123,8 @@ React는 화면(UI)만 그리고, 3D 장면과 시뮬레이션(`scene/`, `sim/`,
 - 점퍼선마다 무엇을 보일지는 순수 함수 `circuit/signals.ts`의 `wireSignals`가 정합니다: 보드가 일하는지(전원, 실행), 선이 꽂혔는지, 그 선의 그물(5V, GND, 핀)과 핀의 값, 장치가 전류를 받는지(`Device.flowing`)에서 꼬리표와 흐름, 방향이 나옵니다. 한 장치의 선이 하나라도 빠져 있으면 그 장치의 선에는 흐름이 없습니다. `runtime`이 핀의 값과 꽂힘을 모아 `signals()`로 내놓고, `assemble`이 화면을 그릴 때마다 그것을 읽어 구슬(`scene/flow.ts`)을 움직입니다. 구슬은 전선 곡선 위의 조금 굵은 튜브에 셰이더로 그린 무늬라서, 프레임마다 바뀌는 것은 밀린 거리와 불투명도뿐입니다. `FX_LAYER`에 있어서 윤곽선이 생기지 않고 광선(누르기, 올리기)도 건너뛰며, 장면의 크기를 잴 때(`Stage.fit`) 빠져서 처음 시점이 그대로입니다. 꼬리표(`stage/SignalLayer.tsx`)는 말풍선처럼 DOM을 바로 고치고, 자리는 `lib/callouts.ts`의 `placeTags`가 정합니다. 후보는 선을 따라 찍은 자리마다 셋(선 위, 화면에서 본 선의 양옆)이고, 카드, 점, 도구 막대, 핀 표시, 열린 카드의 점선과 겹치지 않는 첫 후보를 고릅니다. 다른 점퍼선도 덮지 않고(간격은 화면에서 본 선의 굵기를 따라 커짐), 그런 후보가 없으면 숨깁니다. 시점이 움직이는 동안에는 `shiftAside`가 고른 자리의 다른 쪽이나 가장 가까운 괜찮은 곳으로 옮기기만 하고(없으면 그동안 감춤), 멈춘 뒤 `placeTags`가 다시 고릅니다(가까우면 120ms 미끄러지고, 60px보다 멀면 새 자리에서 나타남). 카드는 미끄러져 갈 자리를 봅니다: `CalloutLayer`가 자리를 잡을 때 카드에 `data-rest-x/y`를 적고 `host`의 `data-cards-placed`를 올리면 꼬리표가 다음 그림에서 다시 고릅니다. 꼬리표가 생기거나 사라질 때, 시점이 멈춘 뒤(140ms), 멈춰 있는 동안 250ms마다(카드가 열리고 닫히는 것을 따라가려고) 다시 정합니다. 글이 HIGH와 LOW로 바뀔 때는 크기가 같아서 다시 정하지 않습니다.
 - 3D 화면을 누르면 손이나 마우스 단추를 떼는 순간(`pointerup`)에 고릅니다. 손가락이면 브라우저가 그 뒤에 `click`을 만들면서 대상을 그때의 화면에서 다시 찾기 때문에, 방금 뜬 조작 카드의 단추가 눌립니다. 그래서 톡 친 뒤의 `touchend`를 막아 `click`이 생기지 않게 합니다(`scene/pointer.ts`).
 - 말풍선은 마우스를 따라다녀서 React 상태를 거치지 않고 DOM을 바로 고칩니다(`stage/Tooltip.tsx`). `Pointer`가 한 프레임에 한 번 마우스 아래의 부품을 찾고, 마우스가 가만히 있어도 시점이 바뀌면 그 자리에서 다시 찾습니다(`scene/pointer.ts`). 가리킬 수 있는 것의 순서는 `lib/tips.ts`의 `pointables`, 글은 `tipOf`가 정합니다: 이 수업에 카드가 있는 부분이면 카드와 같은 글, 아니면 `board-parts.ts`의 작은 부품, 점퍼선이면 배선 카드의 글.
-- 누른 것은 모두 id 하나로 다룹니다(`StageOverlay`의 `inspecting`): 수업의 부품(`board-usb`)이면 조작 카드, 보드에 그린 부품 하나(`board:Y1`)나 점퍼선(`wire:0`)이면 설명 카드입니다. 설명 카드의 글은 `tips.ts`의 `noteOf`가 만들고, 틀은 조작 카드와 같은 `Inspector`입니다. 이 수업에 카드가 있는 부분은 전처럼 그 카드가 열리도록 올리기만 받습니다(`select: false`).
-- 설명 카드를 연 부품의 둘레 표시는 3D가 아니라 점선과 같은 SVG에 그립니다(`CalloutLayer`의 `pinned`). 3D의 테두리는 작은 부품에서 옆의 부품과 기판에 묻혀 보이지 않습니다.
+- 누른 것은 모두 id 하나로 다룹니다(`StageOverlay`의 `inspecting`): 수업의 부품(`board-usb`)이면 조작 카드, 보드에 그린 부품 하나(`board:Y1`)나 점퍼선(`wire:0`)이면 설명 카드입니다. 설명 카드의 글은 `tips.ts`의 `noteOf`가 만들고, 틀은 조작 카드와 같은 `Inspector`입니다. 이 수업에 카드가 있는 부분은 전처럼 그 카드가 열리도록 올리기만 받습니다(`selectable: false`).
+- 설명 카드를 연 부품의 둘레 표시는 3D가 아니라 점선과 같은 SVG에 그립니다(`CalloutLayer`의 `noteTarget`). 3D의 테두리는 작은 부품에서 옆의 부품과 기판에 묻혀 보이지 않습니다.
 - 목록에서 고른 부품이 처음 시점에서 가려져 있으면 `stage.focus()`가 보일 때까지 내려다보는 각도를 올립니다(`scene/camera.ts`의 `liftUntil`). 설명 카드로 다가간 것은 `Stage`가 따로 기억해서, 이어서 다른 것을 볼 때는 그 앞에 보던 방향과 배율에서 시작합니다(`beforeNote`). 그사이 사용자가 바꾼 것은 바꾼 그대로입니다.
 - 값 하나의 조절기는 한 곳에만 있습니다(`lib/controls.ts`의 `routeParams`): 부품을 조작하는 값(`on`)은 그 부품의 조작 카드, 부품과 짝인 스케치 값(`pair`)은 짝인 부품 가운데 화면에 있는 첫 부품의 조작 카드입니다. 놓일 카드가 없는 값만 수업 패널에 남습니다. 지금 수업에서는 3D 화면을 띄우지 못했을 때뿐입니다. 조절기의 DOM id는 카드에서 `card-param-<key>`, 패널에서 `param-<key>`입니다.
 - 넓은 배치(폭 1100px 초과)의 수업 패널은 CSS만으로 나눕니다(`globals.css`의 `@media (width > 1100px)`). 스케치가 내용만큼 자리를 잡고 나머지를 수업 정보가 씁니다. 자리가 모자라면 수업 정보(글 두 줄 반까지), 코드 칸(세 줄 반까지), 수업 정보(제목과 탭까지), 실행 기록의 차례로 줄어듭니다. 이 차례를 flex의 줄어드는 비율로 정하려고 `.sketch`를 `display: contents`로 두어, 수업 정보와 코드 칸, 실행 기록이 같은 flex의 항목이 되게 했습니다.

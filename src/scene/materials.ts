@@ -33,7 +33,7 @@ export function canvasTexture(
   widthMm: number,
   heightMm: number,
   pxPerMm: number,
-  draw: (g: CanvasRenderingContext2D, s: number) => void,
+  draw: (g: CanvasRenderingContext2D, pxPerMm: number) => void,
 ): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = Math.round(widthMm * pxPerMm);

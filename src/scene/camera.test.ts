@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { beforeNote, ease, fitScale, fitZoom, insetShift, liftUntil, ndcToScreen, orbitY, steerZoom, zoomRange } from './camera';
+import {
+  approachZoomRange,
+  beforeNote,
+  easeInOut,
+  fitMmPerPx,
+  fitZoom,
+  insetShift,
+  liftUntil,
+  ndcToScreen,
+  orbitY,
+  steerZoom,
+  type DirectionToCamera,
+} from './camera';
 
 describe('확대 배율 (정사영 카메라)', () => {
-  it('공이 화면의 짧은 쪽에서 정한 만큼을 차지해요', () => {
+  it('공이 화면의 짧은 쪽에서 정한 만큼을 차지해요 (100mm의 70%를 지름 20mm로 채우면 3.5배)', () => {
     expect(fitZoom(10, 200, 100, 0.7, 1, 10)).toBeCloseTo(3.5);
     expect(fitZoom(10, 100, 200, 0.7, 1, 10)).toBeCloseTo(3.5);
   });
@@ -23,24 +35,24 @@ describe('확대 배율 (정사영 카메라)', () => {
 
 describe('시점이 옮겨 가는 빠르기', () => {
   it('0에서 출발해 1에 닿고, 그 사이에서는 늘 나아가요', () => {
-    expect(ease(0)).toBe(0);
-    expect(ease(1)).toBe(1);
-    expect(ease(0.5)).toBeCloseTo(0.5);
+    expect(easeInOut(0)).toBe(0);
+    expect(easeInOut(1)).toBe(1);
+    expect(easeInOut(0.5)).toBeCloseTo(0.5);
     let before = 0;
     for (let t = 0.05; t <= 1; t += 0.05) {
-      expect(ease(t)).toBeGreaterThan(before);
-      before = ease(t);
+      expect(easeInOut(t)).toBeGreaterThan(before);
+      before = easeInOut(t);
     }
   });
 
   it('범위를 벗어난 값은 처음과 끝으로 봐요', () => {
-    expect(ease(-1)).toBe(0);
-    expect(ease(2)).toBe(1);
+    expect(easeInOut(-1)).toBe(0);
+    expect(easeInOut(2)).toBe(1);
   });
 
   it('출발과 도착이 느려요', () => {
-    expect(ease(0.1)).toBeLessThan(0.1);
-    expect(ease(0.9)).toBeGreaterThan(0.9);
+    expect(easeInOut(0.1)).toBeLessThan(0.1);
+    expect(easeInOut(0.9)).toBeGreaterThan(0.9);
   });
 });
 
@@ -55,21 +67,21 @@ describe('화면 좌표', () => {
 describe('장면을 남은 자리에 맞추기', () => {
   const scene = { width: 160, height: 90 };
 
-  it('가로가 모자라면 가로에, 세로가 모자라면 세로에 맞춰요', () => {
-    expect(fitScale(scene, 800, 800)).toBeCloseTo(160 / 756);
-    expect(fitScale(scene, 2000, 200)).toBeCloseTo(90 / 168);
+  it('가로가 모자라면 가로에, 세로가 모자라면 세로에 맞춰요 (여백을 뺀 756px와 168px)', () => {
+    expect(fitMmPerPx(scene, 800, 800)).toBeCloseTo(160 / 756);
+    expect(fitMmPerPx(scene, 2000, 200)).toBeCloseTo(90 / 168);
   });
 
   it('장면이 작아도 정해 둔 것보다 가까이 다가가지 않아요', () => {
-    expect(fitScale({ width: 20, height: 10 }, 800, 600, 0.15)).toBe(0.15);
+    expect(fitMmPerPx({ width: 20, height: 10 }, 800, 600, 0.15)).toBe(0.15);
   });
 
   it('자리가 좁아지면 장면이 작아져요 (mm/px가 커져요)', () => {
-    expect(fitScale(scene, 400, 800)).toBeGreaterThan(fitScale(scene, 800, 800));
+    expect(fitMmPerPx(scene, 400, 800)).toBeGreaterThan(fitMmPerPx(scene, 800, 800));
   });
 
-  it('좁은 자리에서는 여백도 줄어요', () => {
-    expect(fitScale(scene, 200, 800)).toBeCloseTo(160 / 176);
+  it('좁은 자리에서는 여백도 줄어요 (200px이면 양쪽에 6%인 12px씩)', () => {
+    expect(fitMmPerPx(scene, 200, 800)).toBeCloseTo(160 / 176);
   });
 });
 
@@ -87,7 +99,7 @@ describe('가려진 쪽의 반대로 밀기', () => {
     expect(insetShift(300, 40, 340)).toBe(130);
   });
 
-  it('가려진 자리를 다 쓰지 못하면 같은 비율로 줄여요', () => {
+  it('가려진 600px 가운데 300px만 비울 수 있으면 두 쪽을 같은 비율로 줄여요', () => {
     expect(insetShift(600, 0, 300)).toBe(150);
     expect(insetShift(400, 200, 300)).toBe(50);
   });
@@ -112,7 +124,7 @@ describe('키보드로 움직이는 시점', () => {
     expect(back.z).toBeCloseTo(-7);
   });
 
-  it('확대는 1초에 정한 배수만큼 커지고, 축소는 그만큼 작아져요', () => {
+  it('확대는 1초에 정한 배수만큼 커지고 축소는 그만큼 작아져요. 프레임을 잘게 나눠도 같은 곳에 닿아요', () => {
     expect(steerZoom(1, 1, 1000, 2, 0.6, 5)).toBeCloseTo(2);
     expect(steerZoom(2, -1, 1000, 2, 0.6, 5)).toBeCloseTo(1);
     let zoom = 1;
@@ -131,29 +143,29 @@ describe('키보드로 움직이는 시점', () => {
 });
 
 describe('가려진 것이 보일 때까지 시점 들어 올리기', () => {
-  const home = { x: 0.62, y: 0.95, z: 1 };
-  const degrees = (d: { x: number; y: number; z: number }) => (Math.atan2(d.y, Math.hypot(d.x, d.z)) * 180) / Math.PI;
-  const around = (d: { x: number; z: number }) => Math.atan2(d.x, d.z);
+  const homeDirection = { x: 0.62, y: 0.95, z: 1 };
+  const elevationDeg = (d: DirectionToCamera) => (Math.atan2(d.y, Math.hypot(d.x, d.z)) * 180) / Math.PI;
+  const azimuth = (d: { x: number; z: number }) => Math.atan2(d.x, d.z);
 
   it('이미 보이면 방향을 바꾸지 않아요', () => {
-    expect(liftUntil(home, () => false)).toEqual(home);
+    expect(liftUntil(homeDirection, () => false)).toEqual(homeDirection);
   });
 
   it('보이는 첫 높이까지만 올리고, 도는 방향은 그대로예요', () => {
-    const lifted = liftUntil(home, (d) => degrees(d) < 60);
-    expect(degrees(lifted)).toBeGreaterThanOrEqual(60);
-    expect(degrees(lifted)).toBeLessThan(70);
-    expect(around(lifted)).toBeCloseTo(around(home), 6);
+    const lifted = liftUntil(homeDirection, (d) => elevationDeg(d) < 60);
+    expect(elevationDeg(lifted)).toBeGreaterThanOrEqual(60);
+    expect(elevationDeg(lifted)).toBeLessThan(70);
+    expect(azimuth(lifted)).toBeCloseTo(azimuth(homeDirection), 6);
     expect(Math.hypot(lifted.x, lifted.y, lifted.z)).toBeCloseTo(1, 6);
   });
 
   it('거의 똑바로 위까지 올려도 가려져 있으면 처음 방향 그대로예요', () => {
     const seen: number[] = [];
-    const same = liftUntil(home, (d) => {
-      seen.push(degrees(d));
+    const same = liftUntil(homeDirection, (d) => {
+      seen.push(elevationDeg(d));
       return true;
     });
-    expect(same).toEqual(home);
+    expect(same).toEqual(homeDirection);
     expect(Math.max(...seen)).toBeLessThan(90);
     expect(Math.max(...seen)).toBeGreaterThan(75);
   });
@@ -161,21 +173,21 @@ describe('가려진 것이 보일 때까지 시점 들어 올리기', () => {
 
 describe('다가갈 때의 배율 범위', () => {
   it('보던 배율보다 작게도, 정한 것보다 크게도 가지 않아요', () => {
-    expect(zoomRange(1.2, 1.8, 14)).toEqual({ min: 1.2, max: 1.8 });
+    expect(approachZoomRange(1.2, 1.8, 14)).toEqual({ min: 1.2, max: 1.8 });
   });
 
   it('이미 더 크게 보고 있었으면 정한 배율로 물러나요', () => {
-    expect(zoomRange(5, 1.8, 14)).toEqual({ min: 1.8, max: 1.8 });
+    expect(approachZoomRange(5, 1.8, 14)).toEqual({ min: 1.8, max: 1.8 });
   });
 
   it('확대해서 찾은 작은 부품이면 물러나지 않아요', () => {
-    expect(zoomRange(5, 1.8, 14, true)).toEqual({ min: 5, max: 5 });
-    expect(zoomRange(1.2, 1.8, 14, true)).toEqual({ min: 1.2, max: 1.8 });
+    expect(approachZoomRange(5, 1.8, 14, true)).toEqual({ min: 5, max: 5 });
+    expect(approachZoomRange(1.2, 1.8, 14, true)).toEqual({ min: 1.2, max: 1.8 });
   });
 
   it('확대할 수 있는 끝을 넘지 않아요', () => {
-    expect(zoomRange(5, 4, 3, true)).toEqual({ min: 3, max: 3 });
-    expect(zoomRange(1, 4, 3)).toEqual({ min: 1, max: 3 });
+    expect(approachZoomRange(5, 4, 3, true)).toEqual({ min: 3, max: 3 });
+    expect(approachZoomRange(1, 4, 3)).toEqual({ min: 1, max: 3 });
   });
 });
 

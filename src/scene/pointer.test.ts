@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { matchHit, matchHits, Pointer, type Selectable } from './pointer';
 
-function scene() {
+function boardAndLamp() {
   const board = new THREE.Group();
   const pcb = new THREE.Mesh();
   const crystal = new THREE.Group();
@@ -20,18 +20,18 @@ const at = (x = 5, y = 5, z = 5) => new THREE.Vector3(x, y, z);
 
 describe('광선이 닿은 곳에서 올린 것과 누를 것 찾기', () => {
   it('닿은 것이 없으면 둘 다 없어요', () => {
-    const { board } = scene();
+    const { board } = boardAndLamp();
     expect(matchHit([{ id: 'board', object: board }], null)).toEqual({ hover: null, select: null });
     expect(matchHit([{ id: 'board', object: board }], undefined)).toEqual({ hover: null, select: null });
   });
 
   it('목록에 없는 물체에 닿으면 둘 다 없어요', () => {
-    const { board, bulb } = scene();
+    const { board, bulb } = boardAndLamp();
     expect(matchHit([{ id: 'board', object: board }], { object: bulb, point: at() })).toEqual({ hover: null, select: null });
   });
 
   it('올리기는 목록의 첫 맞는 항목이에요', () => {
-    const { board, crystal, can } = scene();
+    const { board, crystal, can } = boardAndLamp();
     const list: Selectable[] = [
       { id: 'board:Y1', object: crystal, select: false },
       { id: 'board', object: board },
@@ -40,7 +40,7 @@ describe('광선이 닿은 곳에서 올린 것과 누를 것 찾기', () => {
   });
 
   it('누르기는 올릴 수만 있는 항목을 건너뛴 첫 맞는 항목이에요 (회로 수업: 작은 부품을 누르면 보드)', () => {
-    const { board, crystal, can, pcb } = scene();
+    const { board, crystal, can, pcb } = boardAndLamp();
     const list: Selectable[] = [
       { id: 'board:Y1', object: crystal, select: false },
       { id: 'board', object: board },
@@ -50,7 +50,7 @@ describe('광선이 닿은 곳에서 올린 것과 누를 것 찾기', () => {
   });
 
   it('올릴 수만 있는 항목만 맞으면 누를 것이 없어요 (보드만 보는 수업: 작은 부품과 기판)', () => {
-    const { board, crystal, can, pcb, usb, usbBox } = scene();
+    const { board, crystal, can, pcb, usb, usbBox } = boardAndLamp();
     const list: Selectable[] = [
       { id: 'board:Y1', object: crystal, select: false },
       { id: 'board:X2', object: usb, select: false },
@@ -62,7 +62,7 @@ describe('광선이 닿은 곳에서 올린 것과 누를 것 찾기', () => {
   });
 
   it('카드가 있는 부분의 몸체는 몸체의 이름으로 올려지고, 누르면 그 부분이 골라져요', () => {
-    const { board, crystal, usb, usbBox } = scene();
+    const { board, crystal, usb, usbBox } = boardAndLamp();
     const list: Selectable[] = [
       { id: 'board:Y1', object: crystal, select: false },
       { id: 'board:X2', object: usb, select: false },
@@ -72,8 +72,8 @@ describe('광선이 닿은 곳에서 올린 것과 누를 것 찾기', () => {
     expect(matchHit(list, { object: usb, point: at() })).toEqual({ hover: 'board:X2', select: 'board-usb' });
   });
 
-  it('상자가 있는 항목은 닿은 점이 그 안일 때만 맞아요', () => {
-    const { board, pcb, usbBox } = scene();
+  it('상자가 있는 항목은 닿은 점이 그 안일 때만 맞아요. 상자 밖의 기판은 보드예요', () => {
+    const { board, pcb, usbBox } = boardAndLamp();
     const list: Selectable[] = [
       { id: 'board-usb', object: board, within: usbBox },
       { id: 'board', object: board, select: false },
@@ -82,8 +82,8 @@ describe('광선이 닿은 곳에서 올린 것과 누를 것 찾기', () => {
     expect(matchHit(list, { object: pcb, point: at(11, 0, 9) })).toEqual({ hover: 'board', select: null });
   });
 
-  it('구역이 있는 부분(디지털 핀의 두 줄)은 둘레의 기판에서도 그 구역으로 올려지고, 누르면 그 부분이 골라져요', () => {
-    const { board, pcb } = scene();
+  it('구역이 있는 부분(디지털 핀의 두 줄)은 둘레의 기판에서도 그 구역으로 올려지고, 누르면 그 부분이 골라져요. 구역이 겹치면 앞에 적은 구역이에요', () => {
+    const { board, pcb } = boardAndLamp();
     const box = (from: number, to: number) => new THREE.Box3(new THREE.Vector3(from, 0, 0), new THREE.Vector3(to, 10, 10));
     const list: Selectable[] = [
       { id: 'board:IOH', object: board, within: box(0, 11), select: false },
@@ -98,7 +98,7 @@ describe('광선이 닿은 곳에서 올린 것과 누를 것 찾기', () => {
   });
 
   it('작은 부품이 큰 부분의 상자 안에 있어도 작은 부품의 이름이 먼저예요', () => {
-    const { board, crystal, can, usbBox } = scene();
+    const { board, crystal, can, usbBox } = boardAndLamp();
     const list: Selectable[] = [
       { id: 'board:Y1', object: crystal, select: false },
       { id: 'board-usb', object: board, within: usbBox },
@@ -107,7 +107,7 @@ describe('광선이 닿은 곳에서 올린 것과 누를 것 찾기', () => {
   });
 
   it('보드 밖의 장치는 그 장치로 올려지고 골라져요', () => {
-    const { board, crystal, lamp, bulb } = scene();
+    const { board, crystal, lamp, bulb } = boardAndLamp();
     const list: Selectable[] = [
       { id: 'board:Y1', object: crystal, select: false },
       { id: 'lamp', object: lamp },
@@ -118,8 +118,8 @@ describe('광선이 닿은 곳에서 올린 것과 누를 것 찾기', () => {
 });
 
 describe('광선이 지나간 곳들에서 올린 것과 누를 것 찾기', () => {
-  function wired() {
-    const s = scene();
+  function withUnlistedWire() {
+    const s = boardAndLamp();
     const lesson = new THREE.Group();
     const wire = new THREE.Mesh();
     lesson.add(wire, s.lamp);
@@ -133,24 +133,24 @@ describe('광선이 지나간 곳들에서 올린 것과 누를 것 찾기', () 
   const hit = (object: THREE.Object3D) => ({ object, point: at() });
 
   it('가리는 것이 없으면 가장 가까운 곳으로 정해요', () => {
-    const { list, can, pcb } = wired();
+    const { list, can, pcb } = withUnlistedWire();
     expect(matchHits(list, [hit(can), hit(pcb)])).toEqual({ hover: 'board:Y1', select: 'board' });
     expect(matchHits(list, [])).toEqual({ hover: null, select: null });
   });
 
   it('목록에 없는 것이 앞을 가리면 뒤의 부품 이름을 대지 않고, 누르기는 뒤의 부품이에요', () => {
-    const { list, wire, can, pcb } = wired();
+    const { list, wire, can, pcb } = withUnlistedWire();
     expect(matchHits(list, [hit(wire), hit(can), hit(pcb)])).toEqual({ hover: null, select: 'board' });
     expect(matchHits(list, [hit(wire)])).toEqual({ hover: null, select: null });
   });
 
   it('부품이 점퍼선보다 앞에 있으면 그 부품이에요', () => {
-    const { list, wire, bulb, pcb } = wired();
+    const { list, wire, bulb, pcb } = withUnlistedWire();
     expect(matchHits(list, [hit(bulb), hit(wire), hit(pcb)])).toEqual({ hover: 'lamp', select: 'lamp' });
   });
 
-  it('점퍼선이 목록에 있으면 앞을 지나는 선이 올려지고 골라져요', () => {
-    const { list, wire, can, pcb } = wired();
+  it('점퍼선이 목록에 있으면 앞을 지나는 선이 올려지고 골라져요. 부품 뒤로 지나가거나 빼 둔 선은 아니에요', () => {
+    const { list, wire, can, pcb } = withUnlistedWire();
     const all: Selectable[] = [...list, { id: 'wire:0', object: wire }];
     expect(matchHits(all, [hit(wire), hit(can), hit(pcb)])).toEqual({ hover: 'wire:0', select: 'wire:0' });
     expect(matchHits(all, [hit(pcb), hit(wire)])).toEqual({ hover: 'board', select: 'board' });
@@ -159,13 +159,13 @@ describe('광선이 지나간 곳들에서 올린 것과 누를 것 찾기', () 
   });
 
   it('빼 둔 선처럼 숨긴 것은 가리지 않아요', () => {
-    const { list, wire, can, pcb } = wired();
+    const { list, wire, can, pcb } = withUnlistedWire();
     wire.visible = false;
     expect(matchHits(list, [hit(wire), hit(can), hit(pcb)])).toEqual({ hover: 'board:Y1', select: 'board' });
   });
 
   it('숨긴 묶음 안의 것에 닿은 곳은 없는 것으로 쳐요 (다른 보기의 브레드보드)', () => {
-    const { list, lamp, bulb, pcb } = wired();
+    const { list, lamp, bulb, pcb } = withUnlistedWire();
     lamp.visible = false;
     expect(matchHits(list, [hit(bulb), hit(pcb)])).toEqual({ hover: 'board', select: 'board' });
   });
@@ -297,7 +297,7 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     expect(selects).toEqual([]);
   });
 
-  it('점이 있는 자리를 누르면 3D에서 닿은 것보다 그 점의 부품이 먼저예요. 올린 것은 3D에서 닿은 그대로예요', () => {
+  it('점이 있는 자리를 누르면 3D에서 닿은 것보다 그 점의 부품이 먼저예요. 올린 것과 점이 없는 자리는 3D에서 닿은 그대로예요', () => {
     const { pointer, fire, canvas, hovers, selects, list } = rig();
     pointer.setSelectables(list(false));
     pointer.spotAt = (x, y) => (x === PCB[0] && y === PCB[1] ? 'lamp' : null);
@@ -356,7 +356,7 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     expect(hovers).toEqual(['board', null, null, 'board', null]);
   });
 
-  it('살펴보기 전에 누르면 그 움직임은 버려요 (누른 뒤에 말풍선이 뜨지 않아요)', () => {
+  it('살펴보기 전에 누르면 그 움직임은 버리고(누른 뒤에 말풍선이 뜨지 않아요) 커서는 누른 자리에 맞춰요', () => {
     const { pointer, fire, hovers, canvas, list } = rig();
     pointer.setSelectables(list(true));
     fire('pointermove', ...PCB);
@@ -383,7 +383,7 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     expect(selects).toEqual(['lamp']);
   });
 
-  it('손가락으로 톡 치면 뒤따르는 click을 막아요 (방금 뜬 카드의 단추가 눌리지 않게). 초점은 전처럼 풀어요', () => {
+  it('손가락으로 톡 치면 떼는 순간에 고르고 뒤따르는 click을 막아요 (방금 뜬 카드의 단추가 눌리지 않게). 초점은 전처럼 풀어요', () => {
     const { pointer, fire, selects, list, blur } = rig();
     pointer.setSelectables(list(true));
     const touch = { pointerType: 'touch' } as const;
@@ -398,7 +398,7 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     expect(selects).toEqual(['lamp']);
   });
 
-  it('끌고 난 뒤의 touchend는 막지 않아요. 앞서 톡 친 것이나 마우스로 누른 것이 남아 있지도 않아요', () => {
+  it('끌었거나 브라우저가 손가락을 가져간(pointercancel) 뒤의 touchend는 막지 않아요. 앞서 톡 친 것이나 마우스로 누른 것이 남아 있지도 않아요', () => {
     const { pointer, fire, selects, list, blur } = rig();
     pointer.setSelectables(list(true));
     const touch = { pointerType: 'touch' } as const;
@@ -416,7 +416,7 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     expect(selects).toEqual(['board']);
   });
 
-  it('시점이 바뀌면 마우스가 가만히 있어도 그 자리에서 다시 찾아요', () => {
+  it('시점이 바뀌면 마우스가 가만히 있어도 그 자리에서 다시 찾아요. 그대로면 찾지 않고, 장면이 화면 밖으로 나가면 내려요', () => {
     const { pointer, fire, camera, hovers, canvas, list } = rig();
     pointer.setSelectables(list(true));
     pointer.refresh();
@@ -470,7 +470,7 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     expect(hovers).toEqual(['board:Y1', 'board']);
   });
 
-  it('마우스도 움직이고 시점도 바뀐 프레임에는 한 번만 찾아요', () => {
+  it('마우스도 움직이고 시점도 바뀐 프레임에는 마우스의 새 자리에서 한 번만 찾아요', () => {
     const { pointer, fire, camera, hovers, list } = rig();
     pointer.setSelectables(list(true));
     pointer.refresh();
@@ -499,8 +499,9 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
       pointer.refresh();
     }
     expect(hovers).toEqual(['board:Y1']);
+    const stepWithinTolerance = 4e-7;
     for (let i = 0; i < 100; i += 1) {
-      camera.position.x -= 4e-7;
+      camera.position.x -= stepWithinTolerance;
       camera.updateMatrixWorld();
       pointer.refresh();
     }
@@ -529,7 +530,7 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     expect(hovers).toEqual(['board:Y1', null, 'board', null]);
   });
 
-  it('가리킬 것의 목록이 바뀌면 마우스도 시점도 가만히 있어도 그 자리에서 다시 찾아요', () => {
+  it('가리킬 것의 목록이 바뀌면 마우스도 시점도 가만히 있어도 다음 그림에서 한 번 다시 찾아요 (벗어난 뒤에는 찾지 않아요)', () => {
     const { pointer, fire, hovers, canvas, list } = rig();
     pointer.setSelectables(list(false));
     pointer.refresh();
@@ -565,7 +566,7 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     expect(selects).toEqual(['wire:0', 'board']);
   });
 
-  it('가릴 뿐인 것(목록에 없는 것) 위에서는 뒤의 부품 이름을 대지 않고, 누르면 뒤의 부품이 골라져요', () => {
+  it('가릴 뿐인 것(목록에 없는 것) 위에서는 뒤의 부품 이름을 대지 않고, 누르면 뒤의 부품이 골라져요. 가리는 묶음 안의 장치는 그대로 가리켜요', () => {
     const { pointer, fire, hovers, selects, canvas, list, lesson, wire } = rig();
     pointer.setSelectables(list(true), [lesson]);
     fire('pointermove', ...WIRE);
@@ -602,7 +603,7 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     expect(selects).toEqual([null]);
   });
 
-  it('누른 손가락이 아닌 것을 떼거나, 누르기가 취소되면 고르지 않아요', () => {
+  it('누른 손가락이 아닌 것을 떼거나, 누르기가 취소되면 고르지 않아요 (다른 손가락의 취소는 상관없어요)', () => {
     const { pointer, fire, selects, list } = rig();
     pointer.setSelectables(list(true));
     fire('pointerdown', ...LAMP, { pointerId: 1 });

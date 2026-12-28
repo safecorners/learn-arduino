@@ -12,8 +12,8 @@ export interface Hit {
   point: THREE.Vector3;
 }
 
-const CLICK_SLOP = 5;
-const STILL = 1e-6;
+const CLICK_SLOP_PX = 5;
+const INVISIBLE_VIEW_CHANGE = 1e-6;
 
 export function matchHit(list: readonly Selectable[], hit: Hit | null | undefined): { hover: string | null; select: string | null } {
   let hover: string | null = null;
@@ -27,27 +27,27 @@ export function matchHit(list: readonly Selectable[], hit: Hit | null | undefine
   return { hover, select: null };
 }
 
-export function matchHits(list: readonly Selectable[], hits: readonly Hit[]): { hover: string | null; select: string | null } {
-  const seen = hits.filter((hit) => isShown(hit.object));
-  const onPart = seen.find((hit) => list.some((s) => isInside(hit.object, s.object)));
-  const found = matchHit(list, onPart);
-  return { hover: seen[0] === onPart ? found.hover : null, select: found.select };
+export function matchHits(list: readonly Selectable[], hitsNearestFirst: readonly Hit[]): { hover: string | null; select: string | null } {
+  const visibleHits = hitsNearestFirst.filter((hit) => isShown(hit.object));
+  const firstListedHit = visibleHits.find((hit) => list.some((s) => isInside(hit.object, s.object)));
+  const found = matchHit(list, firstListedHit);
+  return { hover: visibleHits[0] === firstListedHit ? found.hover : null, select: found.select };
 }
 
 export class Pointer {
   onSelect: ((id: string | null) => void) | null = null;
   onHover: ((id: string | null, point: { x: number; y: number }) => void) | null = null;
-  spotAt: ((x: number, y: number) => string | null) | null = null;
+  spotAt: ((canvasX: number, canvasY: number) => string | null) | null = null;
   private selectables: Selectable[] = [];
-  private roots: THREE.Object3D[] = [];
+  private rayRoots: THREE.Object3D[] = [];
   private press: { x: number; y: number; pointerId: number } | null = null;
-  private tapped = false;
-  private moved: { x: number; y: number } | null = null;
-  private rest: { x: number; y: number } | null = null;
+  private lastReleaseWasTap = false;
+  private pendingMove: { x: number; y: number } | null = null;
+  private restingAt: { x: number; y: number } | null = null;
   private readonly seenView = new THREE.Matrix4();
   private readonly seenLens = new THREE.Matrix4();
-  private changed = false;
-  private frame = 0;
+  private listChanged = false;
+  private scheduledLook = 0;
   private readonly ray = new THREE.Raycaster();
 
   constructor(
@@ -64,25 +64,25 @@ export class Pointer {
 
   setSelectables(list: Selectable[], occluders: THREE.Object3D[] = []): void {
     this.selectables = list;
-    this.changed = true;
+    this.listChanged = true;
     const all = new Set([...list.map((s) => s.object), ...occluders]);
-    this.roots = [...all].filter((object) => !hasAncestorIn(object, all));
+    this.rayRoots = [...all].filter((object) => !hasAncestorIn(object, all));
   }
 
   refresh(): void {
     const { camera } = this;
-    if (!this.changed && isStill(this.seenView, camera.matrixWorld) && this.seenLens.equals(camera.projectionMatrix)) return;
-    this.changed = false;
+    if (!this.listChanged && looksUnchanged(this.seenView, camera.matrixWorld) && this.seenLens.equals(camera.projectionMatrix)) return;
+    this.listChanged = false;
     this.seenView.copy(camera.matrixWorld);
     this.seenLens.copy(camera.projectionMatrix);
-    if (this.rest && !this.frame) this.point(this.rest);
+    if (this.restingAt && !this.scheduledLook) this.hoverAt(this.restingAt);
   }
 
   clear(): void {
     this.setSelectables([]);
     this.press = null;
     this.canvas.style.cursor = '';
-    this.drop({ x: 0, y: 0 });
+    this.dropHover({ x: 0, y: 0 });
   }
 
   dispose(): void {
@@ -108,65 +108,65 @@ export class Pointer {
     const found = matchHits(
       this.selectables,
       this.ray.intersectObjects(
-        this.roots.filter((o) => o.visible),
+        this.rayRoots.filter((o) => o.visible),
         true,
       ),
     );
     return { hover: found.hover, select: this.spotAt?.(clientX - box.left, clientY - box.top) ?? found.select };
   }
 
-  private point(at: { x: number; y: number }): void {
+  private hoverAt(at: { x: number; y: number }): void {
     const found = this.pick(at.x, at.y);
     this.canvas.style.cursor = found.select === null ? '' : 'pointer';
     this.onHover?.(found.hover, at);
   }
 
-  private drop(point: { x: number; y: number }): void {
-    this.moved = null;
-    this.rest = null;
-    if (this.frame) cancelAnimationFrame(this.frame);
-    this.frame = 0;
-    this.onHover?.(null, point);
+  private dropHover(at: { x: number; y: number }): void {
+    this.pendingMove = null;
+    this.restingAt = null;
+    if (this.scheduledLook) cancelAnimationFrame(this.scheduledLook);
+    this.scheduledLook = 0;
+    this.onHover?.(null, at);
   }
 
   private readonly onDown = (e: PointerEvent): void => {
-    this.tapped = false;
+    this.lastReleaseWasTap = false;
     if (e.button === 0) this.press = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
-    if (this.moved) this.canvas.style.cursor = this.pick(e.clientX, e.clientY).select === null ? '' : 'pointer';
-    this.drop({ x: e.clientX, y: e.clientY });
+    if (this.pendingMove) this.canvas.style.cursor = this.pick(e.clientX, e.clientY).select === null ? '' : 'pointer';
+    this.dropHover({ x: e.clientX, y: e.clientY });
   };
 
   private readonly onMove = (e: PointerEvent): void => {
     if (e.pointerType === 'touch') return;
     if (e.buttons) {
-      this.drop({ x: e.clientX, y: e.clientY });
+      this.dropHover({ x: e.clientX, y: e.clientY });
       return;
     }
-    this.moved = { x: e.clientX, y: e.clientY };
-    this.frame ||= requestAnimationFrame(this.look);
+    this.pendingMove = { x: e.clientX, y: e.clientY };
+    this.scheduledLook ||= requestAnimationFrame(this.look);
   };
 
   private readonly look = (): void => {
-    this.frame = 0;
-    const moved = this.moved;
-    this.moved = null;
-    if (!moved) return;
-    this.rest = moved;
-    this.point(moved);
+    this.scheduledLook = 0;
+    const move = this.pendingMove;
+    this.pendingMove = null;
+    if (!move) return;
+    this.restingAt = move;
+    this.hoverAt(move);
   };
 
   private readonly onUp = (e: PointerEvent): void => {
     const press = this.press;
     if (!press || e.pointerId !== press.pointerId) return;
     this.press = null;
-    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > CLICK_SLOP) return;
-    this.tapped = true;
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > CLICK_SLOP_PX) return;
+    this.lastReleaseWasTap = true;
     this.onSelect?.(this.pick(e.clientX, e.clientY).select);
   };
 
   private readonly onTouchEnd = (e: TouchEvent): void => {
-    if (!this.tapped) return;
-    this.tapped = false;
+    if (!this.lastReleaseWasTap) return;
+    this.lastReleaseWasTap = false;
     e.preventDefault();
     (this.canvas.ownerDocument.activeElement as HTMLElement | null)?.blur();
   };
@@ -177,12 +177,15 @@ export class Pointer {
 
   private readonly onLeave = (e: PointerEvent): void => {
     this.canvas.style.cursor = '';
-    this.drop({ x: e.clientX, y: e.clientY });
+    this.dropHover({ x: e.clientX, y: e.clientY });
   };
 }
 
-function isStill(seen: THREE.Matrix4, now: THREE.Matrix4): boolean {
-  for (let i = 0; i < 16; i += 1) if (!(Math.abs(seen.elements[i] - now.elements[i]) <= STILL)) return false;
+function looksUnchanged(seen: THREE.Matrix4, now: THREE.Matrix4): boolean {
+  for (let i = 0; i < 16; i += 1) {
+    const withinTolerance = Math.abs(seen.elements[i] - now.elements[i]) <= INVISIBLE_VIEW_CHANGE;
+    if (!withinTolerance) return false;
+  }
   return true;
 }
 

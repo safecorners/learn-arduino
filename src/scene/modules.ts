@@ -13,17 +13,18 @@ export const TRAFFIC_COLORS = { r: '#ff3b30', y: '#ffcc00', g: '#30d158' } as co
 const PCB_W = 48;
 const PCB_D = 18;
 const PCB_T = 1.6;
-const PCB_Y = 0.8;
-const PCB_TOP = PCB_Y + PCB_T;
-const PCB_X = 20;
+const PCB_BOTTOM = 0.8;
+const PCB_TOP = PCB_BOTTOM + PCB_T;
+const PCB_CENTRE_X = 20;
 const HEADER_H = 2.5;
 const LIGHT_X = { g: 12, y: 24, r: 36 } as const;
+const RESISTOR_Z = -6.4;
 
 const pinZ = (pin: TrafficPin) => (TRAFFIC_PINS.indexOf(pin) - 1.5) * PITCH;
 
 function trafficSilk(): THREE.CanvasTexture {
   return canvasTexture(PCB_W, PCB_D, 16, (g, s) => {
-    const X = (x: number) => (x - PCB_X + PCB_W / 2) * s;
+    const X = (x: number) => (x - PCB_CENTRE_X + PCB_W / 2) * s;
     const Z = (z: number) => (z + PCB_D / 2) * s;
     g.clearRect(0, 0, PCB_W * s, PCB_D * s);
     g.fillStyle = g.strokeStyle = '#e4e7ea';
@@ -40,7 +41,7 @@ function trafficSilk(): THREE.CanvasTexture {
       g.arc(X(x), Z(0), 3.7 * s, 0, Math.PI * 2);
       g.stroke();
       g.fillText(name.toUpperCase(), X(x), Z(6.6));
-      g.strokeRect(X(x) - 1.4 * s, Z(-6.4) - 0.95 * s, 2.8 * s, 1.9 * s);
+      g.strokeRect(X(x) - 1.4 * s, Z(RESISTOR_Z) - 0.95 * s, 2.8 * s, 1.9 * s);
     }
   });
 }
@@ -59,13 +60,13 @@ export function createTrafficModule(): TrafficModule {
     new THREE.BoxGeometry(PCB_W, PCB_T, PCB_D),
     new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.62 }),
   );
-  pcb.position.set(PCB_X, PCB_Y + PCB_T / 2, 0);
+  pcb.position.set(PCB_CENTRE_X, PCB_BOTTOM + PCB_T / 2, 0);
   const silk = new THREE.Mesh(
     new THREE.PlaneGeometry(PCB_W, PCB_D),
     new THREE.MeshStandardMaterial({ map: trafficSilk(), transparent: true, roughness: 0.8 }),
   );
   silk.rotation.x = -Math.PI / 2;
-  silk.position.set(PCB_X, PCB_TOP + 0.01, 0);
+  silk.position.set(PCB_CENTRE_X, PCB_TOP + 0.01, 0);
   silk.userData.noOutline = true;
   group.add(pcb, silk);
 
@@ -87,7 +88,7 @@ export function createTrafficModule(): TrafficModule {
     led.group.position.set(x, PCB_TOP, 0);
     lights[name] = led;
     const resistor = new THREE.Mesh(chipGeo, mat.chip());
-    resistor.position.set(x, PCB_TOP + 0.275, -6.4);
+    resistor.position.set(x, PCB_TOP + 0.275, RESISTOR_Z);
     resistor.userData.noOutline = true;
     group.add(led.group, resistor);
   }

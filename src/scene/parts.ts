@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { COLS, PITCH, ROWS, colX, isRail, railGap } from './grid';
+import { COLS, PITCH, ROW_Z, colX, isRail, railGap } from './grid';
 import { canvasTexture, mat } from './materials';
 import { FX_LAYER } from './outlinePass';
 import { finish } from './util';
@@ -8,7 +8,7 @@ import { finish } from './util';
 const BB_W = 82;
 const BB_H = 9;
 const BB_D = 55;
-const GROOVE = 2.6;
+const GROOVE_W = 2.6;
 
 export interface Breadboard {
   group: THREE.Group;
@@ -35,7 +35,7 @@ function breadboardTop(): THREE.CanvasTexture {
     rail(23.6, '#3b78d8');
 
     const size = 1.05 * s;
-    for (const [name, z] of Object.entries(ROWS)) {
+    for (const [name, z] of Object.entries(ROW_Z)) {
       for (let col = 1; col <= COLS; col++) {
         if (isRail(name) && railGap(col)) continue;
         const x = X(colX(col)) - size / 2;
@@ -59,8 +59,8 @@ function breadboardTop(): THREE.CanvasTexture {
       g.fillText(String(col), X(colX(col)), Z(16.0));
     }
     for (const r of 'abcdefghij') {
-      g.fillText(r, X(colX(1) - 3), Z(ROWS[r]));
-      g.fillText(r, X(colX(COLS) + 3), Z(ROWS[r]));
+      g.fillText(r, X(colX(1) - 3), Z(ROW_Z[r]));
+      g.fillText(r, X(colX(COLS) + 3), Z(ROW_Z[r]));
     }
     g.font = `800 ${1.6 * s}px system-ui, sans-serif`;
     g.fillStyle = '#de4b3c';
@@ -76,13 +76,13 @@ export function createBreadboard(): Breadboard {
   const group = new THREE.Group();
   const base = new THREE.Mesh(new RoundedBoxGeometry(BB_W, BB_H - 1.6, BB_D, 3, 1.2), mat.ivory());
   base.position.y = (BB_H - 1.6) / 2;
-  const halfD = (BB_D - GROOVE) / 2;
+  const halfD = (BB_D - GROOVE_W) / 2;
   for (const sign of [-1, 1]) {
     const slab = new THREE.Mesh(new RoundedBoxGeometry(BB_W, 2.2, halfD, 2, 0.5), mat.ivory());
-    slab.position.set(0, BB_H - 1.1, sign * (GROOVE / 2 + halfD / 2));
+    slab.position.set(0, BB_H - 1.1, sign * (GROOVE_W / 2 + halfD / 2));
     group.add(slab);
   }
-  const grooveFloor = new THREE.Mesh(new THREE.BoxGeometry(BB_W - 1, 0.2, GROOVE), mat.ivoryShade());
+  const grooveFloor = new THREE.Mesh(new THREE.BoxGeometry(BB_W - 1, 0.2, GROOVE_W), mat.ivoryShade());
   grooveFloor.position.y = BB_H - 1.9;
   grooveFloor.userData.noOutline = true;
   const top = new THREE.Mesh(
@@ -97,7 +97,7 @@ export function createBreadboard(): Breadboard {
   return {
     group,
     hole(col, row) {
-      const z = ROWS[row];
+      const z = ROW_Z[row];
       if (z === undefined) throw new Error(`알 수 없는 줄: ${row}`);
       return group.localToWorld(new THREE.Vector3(colX(col), BB_H, z));
     },
@@ -125,19 +125,19 @@ function wireTube(points: THREE.Vector3[], color: string): { mesh: THREE.Mesh; c
   return { mesh, curve };
 }
 
-export function wireApex(from: THREE.Vector3, to: THREE.Vector3, lift = 18): THREE.Vector3 {
-  const mid = from.clone().lerp(to, 0.5);
-  mid.y = Math.max(from.y, to.y) + HOUSING_H + 2 + lift;
-  return mid;
+export function wireApex(fromHole: THREE.Vector3, toHole: THREE.Vector3, lift = 18): THREE.Vector3 {
+  const apex = fromHole.clone().lerp(toHole, 0.5);
+  apex.y = Math.max(fromHole.y, toHole.y) + HOUSING_H + 2 + lift;
+  return apex;
 }
 
-export function createWire(from: THREE.Vector3, to: THREE.Vector3, color: string, lift = 18): THREE.Group {
+export function createWire(fromHole: THREE.Vector3, toHole: THREE.Vector3, color: string, lift = 18): THREE.Group {
   const g = new THREE.Group();
-  const a = wirePlug(g, from, color);
-  const b = wirePlug(g, to, color);
-  const mid = wireApex(from, to, lift);
+  const fromPlugTop = wirePlug(g, fromHole, color);
+  const toPlugTop = wirePlug(g, toHole, color);
+  const apex = wireApex(fromHole, toHole, lift);
   const up = new THREE.Vector3(0, 5, 0);
-  const tube = wireTube([a, a.clone().add(up), mid, b.clone().add(up), b], color);
+  const tube = wireTube([fromPlugTop, fromPlugTop.clone().add(up), apex, toPlugTop.clone().add(up), toPlugTop], color);
   g.add(tube.mesh);
   g.userData.curve = tube.curve;
   finish(g);
@@ -166,11 +166,12 @@ function getGlowTexture(): THREE.CanvasTexture {
   return glowTexture;
 }
 
-const GLOW_GAIN = 0.6;
+const MAX_LENS_EMISSIVE = 0.6;
+const LIGHT_REACH = 26;
 
 export function createLed(color: string): Led {
   const group = new THREE.Group();
-  const lift = 1.6;
+  const bodyLift = 1.6;
 
   const profile: THREE.Vector2[] = [
     new THREE.Vector2(0, 0),
@@ -194,31 +195,33 @@ export function createLed(color: string): Led {
     clearcoatRoughness: 0.08,
   });
   const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 40), lens);
-  body.position.y = lift;
+  body.position.y = bodyLift;
 
   const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 0.5), mat.steel());
-  anvil.position.set(0.55, lift + 3.4, 0);
+  anvil.position.set(0.55, bodyLift + 3.4, 0);
   anvil.userData.noOutline = true;
   const post = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.4, 0.5), mat.steel());
-  post.position.set(-0.8, lift + 2.4, 0);
+  post.position.set(-0.8, bodyLift + 2.4, 0);
   post.userData.noOutline = true;
 
-  const legGeo = new THREE.CylinderGeometry(0.25, 0.25, lift + 0.6, 8);
-  for (const x of [-PITCH / 2, PITCH / 2]) {
+  const legGeo = new THREE.CylinderGeometry(0.25, 0.25, bodyLift + 0.6, 8);
+  const anodeX = -PITCH / 2;
+  const cathodeX = PITCH / 2;
+  for (const x of [anodeX, cathodeX]) {
     const leg = new THREE.Mesh(legGeo, mat.metal());
-    leg.position.set(x, (lift + 0.6) / 2 - 0.6, 0);
+    leg.position.set(x, (bodyLift + 0.6) / 2 - 0.6, 0);
     leg.userData.noOutline = true;
     group.add(leg);
   }
   group.add(body, anvil, post);
   finish(group);
 
-  const light = new THREE.PointLight(color, 0, 26, 2);
-  light.position.y = lift + 6;
+  const light = new THREE.PointLight(color, 0, LIGHT_REACH, 2);
+  light.position.y = bodyLift + 6;
   const glow = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: getGlowTexture(), color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }),
   );
-  glow.position.y = lift + 1;
+  glow.position.y = bodyLift + 1;
   glow.layers.set(FX_LAYER);
   group.add(light, glow);
 
@@ -232,7 +235,7 @@ export function createLed(color: string): Led {
     setLevel(level) {
       const l = THREE.MathUtils.clamp(level, 0, 1);
       shade(l);
-      lens.emissiveIntensity = l * GLOW_GAIN;
+      lens.emissiveIntensity = l * MAX_LENS_EMISSIVE;
       lens.opacity = 0.82 + l * 0.15;
       light.intensity = l * 1400;
       glow.material.opacity = l * 0.6;
@@ -240,7 +243,7 @@ export function createLed(color: string): Led {
     },
     setColor(c) {
       base.set(c);
-      shade(lens.emissiveIntensity / GLOW_GAIN);
+      shade(lens.emissiveIntensity / MAX_LENS_EMISSIVE);
       lens.emissive.set(c);
       light.color.set(c);
       glow.material.color.set(c);
@@ -259,7 +262,7 @@ function resistorRadius(y: number): number {
   return 1.08;
 }
 
-export function createResistor(ohms: number, span = PITCH * 4): THREE.Group {
+export function createResistor(ohms: number, leadSpan = PITCH * 4): THREE.Group {
   const group = new THREE.Group();
   const y = 3.8;
   const profile: THREE.Vector2[] = [];
@@ -294,7 +297,7 @@ export function createResistor(ohms: number, span = PITCH * 4): THREE.Group {
   }
 
   for (const sign of [-1, 1]) {
-    const end = span / 2;
+    const end = leadSpan / 2;
     const path = new THREE.CurvePath<THREE.Vector3>();
     path.add(new THREE.LineCurve3(new THREE.Vector3(sign * 3.1, y, 0), new THREE.Vector3(sign * (end - 1), y, 0)));
     path.add(

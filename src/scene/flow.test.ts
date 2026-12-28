@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { addFlow, fade } from './flow';
 import { FX_LAYER } from './outlinePass';
 
-function run(start: number, goalAt: (t: number) => number, ms: number, dt = 1000 / 60): number[] {
+function opacitiesOver(start: number, goalAt: (t: number) => number, ms: number, dt = 1000 / 60): number[] {
   const seen: number[] = [];
   let now = start;
   for (let t = 0; t < ms; t += dt) {
@@ -15,14 +15,14 @@ function run(start: number, goalAt: (t: number) => number, ms: number, dt = 1000
 
 describe('구슬이 나타나고 사라지기', () => {
   it('0.2초 안에 거의 다 나타나고, 조금 더 지나면 다 나타나요', () => {
-    const seen = run(0, () => 1, 400);
+    const seen = opacitiesOver(0, () => 1, 400);
     const at200 = seen[Math.round(200 / (1000 / 60)) - 1];
     expect(at200).toBeGreaterThan(0.9);
     expect(seen.at(-1)).toBe(1);
   });
 
   it('흐름이 끊기면 0.2초 안에 거의 사라지고, 끝에는 0이 돼요(숨겨져요)', () => {
-    const seen = run(1, () => 0, 400);
+    const seen = opacitiesOver(1, () => 0, 400);
     expect(seen[Math.round(200 / (1000 / 60)) - 1]).toBeLessThan(0.1);
     expect(seen.at(-1)).toBe(0);
   });
@@ -35,7 +35,7 @@ describe('구슬이 나타나고 사라지기', () => {
 
   it.each([0, 1, 0.3])('50ms씩 켜고 끄면 %s에서 시작해도 절반쯤에 머물고 0으로 떨어지지 않아요(번쩍거리지 않아요)', (start) => {
     const blink = (t: number) => (Math.floor(t / 50) % 2 === 0 ? 1 : 0);
-    const settled = run(start, blink, 2000).slice(60);
+    const settled = opacitiesOver(start, blink, 2000).slice(60);
     expect(Math.min(...settled)).toBeGreaterThan(0.25);
     expect(Math.max(...settled)).toBeLessThan(0.75);
   });
@@ -56,7 +56,7 @@ describe('점퍼선 위의 구슬', () => {
     expect(mesh.layers.mask).toBe(1 << FX_LAYER);
     expect(mesh.castShadow).toBe(false);
     expect(mesh.receiveShadow).toBe(false);
-    expect(mesh.userData.unmeasured).toBe(true);
+    expect(mesh.userData.ignoredByFit).toBe(true);
   });
 
   it('흐르기 전에는 숨어 있고, 흐르면 나타나서 방향대로 나아가요', () => {

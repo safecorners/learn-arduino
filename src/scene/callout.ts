@@ -15,7 +15,7 @@ function overlayMaterial(color: string, opacity = 1): THREE.MeshBasicMaterial {
   });
 }
 
-function pillCanvas(text: string, background: string, color: string): HTMLCanvasElement {
+function pillSizedToText(text: string, background: string, color: string): HTMLCanvasElement {
   const scale = 4;
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d')!;
@@ -67,7 +67,7 @@ export function createCallout(color: string, renderOrder: number): Callout {
       stem.scale.y = stemTop - top;
       stem.position.set(center.x, (top + stemTop) / 2, center.z);
 
-      const canvas = pillCanvas(text, color, '#ffffff');
+      const canvas = pillSizedToText(text, color, '#ffffff');
       const texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
       label.material.map?.dispose();
@@ -94,17 +94,17 @@ export interface Frame {
   dispose(): void;
 }
 
-export function createFrame(color: string, renderOrder: number, hidden = false): Frame {
+export function createFrame(color: string, renderOrder: number, occludable = false): Frame {
   const group = new THREE.Group();
   const material = overlayMaterial(color, 0.95);
-  if (hidden) {
+  if (occludable) {
     material.depthTest = true;
     material.polygonOffset = true;
     material.polygonOffsetFactor = -2;
     material.polygonOffsetUnits = -2;
   }
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
-  if (hidden) mesh.layers.set(FX_LAYER);
+  if (occludable) mesh.layers.set(FX_LAYER);
   mesh.rotation.x = -Math.PI / 2;
   mesh.renderOrder = renderOrder;
   group.add(mesh);

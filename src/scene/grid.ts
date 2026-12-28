@@ -1,7 +1,7 @@
 export const PITCH = 2.54;
 export const COLS = 30;
 
-export const ROWS: Record<string, number> = {
+export const ROW_Z: Record<string, number> = {
   'top-': -21.6,
   'top+': -19.05,
   a: -13.97,
@@ -28,13 +28,13 @@ export const isRail = (row: string) => row.length > 1;
 export const railGap = (col: number) => col % 6 === 0;
 
 export function holeExists({ col, row }: Hole): boolean {
-  if (!Number.isInteger(col) || col < 1 || col > COLS || !Object.hasOwn(ROWS, row)) return false;
+  if (!Number.isInteger(col) || col < 1 || col > COLS || !Object.hasOwn(ROW_Z, row)) return false;
   return !(isRail(row) && railGap(col));
 }
 
 export function stripOf({ col, row }: Hole): string {
   if (isRail(row)) return row;
-  return `${ROWS[row] < 0 ? 'top' : 'bot'}:${col}`;
+  return `${ROW_Z[row] < 0 ? 'top' : 'bot'}:${col}`;
 }
 
 export const holeName = ({ col, row }: Hole) => `${row}${col}`;

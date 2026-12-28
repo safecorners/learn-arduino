@@ -8,9 +8,9 @@ export interface Board {
   group: THREE.Group;
   pin(name: string): THREE.Vector3;
   led(name: BoardLed): { setLevel(level: number): void };
-  bounds(names: string[]): THREE.Box3;
+  bounds(partNames: string[]): THREE.Box3;
   parts(): { name: string; object: THREE.Object3D }[];
-  surface(): number;
+  surfaceY(): number;
 }
 
 export type BoardLed = 'ON' | 'L' | 'TX' | 'RX';
@@ -60,8 +60,8 @@ const HEADER_H = 8.5;
 const PITCH = 2.54;
 const TOP = T;
 
-const lx = (x: number) => x - W / 2;
-const lz = (y: number) => D / 2 - y;
+const boardX = (eagleX: number) => eagleX - W / 2;
+const boardZ = (eagleY: number) => D / 2 - eagleY;
 
 function outlineShape(): THREE.Shape {
   const segs = [...layout.outline];
@@ -81,20 +81,20 @@ function outlineShape(): THREE.Shape {
       shape.lineTo(s.x2, s.y2);
       continue;
     }
-    const theta = (s.curve * Math.PI) / 180;
-    const mx = (s.x1 + s.x2) / 2;
-    const my = (s.y1 + s.y2) / 2;
-    const cx = s.x2 - s.x1;
-    const cy = s.y2 - s.y1;
-    const chord = Math.hypot(cx, cy);
-    const off = chord / 2 / Math.tan(theta / 2);
-    const ox = mx - (cy / chord) * off;
-    const oy = my + (cx / chord) * off;
-    const a0 = Math.atan2(s.y1 - oy, s.x1 - ox);
-    const r = Math.hypot(s.x1 - ox, s.y1 - oy);
+    const sweepCcw = (s.curve * Math.PI) / 180;
+    const midX = (s.x1 + s.x2) / 2;
+    const midY = (s.y1 + s.y2) / 2;
+    const chordX = s.x2 - s.x1;
+    const chordY = s.y2 - s.y1;
+    const chord = Math.hypot(chordX, chordY);
+    const midToCentre = chord / 2 / Math.tan(sweepCcw / 2);
+    const centreX = midX - (chordY / chord) * midToCentre;
+    const centreY = midY + (chordX / chord) * midToCentre;
+    const startAngle = Math.atan2(s.y1 - centreY, s.x1 - centreX);
+    const radius = Math.hypot(s.x1 - centreX, s.y1 - centreY);
     for (let k = 1; k <= 8; k++) {
-      const a = a0 + (theta * k) / 8;
-      shape.lineTo(ox + r * Math.cos(a), oy + r * Math.sin(a));
+      const angle = startAngle + (sweepCcw * k) / 8;
+      shape.lineTo(centreX + radius * Math.cos(angle), centreY + radius * Math.sin(angle));
     }
   }
   for (const h of layout.holes) {
@@ -174,18 +174,20 @@ function silkscreen(): THREE.CanvasTexture {
       drawSilkText(g, s, t.text.replace(/#/g, '~'), t, 'mono');
     }
 
-    const { name, model } = layout.logo;
-    const nameWidth = layout.logo.mark.x + layout.logo.mark.size * 1.4 - name.x;
-    drawSilkText(g, s, BOARD_LOGO.name, name, 'sans', nameWidth);
-    drawSilkText(g, s, BOARD_LOGO.model, model, 'sans', nameWidth);
+    const { name: originalName, model: originalModel, mark: originalMark } = layout.logo;
+    const originalWidth = originalMark.x + originalMark.size * 1.4 - originalName.x;
+    drawSilkText(g, s, BOARD_LOGO.name, originalName, 'sans', originalWidth);
+    drawSilkText(g, s, BOARD_LOGO.model, originalModel, 'sans', originalWidth);
   });
 }
 
 export const BOARD_LOGO = { name: 'CodingLabs', model: 'UNO' };
 
+const FONT_SIZE_PER_CAP_HEIGHT = 1.25;
+
 function drawSilkText(
   g: CanvasRenderingContext2D,
-  s: number,
+  pxPerMm: number,
   text: string,
   t: { x: number; y: number; size: number; ratio: number; rot: number },
   face: 'mono' | 'sans',
@@ -193,29 +195,29 @@ function drawSilkText(
 ): void {
   const weight = t.ratio >= 15 ? 800 : t.ratio >= 12 ? 700 : 600;
   const family = face === 'mono' ? 'ui-monospace, Menlo, monospace' : 'system-ui, -apple-system, sans-serif';
-  let px = t.size * s * 1.25;
-  g.font = `${weight} ${px}px ${family}`;
-  if (maxWidth && g.measureText(text).width > maxWidth * s) {
-    px *= (maxWidth * s) / g.measureText(text).width;
-    g.font = `${weight} ${px}px ${family}`;
+  let fontPx = t.size * pxPerMm * FONT_SIZE_PER_CAP_HEIGHT;
+  g.font = `${weight} ${fontPx}px ${family}`;
+  if (maxWidth && g.measureText(text).width > maxWidth * pxPerMm) {
+    fontPx *= (maxWidth * pxPerMm) / g.measureText(text).width;
+    g.font = `${weight} ${fontPx}px ${family}`;
   }
-  const w = g.measureText(text).width / s;
-  const h = t.size;
-  let bx = t.x, by = t.y, vertical = false;
+  const textWidth = g.measureText(text).width / pxPerMm;
+  const textHeight = t.size;
+  let boxLeft = t.x, boxBottom = t.y, readsUpward = false;
   switch (((t.rot % 360) + 360) % 360) {
-    case 90: bx = t.x - h; vertical = true; break;
-    case 180: bx = t.x - w; by = t.y - h; break;
-    case 270: by = t.y - w; vertical = true; break;
+    case 90: boxLeft = t.x - textHeight; readsUpward = true; break;
+    case 180: boxLeft = t.x - textWidth; boxBottom = t.y - textHeight; break;
+    case 270: boxBottom = t.y - textWidth; readsUpward = true; break;
   }
   g.save();
   g.fillStyle = '#f6fafb';
   g.textAlign = 'left';
   g.textBaseline = 'alphabetic';
-  if (vertical) {
-    g.translate((bx + h) * s, (D - by) * s);
+  if (readsUpward) {
+    g.translate((boxLeft + textHeight) * pxPerMm, (D - boxBottom) * pxPerMm);
     g.rotate(-Math.PI / 2);
   } else {
-    g.translate(bx * s, (D - by) * s);
+    g.translate(boxLeft * pxPerMm, (D - boxBottom) * pxPerMm);
   }
   g.fillText(text, 0, 0);
   g.restore();
@@ -226,22 +228,24 @@ function box(w: number, h: number, d: number, material: THREE.Material, r = 0.25
   return new THREE.Mesh(radius > 0.03 ? new RoundedBoxGeometry(w, h, d, 2, radius) : new THREE.BoxGeometry(w, h, d), material);
 }
 
-function block(w: number, h: number, d: number, material: THREE.Material, r = 0.25): THREE.Mesh {
+function restingBox(w: number, h: number, d: number, material: THREE.Material, r = 0.25): THREE.Mesh {
   const m = box(w, h, d, material, r);
   m.position.y = h / 2;
   return m;
 }
 
-const LED_OFF = 0xf2efe6;
+const LED_OFF_COLOR = 0xf2efe6;
+const EMISSIVE_ONLY_COLOR = 0x000000;
+const GLINT_FREE_ROUGHNESS = 1;
 
 export function chipLed(color: string): { object: THREE.Group; setLevel(level: number): void } {
-  const material = new THREE.MeshStandardMaterial({ color: LED_OFF, emissive: new THREE.Color(color), emissiveIntensity: 0, roughness: 0.3 });
+  const material = new THREE.MeshStandardMaterial({ color: LED_OFF_COLOR, emissive: new THREE.Color(color), emissiveIntensity: 0, roughness: 0.3 });
   const object = new THREE.Group();
-  object.add(block(1.4, 0.7, 1.25, material, 0.1));
-  for (const sx of [-1, 1]) {
-    const t = block(0.3, 0.7, 1.25, mat.metal(), 0.05);
-    t.position.x = sx * 0.85;
-    object.add(t);
+  object.add(restingBox(1.4, 0.7, 1.25, material, 0.1));
+  for (const side of [-1, 1]) {
+    const terminal = restingBox(0.3, 0.7, 1.25, mat.metal(), 0.05);
+    terminal.position.x = side * 0.85;
+    object.add(terminal);
   }
   const glow = new THREE.PointLight(color, 0, 20, 2);
   glow.position.y = 2;
@@ -249,8 +253,8 @@ export function chipLed(color: string): { object: THREE.Group; setLevel(level: n
   return {
     object,
     setLevel(level) {
-      material.color.set(level > 0 ? 0x000000 : LED_OFF);
-      material.roughness = level > 0 ? 1 : 0.3;
+      material.color.set(level > 0 ? EMISSIVE_ONLY_COLOR : LED_OFF_COLOR);
+      material.roughness = level > 0 ? GLINT_FREE_ROUGHNESS : 0.3;
       material.emissiveIntensity = level * 0.9;
       glow.intensity = level * 60;
     },
@@ -259,20 +263,20 @@ export function chipLed(color: string): { object: THREE.Group; setLevel(level: n
 
 function chipPart(len: number, h: number, wid: number, body: THREE.Material): THREE.Group {
   const g = new THREE.Group();
-  const cap = len * 0.2;
-  const b = block(len - cap * 2, h, wid, body, 0.08);
+  const terminalLen = len * 0.2;
+  const b = restingBox(len - terminalLen * 2, h, wid, body, 0.08);
   g.add(b);
-  for (const sx of [-1, 1]) {
-    const t = block(cap, h, wid, mat.metal(), 0.06);
-    t.position.x = sx * (len / 2 - cap / 2);
-    g.add(t);
+  for (const side of [-1, 1]) {
+    const terminal = restingBox(terminalLen, h, wid, mat.metal(), 0.06);
+    terminal.position.x = side * (len / 2 - terminalLen / 2);
+    g.add(terminal);
   }
   return g;
 }
 
 function icBody(len: number, h: number, wid: number, legs = 0, legSide: 'x' | 'z' = 'z'): THREE.Group {
   const g = new THREE.Group();
-  g.add(block(len, h, wid, mat.chip(), 0.15));
+  g.add(restingBox(len, h, wid, mat.chip(), 0.15));
   const dot = new THREE.Mesh(new THREE.CylinderGeometry(Math.min(len, wid) * 0.08, Math.min(len, wid) * 0.08, 0.05, 16), mat.darkPlastic());
   dot.position.set(-len / 2 + Math.min(len, wid) * 0.2, h + 0.02, wid / 2 - Math.min(len, wid) * 0.2);
   g.add(dot);
@@ -292,7 +296,7 @@ function icBody(len: number, h: number, wid: number, legs = 0, legSide: 'x' | 'z
 
 function electrolytic(): THREE.Group {
   const g = new THREE.Group();
-  const base = block(6.6, 1.2, 6.6, mat.blackPlastic(), 0.4);
+  const base = restingBox(6.6, 1.2, 6.6, mat.blackPlastic(), 0.4);
   const can = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.1, 4.6, 40), mat.steel());
   can.position.y = 1.2 + 2.3;
   const stripe = new THREE.Mesh(
@@ -326,8 +330,8 @@ function electrolytic(): THREE.Group {
 
 function hc49(): THREE.Group {
   const g = new THREE.Group();
-  g.add(block(11.4, 0.6, 4.7, mat.blackPlastic(), 0.2));
-  const can = block(10.8, 3.4, 4.2, mat.metal(), 1.6);
+  g.add(restingBox(11.4, 0.6, 4.7, mat.blackPlastic(), 0.2));
+  const can = restingBox(10.8, 3.4, 4.2, mat.metal(), 1.6);
   can.position.y += 0.6;
   g.add(can);
   return g;
@@ -335,7 +339,7 @@ function hc49(): THREE.Group {
 
 function tactSwitch(): THREE.Group {
   const g = new THREE.Group();
-  g.add(block(6.2, 2.6, 6.2, mat.steel(), 0.3));
+  g.add(restingBox(6.2, 2.6, 6.2, mat.steel(), 0.3));
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.85, 1.3, 28), mat.flat('#d8463a'));
   cap.position.y = 2.6 + 0.65;
   g.add(cap);
@@ -356,15 +360,15 @@ function melf(): THREE.Group {
 
 function sot223(): THREE.Group {
   const g = new THREE.Group();
-  const body = block(6.5, 1.65, 3.5, mat.chip(), 0.15);
-  const tab = block(3.0, 0.3, 1.6, mat.metal(), 0.05);
+  const body = restingBox(6.5, 1.65, 3.5, mat.chip(), 0.15);
+  const tab = restingBox(3.0, 0.3, 1.6, mat.metal(), 0.05);
   tab.position.z = -2.55;
   const legs = instances(new THREE.BoxGeometry(0.7, 0.25, 1.4), mat.metal(), [-2.3, 0, 2.3].map((x) => [x, 0.12, 2.4] as THREE.Vector3Tuple));
   g.add(body, tab, legs);
   return g;
 }
 
-const BODIES: Record<string, () => THREE.Object3D> = {
+const BODY_BY_PACKAGE: Record<string, () => THREE.Object3D> = {
   'C0603-ROUND': () => chipPart(1.6, 0.8, 0.8, mat.flat('#b08b5a')),
   'CT/CN0603': () => chipPart(1.6, 0.8, 0.8, mat.flat('#b08b5a')),
   'R0603-ROUND': () => chipPart(1.6, 0.5, 0.8, mat.chip()),
@@ -373,7 +377,7 @@ const BODIES: Record<string, () => THREE.Object3D> = {
   L1812: () => chipPart(4.5, 1.2, 3.2, mat.flat('#4a4f57')),
   SMB: () => {
     const g = icBody(4.6, 2.2, 3.6);
-    const band = block(0.7, 2.21, 3.61, mat.flat('#c9ced6'), 0.05);
+    const band = restingBox(0.7, 2.21, 3.61, mat.flat('#c9ced6'), 0.05);
     band.position.x = -1.6;
     g.add(band);
     return g;
@@ -383,45 +387,45 @@ const BODIES: Record<string, () => THREE.Object3D> = {
   MSOP08: () => icBody(3, 0.95, 3, 4, 'z'),
   MLF32: () => icBody(5, 0.9, 5),
   SOT223: sot223,
-  RESONATOR: () => block(3.4, 1.3, 1.4, mat.flat('#8ea6b4'), 0.3),
+  RESONATOR: () => restingBox(3.4, 1.3, 1.4, mat.flat('#8ea6b4'), 0.3),
   QS: hc49,
   PANASONIC_D: electrolytic,
   TS42: tactSwitch,
   MINIMELF: melf,
 };
 
-const BUILT_IN_PLACE = new Set(['1X06', '1X08', '1X10', '2X03', 'DIL28-3', 'PN61729', 'POWERSUPPLY_DC-21MM', 'CHIP-LED0805']);
+const BUILT_IN_CREATE_BOARD = new Set(['1X06', '1X08', '1X10', '2X03', 'DIL28-3', 'PN61729', 'POWERSUPPLY_DC-21MM', 'CHIP-LED0805']);
 
 export function isDrawn(pkg: string): boolean {
-  return Object.hasOwn(BODIES, pkg) || BUILT_IN_PLACE.has(pkg);
+  return Object.hasOwn(BODY_BY_PACKAGE, pkg) || BUILT_IN_CREATE_BOARD.has(pkg);
 }
 
 export function drawnParts(): string[] {
   return layout.parts.filter((part) => isDrawn(part.package)).map((part) => part.name);
 }
 
-const toV = (x: number, y: number, h = 0): THREE.Vector3Tuple => [lx(x), TOP + h, lz(y)];
+const boardPoint = (eagleX: number, eagleY: number, above = 0): THREE.Vector3Tuple => [boardX(eagleX), TOP + above, boardZ(eagleY)];
 
 function femaleHeader(part: Part): THREE.Group {
   const g = new THREE.Group();
-  const xs = part.pads.map((p) => lx(p.x));
-  const zs = part.pads.map((p) => lz(p.y));
+  const xs = part.pads.map((p) => boardX(p.x));
+  const zs = part.pads.map((p) => boardZ(p.y));
   const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
   const body = box(x1 - x0 + PITCH, HEADER_H, z1 - z0 + PITCH, mat.blackPlastic(), 0.25);
   body.position.set((x0 + x1) / 2, TOP + HEADER_H / 2, (z0 + z1) / 2);
-  const sockets = instances(new THREE.BoxGeometry(1.05, 0.2, 1.05), mat.hole(), part.pads.map((p) => toV(p.x, p.y, HEADER_H + 0.01)));
+  const sockets = instances(new THREE.BoxGeometry(1.05, 0.2, 1.05), mat.hole(), part.pads.map((p) => boardPoint(p.x, p.y, HEADER_H + 0.01)));
   g.add(body, sockets);
   return g;
 }
 
 function maleHeader(part: Part): THREE.Group {
   const g = new THREE.Group();
-  const xs = part.pads.map((p) => lx(p.x));
-  const zs = part.pads.map((p) => lz(p.y));
+  const xs = part.pads.map((p) => boardX(p.x));
+  const zs = part.pads.map((p) => boardZ(p.y));
   const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
   const base = box(x1 - x0 + PITCH, 2.5, z1 - z0 + PITCH, mat.blackPlastic(), 0.2);
   base.position.set((x0 + x1) / 2, TOP + 1.25, (z0 + z1) / 2);
-  const pins = instances(new THREE.BoxGeometry(0.64, 8.5, 0.64), mat.gold(), part.pads.map((p) => toV(p.x, p.y, 4.6)));
+  const pins = instances(new THREE.BoxGeometry(0.64, 8.5, 0.64), mat.gold(), part.pads.map((p) => boardPoint(p.x, p.y, 4.6)));
   g.add(base, pins);
   return g;
 }
@@ -431,21 +435,21 @@ function dip(part: Part): THREE.Group {
   const p1 = part.pads.find((p) => p.name === '1')!;
   const half = part.pads.length / 2;
   const pEnd = part.pads.find((p) => p.name === String(half))!;
-  const cx = part.pads.reduce((s, p) => s + lx(p.x), 0) / part.pads.length;
-  const cz = part.pads.reduce((s, p) => s + lz(p.y), 0) / part.pads.length;
-  const angle = Math.atan2(-(lz(pEnd.y) - lz(p1.y)), lx(pEnd.x) - lx(p1.x));
-  const len = Math.hypot(lx(pEnd.x) - lx(p1.x), lz(pEnd.y) - lz(p1.y)) + 2.6;
+  const cx = part.pads.reduce((s, p) => s + boardX(p.x), 0) / part.pads.length;
+  const cz = part.pads.reduce((s, p) => s + boardZ(p.y), 0) / part.pads.length;
+  const angle = Math.atan2(-(boardZ(pEnd.y) - boardZ(p1.y)), boardX(pEnd.x) - boardX(p1.x));
+  const len = Math.hypot(boardX(pEnd.x) - boardX(p1.x), boardZ(pEnd.y) - boardZ(p1.y)) + 2.6;
 
   const chip = new THREE.Group();
   chip.position.set(cx, TOP, cz);
   chip.rotation.y = angle;
-  const socket = block(len + 1.4, 1.6, 10, mat.darkPlastic(), 0.3);
-  const body = block(len, 3.2, 7.2, mat.chip(), 0.45);
+  const socket = restingBox(len + 1.4, 1.6, 10, mat.darkPlastic(), 0.3);
+  const body = restingBox(len, 3.2, 7.2, mat.chip(), 0.45);
   body.position.y += 1.8;
   const notch = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.3, 24, 1, false, 0, Math.PI), mat.blackPlastic());
   notch.rotation.y = Math.PI / 2;
   notch.position.set(-len / 2, 1.8 + 3.2 - 0.1, 0);
-  const top = new THREE.Mesh(
+  const marking = new THREE.Mesh(
     new THREE.PlaneGeometry(len * 0.7, 3.6),
     new THREE.MeshStandardMaterial({
       map: canvasTexture(len * 0.7, 3.6, 24, (c, s) => {
@@ -461,21 +465,24 @@ function dip(part: Part): THREE.Group {
       roughness: 0.8,
     }),
   );
-  top.rotation.x = -Math.PI / 2;
-  if (Math.cos(angle) < 0) top.rotation.z = Math.PI;
-  top.position.y = 1.8 + 3.2 + 0.01;
-  chip.add(socket, body, notch, top);
+  marking.rotation.x = -Math.PI / 2;
+  const chipFacesAway = Math.cos(angle) < 0;
+  if (chipFacesAway) marking.rotation.z = Math.PI;
+  marking.position.y = 1.8 + 3.2 + 0.01;
+  chip.add(socket, body, notch, marking);
   g.add(chip);
 
-  const legs: THREE.Vector3Tuple[] = part.pads.map((p) => toV(p.x, p.y, 2.6));
+  const legs: THREE.Vector3Tuple[] = part.pads.map((p) => boardPoint(p.x, p.y, 2.6));
   const legMesh = instances(new THREE.BoxGeometry(0.55, 2.4, 0.55), mat.metal(), legs, angle);
   g.add(legMesh);
   return g;
 }
 
+const OVERHANGING_USB_X = 1.85;
+
 function usbB(): THREE.Group {
   const g = new THREE.Group();
-  const shell = block(16.3, 10.9, 12, mat.metal(), 0.6);
+  const shell = restingBox(16.3, 10.9, 12, mat.metal(), 0.6);
   const mouth = box(1.2, 7.8, 8.6, mat.hole(), 0.4);
   mouth.position.set(-7.65, 5.6, 0);
   const tongue = box(1.6, 2.8, 5.6, mat.white(), 0.3);
@@ -486,7 +493,7 @@ function usbB(): THREE.Group {
 
 function barrelJack(): THREE.Group {
   const g = new THREE.Group();
-  g.add(block(14.4, 11, 9, mat.blackPlastic(), 0.6));
+  g.add(restingBox(14.4, 11, 9, mat.blackPlastic(), 0.6));
   const ring = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.1, 1.2, 32), mat.blackPlastic());
   ring.rotation.z = Math.PI / 2;
   ring.position.set(-7.4, 6.5, 0);
@@ -541,7 +548,7 @@ export function createBoard(): Board {
     let rot = part.rot;
     if (part.package === 'PN61729') {
       body = usbB();
-      at = [1.85, part.y];
+      at = [OVERHANGING_USB_X, part.y];
       rot = 0;
     } else if (part.package === 'POWERSUPPLY_DC-21MM') {
       body = barrelJack();
@@ -553,9 +560,9 @@ export function createBoard(): Board {
       body = led.object;
       ledControls[name] = led;
     } else {
-      body = BODIES[part.package]();
+      body = BODY_BY_PACKAGE[part.package]();
     }
-    body.position.set(lx(at[0]), TOP, lz(at[1]));
+    body.position.set(boardX(at[0]), TOP, boardZ(at[1]));
     body.rotation.y = (rot * Math.PI) / 180;
     group.add(track(part, body));
   }
@@ -570,18 +577,18 @@ export function createBoard(): Board {
     pin(name) {
       const p = layout.pins[name];
       if (!p) throw new Error(`알 수 없는 핀: ${name}`);
-      return group.localToWorld(new THREE.Vector3(lx(p[0]), T + HEADER_H, lz(p[1])));
+      return group.localToWorld(new THREE.Vector3(boardX(p[0]), T + HEADER_H, boardZ(p[1])));
     },
     led: (name) => ledControls[name],
-    surface() {
+    surfaceY() {
       group.updateWorldMatrix(true, false);
       return group.localToWorld(new THREE.Vector3(0, TOP, 0)).y;
     },
-    bounds(names) {
+    bounds(partNames) {
       const box = new THREE.Box3();
       group.updateWorldMatrix(true, true);
-      for (const n of names) {
-        const obj = bodies.get(n);
+      for (const name of partNames) {
+        const obj = bodies.get(name);
         if (obj) box.union(new THREE.Box3().setFromObject(obj));
       }
       return box;

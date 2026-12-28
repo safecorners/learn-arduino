@@ -95,6 +95,10 @@ function findVisibleCodeButton({ key, nth }: CodeButton): HTMLElement | undefine
   return button?.offsetParent ? button : undefined;
 }
 
+function listToggleUnfocusedBySafari(closedId: string): HTMLElement | null {
+  return closedId === SMALL_LIST.id ? document.getElementById('small-parts-toggle') : null;
+}
+
 function useWidth(host: HTMLElement): number {
   return useSize(host, () => host.clientWidth);
 }
@@ -120,15 +124,15 @@ function useSize(host: HTMLElement, read: () => number): number {
 
 interface StageOverlayProps {
   stage: Stage;
-  host: HTMLElement;
-  tools: HTMLElement | null;
+  overlayHost: HTMLElement;
+  toolbarSlot: HTMLElement | null;
   parts: readonly PartInfo[];
   scene: SimScene;
   wiring: Wiring | undefined;
-  labels: LabelMode;
-  flow: boolean;
+  labelMode: LabelMode;
+  flowShown: boolean;
   values: Values;
-  controls: Record<string, Param[]>;
+  paramsByPart: Record<string, Param[]>;
   inspecting: Inspecting | null;
   running: boolean | null;
   onInspect(next: Inspecting | null): void;
@@ -139,15 +143,15 @@ interface StageOverlayProps {
 
 export function StageOverlay({
   stage,
-  host,
-  tools,
+  overlayHost,
+  toolbarSlot,
   parts,
   scene,
   wiring,
-  labels,
-  flow,
+  labelMode,
+  flowShown,
   values,
-  controls,
+  paramsByPart,
   inspecting,
   running,
   onInspect,
@@ -173,8 +177,8 @@ export function StageOverlay({
   const card = useRef<HTMLElement>(null);
   const focusBeforeOpen = useRef<Element | null>(null);
   const codeButtonToRefocus = useRef<CodeButton | null>(null);
-  const hostWidth = useWidth(host);
-  const hostHeight = useHeight(host);
+  const hostWidth = useWidth(overlayHost);
+  const hostHeight = useHeight(overlayHost);
   const compact = hostWidth < COMPACT_BELOW_PX;
   const short = hostHeight < SHORT_BELOW_PX;
 
@@ -213,7 +217,7 @@ export function StageOverlay({
       })),
     [wires, scene, stage],
   );
-  const wireShun = useMemo(
+  const partBoxesToAvoid = useMemo(
     () => [
       ...partRooms,
       ...wires.map((wire) =>
@@ -226,7 +230,7 @@ export function StageOverlay({
   const [hoveredWire, setHoveredWire] = useState<string | null>(null);
   const [hoveredRowWire, setHoveredRowWire] = useState<WireInfo | null>(null);
   const [introOpen, setIntroOpen] = useState(false);
-  const wireMode = labels === 'wires' && wireItems.length > 0 && !inspected;
+  const wireMode = labelMode === 'wires' && wireItems.length > 0 && !inspected;
   const describedWire = wireOf(hoveredWire, wires) ?? wireOf(pickedWire, wires) ?? null;
   const markedWire = hoveredRowWire ?? noteWire ?? (wireMode ? describedWire : null);
   useEffect(() => {
@@ -250,8 +254,8 @@ export function StageOverlay({
   function close(by: ClosedBy) {
     const next = cardAfter(inspecting);
     if (next) return moveToCard(next);
-    const focusInside = Boolean(card.current?.contains(document.activeElement));
-    codeButtonToRefocus.current = returnButton({ by, focusInside, opened: inspecting?.from ?? null });
+    const focusInsideBeforeClosing = Boolean(card.current?.contains(document.activeElement));
+    codeButtonToRefocus.current = returnButton({ by, focusInside: focusInsideBeforeClosing, opened: inspecting?.from ?? null });
     onInspect(null);
   }
   const closeFromEvent = useEffectEvent(close);
@@ -266,10 +270,10 @@ export function StageOverlay({
       })),
     );
     const list = pointables({ bodies: stage.board.parts(), picks, board: stage.board.group, parts, around, wires: scene.wires });
-    stage.pointer.setSelectables(list, [stage.lessonGroup]);
+    stage.pointer.setPointables(list, [stage.lessonGroup]);
     stage.pointer.onSelect = (id) => (id ? selectPart(id) : closeFromEvent('stage'));
     return () => {
-      stage.pointer.setSelectables([]);
+      stage.pointer.setPointables([]);
       stage.pointer.onSelect = null;
     };
   }, [stage, scene, shapes, parts, selectPart]);
@@ -286,15 +290,15 @@ export function StageOverlay({
   const insetApplied = useRef(false);
   const intro = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const root = host.parentElement;
+    const root = overlayHost.parentElement;
     const toolbar = root?.querySelector<HTMLElement>('.stage-toolbar');
     const toggle = root?.querySelector<HTMLElement>('.panel-toggle');
     let introBottom = 0;
     const apply = () => {
       const el = inspectedId ? card.current : null;
       const inset: Inset = {
-        bottom: toolbar ? host.clientHeight - toolbar.offsetTop + 4 : 0,
-        right: toggle && toggle.offsetHeight > toggle.offsetWidth ? host.clientWidth - toggle.offsetLeft + 4 : 0,
+        bottom: toolbar ? overlayHost.clientHeight - toolbar.offsetTop + 4 : 0,
+        right: toggle && toggle.offsetHeight > toggle.offsetWidth ? overlayHost.clientWidth - toggle.offsetLeft + 4 : 0,
       };
       if (el && compact) inset.top = el.offsetTop + el.offsetHeight + 6;
       else if (el) inset.left = el.offsetLeft + el.offsetWidth + 6;
@@ -307,21 +311,22 @@ export function StageOverlay({
     };
     apply();
     const observer = new ResizeObserver(apply);
-    observer.observe(host);
+    observer.observe(overlayHost);
     if (toolbar) observer.observe(toolbar);
     if (inspectedId && card.current) observer.observe(card.current);
     if (intro.current) observer.observe(intro.current);
     return () => observer.disconnect();
-  }, [stage, host, inspectedId, compact, wireMode]);
+  }, [stage, overlayHost, inspectedId, compact, wireMode]);
   useEffect(() => () => stage.setInset({}, true), [stage]);
 
   const inspectedBox = inspected?.box;
   const reveal = isNote && Boolean(inspected?.info.onBoard);
   const restoreView = useRef<(() => void) | null>(null);
-  useEffect(() => {
+  useEffect(function zoomOnNewCardNotNewBox() {
     if (!inspectedBox) return;
     restoreView.current ??= stage.remember();
-    const id = requestAnimationFrame(() => stage.focus(inspectedBox, { most: compact ? 4 : 1.8, note: isNote, reveal }));
+    const zoomAfterInsetIsMeasured = () => stage.focus(inspectedBox, { maxZoom: compact ? 4 : 1.8, note: isNote, reveal });
+    const id = requestAnimationFrame(zoomAfterInsetIsMeasured);
     return () => cancelAnimationFrame(id);
   }, [stage, compact, inspectedId]);
   const isZoomed = Boolean(inspectedBox);
@@ -357,7 +362,7 @@ export function StageOverlay({
   }, []);
 
   const focusParamKey = inspecting?.from?.key;
-  const pickedKind = inspecting?.at;
+  const pickedKind = inspecting?.pickedKind;
   useEffect(() => {
     if (!inspectedId) return;
     const moved = movingToCard.current;
@@ -392,38 +397,38 @@ export function StageOverlay({
         const target =
           back instanceof HTMLElement && back.isConnected && back !== document.body
             ? back
-            : (host.querySelector<HTMLElement>(`.callout[data-id="${CSS.escape(inspectedId)}"]`) ??
-              host.querySelector<HTMLElement>(`.hotspot[data-id="${CSS.escape(inspectedId)}"]`) ??
-              (inspectedId === SMALL_LIST.id ? document.getElementById('small-parts-toggle') : null));
+            : (overlayHost.querySelector<HTMLElement>(`.callout[data-id="${CSS.escape(inspectedId)}"]`) ??
+              overlayHost.querySelector<HTMLElement>(`.hotspot[data-id="${CSS.escape(inspectedId)}"]`) ??
+              listToggleUnfocusedBySafari(inspectedId));
         target?.focus({ preventScroll: true });
         setHoveredPart(null);
         setHoveredWire(null);
       });
     };
-  }, [inspectedId, host]);
+  }, [inspectedId, overlayHost]);
 
   const blocked = useCallback((): Rect[] => {
-    const main = host.parentElement;
+    const main = overlayHost.parentElement;
     if (!main) return [];
-    const origin = host.getBoundingClientRect();
+    const origin = overlayHost.getBoundingClientRect();
     return [...main.querySelectorAll('.pin-readout, .stage-toolbar, .panel-toggle, .wire-intro')].flatMap((el) => {
       const r = el.getBoundingClientRect();
       return r.width && r.height ? [{ x: r.left - origin.left, y: r.top - origin.top, width: r.width, height: r.height }] : [];
     });
-  }, [host]);
+  }, [overlayHost]);
 
   const toggleWire = useCallback((id: string) => setPickedWire((now) => (now === id ? null : id)), []);
   const wireColors = useMemo(() => wires.map((wire) => wire.color), [wires]);
 
   const partWires = inspected ? wires.filter((wire) => inspected.info.id === 'board' || wire.part === inspected.info.id) : [];
-  const params = inspected ? (controls[inspected.info.id] ?? []) : [];
+  const params = inspected ? (paramsByPart[inspected.info.id] ?? []) : [];
   const isListOnly = inspectedId === SMALL_LIST.id;
   return (
     <>
-      {flow && scene.signals && scene.wirePaths.length === wires.length && wires.length ? (
+      {flowShown && scene.signals && scene.wirePaths.length === wires.length && wires.length ? (
         <SignalLayer
           stage={stage}
-          host={host}
+          overlayHost={overlayHost}
           wires={scene.wires}
           paths={scene.wirePaths}
           colors={wireColors}
@@ -466,7 +471,7 @@ export function StageOverlay({
           <CalloutLayer
             key="wires"
             stage={stage}
-            host={host}
+            overlayHost={overlayHost}
             items={wireItems}
             showCards
             briefCards={compact || short}
@@ -475,16 +480,16 @@ export function StageOverlay({
             onSelect={toggleWire}
             onHover={setHoveredWire}
             blocked={blocked}
-            shun={wireShun}
+            partBoxesToAvoid={partBoxesToAvoid}
           />
         </>
       ) : (
         <CalloutLayer
           key="parts"
           stage={stage}
-          host={host}
+          overlayHost={overlayHost}
           items={partItems}
-          showCards={labels === 'parts' && !inspected}
+          showCards={labelMode === 'parts' && !inspected}
           briefCards={compact || short}
           selected={inspected?.info.id ?? null}
           actionLabel="자세히 보기"
@@ -493,7 +498,7 @@ export function StageOverlay({
           tetherFrom={card}
           noteTarget={noteTarget}
           blocked={blocked}
-          avoid={scene.wireAnchors}
+          wireAnchorsToAvoid={scene.wireAnchors}
         />
       )}
       {inspected ? (
@@ -505,7 +510,7 @@ export function StageOverlay({
           values={values}
           wires={partWires}
           focusParamKey={focusParamKey}
-          refocusNonce={inspecting?.nonce}
+          refocusNonce={inspecting?.refocusNonce}
           running={isNote || isListOnly ? null : running}
           isNote={isNote}
           noteWire={noteWire}
@@ -520,7 +525,7 @@ export function StageOverlay({
           {inspectedId === listCardId ? <SmallPartList foldable={!isListOnly} initiallyOpen={Boolean(pickedKind)} onPick={showFirstOfKind} /> : null}
         </Inspector>
       ) : null}
-      {tools && listCardId === SMALL_LIST.id
+      {toolbarSlot && listCardId === SMALL_LIST.id
         ? createPortal(
             <button
               type="button"
@@ -531,10 +536,10 @@ export function StageOverlay({
             >
               작은 부품
             </button>,
-            tools,
+            toolbarSlot,
           )
         : null}
-      <Tooltip stage={stage} host={host} parts={parts} wires={wires} inspectedId={inspected?.info.id ?? null} />
+      <Tooltip stage={stage} overlayHost={overlayHost} parts={parts} wires={wires} inspectedId={inspected?.info.id ?? null} />
     </>
   );
 }

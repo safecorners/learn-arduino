@@ -7,13 +7,13 @@ import type { Stage } from '@/scene/stage';
 
 interface TooltipProps {
   stage: Stage;
-  host: HTMLElement;
+  overlayHost: HTMLElement;
   parts: readonly PartInfo[];
   wires: readonly WireInfo[];
   inspectedId: string | null;
 }
 
-export function Tooltip({ stage, host, parts, wires, inspectedId }: TooltipProps) {
+export function Tooltip({ stage, overlayHost, parts, wires, inspectedId }: TooltipProps) {
   const root = useRef<HTMLDivElement>(null);
   const nameEl = useRef<HTMLElement>(null);
   const aboutEl = useRef<HTMLSpanElement>(null);
@@ -40,7 +40,7 @@ export function Tooltip({ stage, host, parts, wires, inspectedId }: TooltipProps
         size = { width: el.offsetWidth, height: el.offsetHeight };
         written = text;
       }
-      const box = host.getBoundingClientRect();
+      const box = overlayHost.getBoundingClientRect();
       const at = placeTip({ x: point.x - box.left, y: point.y - box.top }, size, box);
       el.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
       el.classList.add('is-on');
@@ -50,7 +50,7 @@ export function Tooltip({ stage, host, parts, wires, inspectedId }: TooltipProps
       stage.pointer.onHover = null;
       hide();
     };
-  }, [stage, host, parts, wires, inspectedId]);
+  }, [stage, overlayHost, parts, wires, inspectedId]);
 
   return (
     <div className="part-tip" ref={root} aria-hidden="true">

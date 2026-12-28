@@ -446,16 +446,16 @@ describe('선 위의 꼬리표 자리', () => {
       { x: 350, y: 220 },
       { x: 400, y: 260 },
     ];
-    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, near: [divergingWire] }], { ...AREA, wireGap: 3 })).toEqual([2]);
-    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, near: [divergingWire] }], AREA)).toEqual([4]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, otherWires: [divergingWire] }], { ...AREA, wireGap: 3 })).toEqual([2]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, otherWires: [divergingWire] }], AREA)).toEqual([4]);
     const far: Point[] = [{ x: 0, y: 350 }, { x: 600, y: 350 }];
-    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, near: [far] }], AREA)).toEqual([0]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, otherWires: [far] }], AREA)).toEqual([0]);
   });
 
   it('모든 자리가 다른 점퍼선을 덮으면 꼬리표를 감춰요(다른 선의 것으로 읽히지 않게)', () => {
     const along: Point[] = [{ x: 0, y: 205 }, { x: 600, y: 205 }];
-    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, near: [along] }], AREA)).toEqual([null]);
-    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, current: 3, near: [along] }], AREA)).toEqual([null]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, otherWires: [along] }], AREA)).toEqual([null]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, current: 3, otherWires: [along] }], AREA)).toEqual([null]);
   });
 
   it('카드에서 그 선으로 이어진 점선이 끝나는 자리를 덮지 않아요', () => {
@@ -466,16 +466,16 @@ describe('선 위의 꼬리표 자리', () => {
   it('시점이 움직이는 동안 지금 곳은 새로 고를 때보다 2px 너그럽게 봐요: 다른 선이 경계를 오가도 프레임마다 뛰지 않아요', () => {
     const onBelowAbove: Point[] = [{ x: 300, y: 200 }, { x: 300, y: 220 }, { x: 300, y: 180 }];
     const wire5pxBelow: Point[] = [{ x: 0, y: 214 }, { x: 600, y: 214 }];
-    expect(shiftAside({ ...TAG, spots: onBelowAbove, current: 0, near: [wire5pxBelow] }, 3, [], 6)).toBe(0);
-    expect(placeTags([{ ...TAG, spots: onBelowAbove, near: [wire5pxBelow] }], { ...AREA, wireGap: 6 })).toEqual([2]);
+    expect(shiftAside({ ...TAG, spots: onBelowAbove, current: 0, otherWires: [wire5pxBelow] }, 3, [], 6)).toBe(0);
+    expect(placeTags([{ ...TAG, spots: onBelowAbove, otherWires: [wire5pxBelow] }], { ...AREA, wireGap: 6 })).toEqual([2]);
     const wire3pxBelow: Point[] = [{ x: 0, y: 212 }, { x: 600, y: 212 }];
-    expect(shiftAside({ ...TAG, spots: onBelowAbove, current: 0, near: [wire3pxBelow] }, 3, [], 6)).toBe(2);
+    expect(shiftAside({ ...TAG, spots: onBelowAbove, current: 0, otherWires: [wire3pxBelow] }, 3, [], 6)).toBe(2);
   });
 
   describe('시점이 움직이는 동안 다른 점퍼선이 넘어오면', () => {
     const onBelowAbove: Point[] = [{ x: 300, y: 200 }, { x: 300, y: 220 }, { x: 300, y: 180 }];
     const wire3pxBelow: Point[] = [{ x: 0, y: 212 }, { x: 600, y: 212 }];
-    const item = { ...TAG, spots: onBelowAbove, near: [wire3pxBelow] };
+    const item = { ...TAG, spots: onBelowAbove, otherWires: [wire3pxBelow] };
 
     it('같은 자리의 다른 쪽으로 옮겨 앉고, 이미 괜찮은 곳이면 그대로 있어요', () => {
       expect(shiftAside({ ...item, current: 1 }, 3, [])).toBe(2);
@@ -486,18 +486,18 @@ describe('선 위의 꼬리표 자리', () => {
     it('다른 꼬리표가 있거나 두 선이 엇갈려서 괜찮은 곳이 없으면 감춰요', () => {
       expect(shiftAside({ ...item, current: 1 }, 3, [{ x: 280, y: 170, width: 40, height: 14 }])).toBeNull();
       const across: Point[] = [{ x: 300, y: 0 }, { x: 300, y: 400 }];
-      expect(shiftAside({ ...item, current: 1, near: [across] }, 3, [])).toBeNull();
+      expect(shiftAside({ ...item, current: 1, otherWires: [across] }, 3, [])).toBeNull();
     });
 
     it('그 선이 멀어져도 지금 곳 그대로예요. 가운데로 돌아가지 않아요', () => {
       const far: Point[] = [{ x: 0, y: 300 }, { x: 600, y: 300 }];
-      expect(shiftAside({ ...item, current: 1, near: [far] }, 3, [])).toBe(1);
+      expect(shiftAside({ ...item, current: 1, otherWires: [far] }, 3, [])).toBe(1);
     });
 
     it('다른 자리가 비어 있어도 같은 자리의 양옆을 먼저 봐요. 앉은 곳이 없으면 고르지 않아요', () => {
       const twoPlaces: Point[] = [...onBelowAbove, { x: 100, y: 200 }, { x: 100, y: 220 }, { x: 100, y: 180 }];
       const under: Point[] = [{ x: 50, y: 212 }, { x: 150, y: 212 }];
-      expect(shiftAside({ ...TAG, spots: twoPlaces, current: 4, near: [under] }, 3, [])).toBe(5);
+      expect(shiftAside({ ...TAG, spots: twoPlaces, current: 4, otherWires: [under] }, 3, [])).toBe(5);
       expect(shiftAside({ ...TAG, spots: twoPlaces, current: null }, 3, [])).toBeNull();
     });
   });
@@ -509,15 +509,15 @@ describe('선 위의 꼬리표 자리', () => {
       { x: 360, y: 200 }, { x: 360, y: 220 }, { x: 360, y: 180 },
     ];
     const across: Point[] = [{ x: 300, y: 0 }, { x: 300, y: 400 }];
-    expect(shiftAside({ ...TAG, spots, current: 1, near: [across] }, 3, [])).toBe(7);
-    expect(shiftAside({ ...TAG, spots, current: 1, near: [across] }, 3, [{ x: 340, y: 160, width: 40, height: 80 }])).toBe(4);
+    expect(shiftAside({ ...TAG, spots, current: 1, otherWires: [across] }, 3, [])).toBe(7);
+    expect(shiftAside({ ...TAG, spots, current: 1, otherWires: [across] }, 3, [{ x: 340, y: 160, width: 40, height: 80 }])).toBe(4);
   });
 
   it('다른 점퍼선과의 거리(wireGap)는 확대하면 커져요: 가까운 선이 넓은 간격에서만 막아요', () => {
     const wire6pxBelow: Point[] = [{ x: 0, y: 215 }, { x: 600, y: 215 }];
-    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST.slice(0, 1), near: [wire6pxBelow] }], { ...AREA, wireGap: 3 })).toEqual([0]);
-    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST.slice(0, 1), near: [wire6pxBelow] }], { ...AREA, wireGap: 12 })).toEqual([null]);
-    expect(placeTags([{ ...TAG, spots: [SPOTS_CENTER_FIRST[0], { x: 300, y: 100 }], near: [wire6pxBelow] }], { ...AREA, wireGap: 12 })).toEqual([1]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST.slice(0, 1), otherWires: [wire6pxBelow] }], { ...AREA, wireGap: 3 })).toEqual([0]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST.slice(0, 1), otherWires: [wire6pxBelow] }], { ...AREA, wireGap: 12 })).toEqual([null]);
+    expect(placeTags([{ ...TAG, spots: [SPOTS_CENTER_FIRST[0], { x: 300, y: 100 }], otherWires: [wire6pxBelow] }], { ...AREA, wireGap: 12 })).toEqual([1]);
   });
 
   it('선 옆에 놓을 곳: 가로로 가는 선이면 위아래로, 세로로 가는 선이면 좌우로 꼬리표가 선에서 gap만큼 떨어져요. 선이 점처럼 짧게 보이면 선 위뿐이에요', () => {
@@ -532,6 +532,6 @@ describe('선 위의 꼬리표 자리', () => {
 
   it('다른 점퍼선 때문에 지금 자리가 덮이면 다시 골라요', () => {
     const other: Point[] = [{ x: 380, y: 150 }, { x: 420, y: 250 }];
-    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, current: 4, near: [other] }], AREA)).toEqual([0]);
+    expect(placeTags([{ ...TAG, spots: SPOTS_CENTER_FIRST, current: 4, otherWires: [other] }], AREA)).toEqual([0]);
   });
 });

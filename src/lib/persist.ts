@@ -53,7 +53,7 @@ function createPersistentStore<T>(key: string, fallback: T, saveDebounceMs = 0):
 }
 
 export const savedValues = createPersistentStore<Record<LessonId, Values>>('values', {}, 400);
-export const doneLessons = createPersistentStore<LessonId[]>('done', []);
+export const startedLessonIds = createPersistentStore<LessonId[]>('done', []);
 export const savedChecks = createPersistentStore<CheckState>('checks', {});
 export const savedView = createPersistentStore<CircuitView | null>('view', null);
 export const savedLayout = createPersistentStore<Partial<Layout> | null>('layout', null);

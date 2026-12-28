@@ -13,11 +13,11 @@ export function fitZoom(
 
 export function approachZoomRange(
   currentZoom: number,
-  most: number,
+  maxZoom: number,
   zoomLimit: number,
   keepIfCloser = false,
 ): { min: number; max: number } {
-  const max = Math.min(keepIfCloser ? Math.max(most, currentZoom) : most, zoomLimit);
+  const max = Math.min(keepIfCloser ? Math.max(maxZoom, currentZoom) : maxZoom, zoomLimit);
   return { min: Math.min(max, currentZoom), max };
 }
 

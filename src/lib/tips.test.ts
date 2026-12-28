@@ -168,7 +168,7 @@ describe('가리킬 수 있는 것의 목록', () => {
     const list = pointables({ bodies, picks: [{ id: 'board-usb', object: 'board', within: 'usb-box' }], board: 'board', parts: tour });
     expect(list.slice(0, 3)).toEqual([
       { id: 'board:Y1', object: 'crystal' },
-      { id: 'board:X2', object: 'usb', select: false },
+      { id: 'board:X2', object: 'usb', selectable: false },
       { id: 'board-usb', object: 'board', within: 'usb-box' },
     ]);
     expect(tipOf(list[1].id, tour)?.part).toBe('board-usb');
@@ -183,7 +183,7 @@ describe('가리킬 수 있는 것의 목록', () => {
     ];
     const list = pointables({ bodies, picks, board: 'board', parts: tour });
     expect(list.slice(2).map((item) => item.id)).toEqual(['board-usb', 'board-mcu', 'board', 'led']);
-    expect(list.slice(2).every((item) => item.select === undefined)).toBe(true);
+    expect(list.slice(2).every((item) => item.selectable === undefined)).toBe(true);
     expect(list[2]).toEqual({ id: 'board-usb', object: 'board', within: 'usb-box' });
   });
 
@@ -195,9 +195,9 @@ describe('가리킬 수 있는 것의 목록', () => {
     ];
     const list = pointables({ bodies, picks, board: 'board', parts: tour, around });
     expect(list.map((item) => item.id)).toEqual(['board:Y1', 'board:X2', 'board:IOL', 'board:IOH', 'board-digital', 'board']);
-    expect(list[2]).toEqual({ id: 'board:IOL', object: 'board', within: 'low-row', select: false });
+    expect(list[2]).toEqual({ id: 'board:IOL', object: 'board', within: 'low-row', selectable: false });
     expect(tipOf(list[2].id, tour)?.name).toBe('디지털 핀 0~7');
-    expect(list.filter((item) => item.select !== false).map((item) => item.id)).toEqual(['board:Y1', 'board-digital']);
+    expect(list.filter((item) => item.selectable !== false).map((item) => item.id)).toEqual(['board:Y1', 'board-digital']);
   });
 
   it('보드 전체의 카드가 있는 수업에는 기판을 따로 더하지 않아요', () => {
@@ -207,7 +207,7 @@ describe('가리킬 수 있는 것의 목록', () => {
 
   it('보드 전체의 카드가 없는 수업에는 기판을 맨 뒤에 더하고, 올릴 수만 있어요', () => {
     const list = pointables({ bodies, picks: [{ id: 'board-usb', object: 'board', within: 'usb-box' }], board: 'board', parts: tour });
-    expect(list.at(-1)).toEqual({ id: 'board', object: 'board', select: false });
+    expect(list.at(-1)).toEqual({ id: 'board', object: 'board', selectable: false });
     expect(list.map((item) => item.id)).toEqual(['board:Y1', 'board:X2', 'board-usb', 'board']);
   });
 

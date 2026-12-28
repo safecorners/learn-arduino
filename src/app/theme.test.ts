@@ -1,8 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { dotUnder } from '@/lib/callouts';
+import { PAPER } from '@/scene/stage';
+
+const css = readFileSync(new URL('./globals.css', import.meta.url), 'utf8');
 
 function colorTokens(): Record<string, string> {
-  const css = readFileSync(new URL('./globals.css', import.meta.url), 'utf8');
   const root = css.slice(css.indexOf(':root'), css.indexOf('}', css.indexOf(':root')));
   return Object.fromEntries([...root.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})\s*;/gi)].map((m) => [m[1], m[2]]));
 }
@@ -53,5 +56,18 @@ describe('색 토큰', () => {
   it('잉크 테두리는 종이 바탕과 뚜렷이 구별돼요', () => {
     expect(contrast(all.edge, all.bg)).toBeGreaterThanOrEqual(3);
     expect(contrast(all.edge, all.surface)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('3D 화면이 뜨기 전에 보이는 종이(--paper, --paper-edge)는 3D 배경의 종이와 같은 색이에요', () => {
+    expect({ center: all.paper, edge: all['paper-edge'] }).toEqual({ center: PAPER.center, edge: PAPER.edge });
+  });
+});
+
+describe('3D 화면 위의 점', () => {
+  it('누른 것으로 치는 원의 반지름은 점 단추(.hotspot) 너비의 절반이에요', () => {
+    const buttonWidth = Number(css.match(/^\.hotspot \{[^}]*?\n  width: (\d+)px;/m)?.[1]);
+    const dots = [{ id: 'led', x: 0, y: 0 }];
+    expect(dotUnder(dots, buttonWidth / 2 - 0.1, 0)).toBe('led');
+    expect(dotUnder(dots, buttonWidth / 2 + 0.1, 0)).toBeNull();
   });
 });

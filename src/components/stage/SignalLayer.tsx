@@ -31,14 +31,14 @@ const TAG_STYLES: Record<SignalTag, string> = { '5 V': 'power', GND: 'ground', H
 
 interface SignalLayerProps {
   stage: Stage;
-  host: HTMLElement;
+  overlayHost: HTMLElement;
   wires: readonly THREE.Object3D[];
   paths: readonly THREE.Curve<THREE.Vector3>[];
   colors: readonly string[];
   signals(): readonly WireSignal[];
 }
 
-export function SignalLayer({ stage, host, wires, paths, colors, signals }: SignalLayerProps) {
+export function SignalLayer({ stage, overlayHost, wires, paths, colors, signals }: SignalLayerProps) {
   const tags = useRef<(HTMLSpanElement | null)[]>([]);
 
   useEffect(() => {
@@ -57,7 +57,7 @@ export function SignalLayer({ stage, host, wires, paths, colors, signals }: Sign
     const shownLastFrame = paths.map(() => false);
     const topLeftLastFrame: (Point | null)[] = paths.map(() => null);
     const hiddenThisFrame = paths.map(() => false);
-    let lastCardsPlaced = host.dataset.cardsPlaced;
+    let lastCardsPlaced = overlayHost.dataset.cardsPlaced;
     let movedAt = performance.now();
     let checkedAt = -Infinity;
     let placementStale = true;
@@ -75,9 +75,9 @@ export function SignalLayer({ stage, host, wires, paths, colors, signals }: Sign
     const otherWires = (lines: (Point[] | null)[], i: number) => lines.filter((line, j): line is Point[] => j !== i && line !== null);
 
     const blocked = (): Rect[] => {
-      const root = host.parentElement;
+      const root = overlayHost.parentElement;
       if (!root) return [];
-      const origin = host.getBoundingClientRect();
+      const origin = overlayHost.getBoundingClientRect();
       return [...root.querySelectorAll(BLOCKER_SELECTOR)].flatMap((el) => {
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height) return [];
@@ -88,10 +88,10 @@ export function SignalLayer({ stage, host, wires, paths, colors, signals }: Sign
     };
 
     const tetherLine = (): Point[] | null => {
-      const line = host.parentElement?.querySelector<SVGLineElement>('.leaders line.tether');
+      const line = overlayHost.parentElement?.querySelector<SVGLineElement>('.leaders line.tether');
       const svg = line?.ownerSVGElement;
       if (!line || !svg || line.style.display === 'none') return null;
-      const origin = host.getBoundingClientRect();
+      const origin = overlayHost.getBoundingClientRect();
       const box = svg.getBoundingClientRect();
       const at = (x: string, y: string) => ({
         x: box.left - origin.left + Number(line.getAttribute(x)),
@@ -115,7 +115,7 @@ export function SignalLayer({ stage, host, wires, paths, colors, signals }: Sign
           ...sizes[i],
           spots: spots[i],
           current: chosenSpots[i],
-          near: otherWires(lines, i),
+          otherWires: otherWires(lines, i),
           avoid: tether ? [tether] : [],
         })),
         { width, height, margin: EDGE_MARGIN_PX, blocked: blocked(), wireGap: wireGap() },
@@ -150,8 +150,8 @@ export function SignalLayer({ stage, host, wires, paths, colors, signals }: Sign
       });
       if (moved) movedAt = now;
       else if (now - movedAt > SETTLE_MS && now - checkedAt > RECHECK_MS) placementStale = true;
-      if (host.dataset.cardsPlaced !== lastCardsPlaced) {
-        lastCardsPlaced = host.dataset.cardsPlaced;
+      if (overlayHost.dataset.cardsPlaced !== lastCardsPlaced) {
+        lastCardsPlaced = overlayHost.dataset.cardsPlaced;
         placementStale = true;
       }
       hiddenThisFrame.fill(false);
@@ -164,7 +164,7 @@ export function SignalLayer({ stage, host, wires, paths, colors, signals }: Sign
         const taken: Rect[] = [];
         chosenSpots.forEach((pick, i) => {
           if (pick === null || !texts[i]) return;
-          const next = shiftAside({ ...sizes[i], spots: spots[i], current: pick, near: otherWires(lines, i) }, SPOTS_PER_SAMPLE, taken, gap);
+          const next = shiftAside({ ...sizes[i], spots: spots[i], current: pick, otherWires: otherWires(lines, i) }, SPOTS_PER_SAMPLE, taken, gap);
           if (next === null) {
             hiddenThisFrame[i] = true;
             return;
@@ -192,7 +192,7 @@ export function SignalLayer({ stage, host, wires, paths, colors, signals }: Sign
         el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       });
     });
-  }, [stage, host, wires, paths, signals]);
+  }, [stage, overlayHost, wires, paths, signals]);
 
   return (
     <div className="signal-tags" aria-hidden="true">

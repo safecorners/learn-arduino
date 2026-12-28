@@ -24,7 +24,7 @@ export interface Callout {
 
 interface CalloutLayerProps {
   stage: Stage;
-  host: HTMLElement;
+  overlayHost: HTMLElement;
   items: readonly Callout[];
   showCards: boolean;
   briefCards?: boolean;
@@ -35,8 +35,8 @@ interface CalloutLayerProps {
   tetherFrom?: RefObject<HTMLElement | null>;
   noteTarget?: { at: THREE.Vector3; outlineBox?: THREE.Box3 };
   blocked(): Rect[];
-  avoid?: readonly THREE.Vector3[];
-  shun?: readonly THREE.Box3[];
+  wireAnchorsToAvoid?: readonly THREE.Vector3[];
+  partBoxesToAvoid?: readonly THREE.Box3[];
 }
 
 interface Nodes {
@@ -65,7 +65,7 @@ const SETTLE_MS = 140;
 
 export function CalloutLayer({
   stage,
-  host,
+  overlayHost,
   items,
   showCards,
   briefCards = false,
@@ -76,8 +76,8 @@ export function CalloutLayer({
   tetherFrom,
   noteTarget,
   blocked,
-  avoid,
-  shun,
+  wireAnchorsToAvoid,
+  partBoxesToAvoid,
 }: CalloutLayerProps) {
   const nodes = useRef(new Map<string, Nodes>());
   const tetherLine = useRef<SVGLineElement>(null);
@@ -87,9 +87,10 @@ export function CalloutLayer({
     setHoveredId(id);
     onHover?.(id);
   };
-  const forgetHover = useEffectEvent(() => hover(null));
+  const hoverOnlyIfPointerMoved = (id: string) => () => hover(id);
+  const forgetHoverOfRemovedCards = useEffectEvent(() => hover(null));
   useEffect(() => {
-    if (showCards) return () => forgetHover();
+    if (showCards) return () => forgetHoverOfRemovedCards();
   }, [showCards]);
   const live = useRef({ showCards, selected, blocked, noteTarget });
   useEffect(() => {
@@ -177,15 +178,15 @@ export function CalloutLayer({
           yields: item.yields,
         });
       }
-      const keepClear = (avoid ?? []).map((point) => {
+      const wireSpotsToAvoid = (wireAnchorsToAvoid ?? []).map((point) => {
         const p = stage.toScreen(point);
         return { x: p.x - 16, y: p.y - 16, width: 32, height: 32 };
       });
-      const parts = (shun ?? []).map(screenHullOf);
+      const partShapesToAvoid = (partBoxesToAvoid ?? []).map(screenHullOf);
       crowdedOutCards.clear();
       for (const { id } of boxes) crowdedOutCards.add(id);
       forgetRestSpots();
-      for (const spot of showCallouts(boxes, { width, height, margin: 10, blocked: live.current.blocked(), avoid: keepClear, shun: parts })) {
+      for (const spot of showCallouts(boxes, { width, height, margin: 10, blocked: live.current.blocked(), wireSpotsToAvoid, partShapesToAvoid })) {
         crowdedOutCards.delete(spot.id);
         const card = nodes.current.get(spot.id)?.card;
         if (card) {
@@ -198,7 +199,7 @@ export function CalloutLayer({
         const current = cardOffsets.get(spot.id);
         cardOffsets.set(spot.id, current ? { ...current, toX, toY } : { x: toX, y: toY, toX, toY });
       }
-      host.dataset.cardsPlaced = String(Number(host.dataset.cardsPlaced ?? 0) + 1);
+      overlayHost.dataset.cardsPlaced = String(Number(overlayHost.dataset.cardsPlaced ?? 0) + 1);
     };
 
     const stop = stage.onFrame(() => {
@@ -280,21 +281,21 @@ export function CalloutLayer({
       stage.pointer.spotAt = null;
       stop();
     };
-  }, [stage, host, items, tetherFrom, avoid, shun]);
+  }, [stage, overlayHost, items, tetherFrom, wireAnchorsToAvoid, partBoxesToAvoid]);
 
   useEffect(() => {
     placementStale.current = true;
   }, [showCards, selected, briefCards]);
   useEffect(() => {
-    const main = host.parentElement;
+    const main = overlayHost.parentElement;
     const observer = new ResizeObserver(() => {
       placementStale.current = true;
     });
-    observer.observe(host);
+    observer.observe(overlayHost);
     const readout = main?.querySelector('.pin-readout');
     if (readout) observer.observe(readout);
     return () => observer.disconnect();
-  }, [host]);
+  }, [overlayHost]);
 
   return (
     <div className="callouts" data-labels={showCards ? 'on' : 'off'} data-size={briefCards ? 'small' : undefined}>
@@ -329,7 +330,7 @@ export function CalloutLayer({
             node(item.id).dot = el;
           }}
           onClick={() => onSelect(item.id)}
-          onPointerMove={() => hover(item.id)}
+          onPointerMove={hoverOnlyIfPointerMoved(item.id)}
           onPointerLeave={() => hover(null)}
           onFocus={() => hover(item.id)}
           onBlur={() => hover(null)}
@@ -350,7 +351,7 @@ export function CalloutLayer({
                 node(item.id).card = el;
               }}
               onClick={() => onSelect(item.id)}
-              onPointerMove={() => hover(item.id)}
+              onPointerMove={hoverOnlyIfPointerMoved(item.id)}
               onPointerLeave={() => hover(null)}
               onFocus={() => hover(item.id)}
               onBlur={() => hover(null)}

@@ -3,16 +3,23 @@ import { FX_LAYER } from './outlinePass';
 
 const FONT = `system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif`;
 
+const SORTED_BY_RENDER_ORDER_ALONE = true;
+
 function overlayMaterial(color: string, opacity = 1): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({
     color,
     opacity,
-    transparent: true,
+    transparent: SORTED_BY_RENDER_ORDER_ALONE,
     side: THREE.DoubleSide,
     depthTest: false,
     depthWrite: false,
     toneMapped: false,
   });
+}
+
+function resizeResettingContext(canvas: HTMLCanvasElement, width: number, height: number): void {
+  canvas.width = width;
+  canvas.height = height;
 }
 
 function pillSizedToText(text: string, background: string, color: string): HTMLCanvasElement {
@@ -23,8 +30,7 @@ function pillSizedToText(text: string, background: string, color: string): HTMLC
   ctx.font = font;
   const w = Math.ceil(ctx.measureText(text).width + 28 * scale);
   const h = 30 * scale;
-  canvas.width = w;
-  canvas.height = h;
+  resizeResettingContext(canvas, w, h);
   ctx.font = font;
   ctx.fillStyle = background;
   ctx.beginPath();
@@ -48,7 +54,7 @@ export function createCallout(color: string, renderOrder: number): Callout {
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 48), overlayMaterial(color, 0.95));
   ring.rotation.x = -Math.PI / 2;
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1, 8), overlayMaterial(color));
-  const label = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: SORTED_BY_RENDER_ORDER_ALONE, depthTest: false, depthWrite: false, toneMapped: false }));
   label.center.set(0.5, 0);
   for (const o of [ring, stem, label]) o.renderOrder = renderOrder;
   group.add(ring, stem, label);

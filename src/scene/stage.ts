@@ -25,19 +25,20 @@ import { isShown, Pointer } from './pointer';
 
 const CLOSEST_MM_PER_PX = { bench: 0.13, board: 0.15, direct: 0.13 } as const;
 export type StageView = keyof typeof CLOSEST_MM_PER_PX;
-const PAPER: Backdrop = { center: '#fbf6ea', edge: '#ece2cd', grid: '#d5c7a9' };
+export const PAPER: Backdrop = { center: '#fbf6ea', edge: '#ece2cd', grid: '#d5c7a9' };
 const INK = '#241d15';
 const HOME_DIRECTION = new THREE.Vector3(0.62, 0.95, 1).normalize();
 const HOME_RIGHT = new THREE.Vector3(0, 1, 0).cross(HOME_DIRECTION).normalize();
 const HOME_UP = HOME_DIRECTION.clone().cross(HOME_RIGHT).normalize();
 const CAMERA_DISTANCE = 800;
 const FLIGHT_MS = 420;
+const ANTIALIAS_FOR_OVERLAY_ONLY = true;
 
 const STEER_PER_SECOND = { panShortSides: 0.55, turnRad: Math.PI / 2, zoomFactor: 2 } as const;
 
 export interface Steer {
-  x: number;
-  y: number;
+  panX: number;
+  panY: number;
   turn: number;
   zoom: number;
 }
@@ -92,7 +93,7 @@ export class Stage {
   private readonly projected = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: ANTIALIAS_FOR_OVERLAY_ONLY, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.outline = new OutlinePass(this.renderer, { lineColor: INK, background: PAPER });
     this.renderer.toneMapping = THREE.NeutralToneMapping;
@@ -260,7 +261,7 @@ export class Stage {
     this.fly({ target: this.contentFromHome.centre, direction: HOME_DIRECTION, zoom: 1 }, glide);
   }
 
-  focus(box: THREE.Box3, { most = 4, note = false, reveal = false }: { most?: number; note?: boolean; reveal?: boolean } = {}): void {
+  focus(box: THREE.Box3, { maxZoom = 4, note = false, reveal = false }: { maxZoom?: number; note?: boolean; reveal?: boolean } = {}): void {
     const sphere = box.getBoundingSphere(new THREE.Sphere());
     const { freeWidthPx, freeHeightPx, mmPerPx } = this.freeArea(this.insetGoal);
     const destination = this.destination();
@@ -271,19 +272,19 @@ export class Stage {
       const atNoteZoom = this.noteApproach && isSameZoom(this.noteApproach.to.zoom, destination.zoom);
       baseZoom = atNoteZoom ? destination.zoom : destination.zoom * sameSizeRatio(this.inset);
     }
-    const { min: minZoom, max: maxZoom } = approachZoomRange(baseZoom, most, this.controls.maxZoom, note);
+    const zoomRange = approachZoomRange(baseZoom, maxZoom, this.controls.maxZoom, note);
     const lifted = reveal ? liftUntil(from.direction, (way) => this.isTopMostlyCovered(box, way)) : from.direction;
     const direction = new THREE.Vector3(lifted.x, lifted.y, lifted.z);
-    let zoom = fitZoom(sphere.radius, freeWidthPx * mmPerPx, freeHeightPx * mmPerPx, 0.7, minZoom, maxZoom);
+    let zoom = fitZoom(sphere.radius, freeWidthPx * mmPerPx, freeHeightPx * mmPerPx, 0.7, zoomRange.min, zoomRange.max);
     const { width, height } = this.projectedSize(box, direction);
     const wholeBoxZoom = Math.min((freeWidthPx * mmPerPx * 0.94) / width, (freeHeightPx * mmPerPx * 0.94) / height);
-    if (wholeBoxZoom < zoom) zoom = Math.max(wholeBoxZoom, minZoom * 0.55);
+    if (wholeBoxZoom < zoom) zoom = Math.max(wholeBoxZoom, zoomRange.min * 0.55);
     this.noteApproach = note ? { from, to: { direction, zoom } } : null;
     this.fly({ target: box.getCenter(new THREE.Vector3()), direction, zoom }, true);
   }
 
   steer(input: Steer | null): void {
-    const moving = input !== null && (input.x !== 0 || input.y !== 0 || input.turn !== 0 || input.zoom !== 0);
+    const moving = input !== null && (input.panX !== 0 || input.panY !== 0 || input.turn !== 0 || input.zoom !== 0);
     this.steering = moving ? { ...input } : null;
     if (moving) this.flight = null;
   }
@@ -305,13 +306,13 @@ export class Stage {
       camera.position.set(controls.target.x + turned.x, camera.position.y, controls.target.z + turned.z);
       camera.lookAt(controls.target);
     }
-    if (steer.x || steer.y) {
+    if (steer.panX || steer.panY) {
       camera.updateMatrixWorld();
       const mmPerPx = (camera.right - camera.left) / this.width / camera.zoom;
       const step = STEER_PER_SECOND.panShortSides * Math.min(this.width, this.height) * mmPerPx * seconds;
       const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
       const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
-      const move = right.multiplyScalar(steer.x * step).addScaledVector(up, steer.y * step);
+      const move = right.multiplyScalar(steer.panX * step).addScaledVector(up, steer.panY * step);
       controls.target.add(move);
       camera.position.add(move);
     }

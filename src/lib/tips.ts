@@ -23,10 +23,10 @@ export interface Pointable<O, Box> {
   id: string;
   object: O;
   within?: Box;
-  select?: boolean;
+  selectable?: boolean;
 }
 
-const HOVER_ONLY = { select: false } as const;
+const HOVER_ONLY = { selectable: false } as const;
 
 export function pointables<O, Box>({
   bodies,

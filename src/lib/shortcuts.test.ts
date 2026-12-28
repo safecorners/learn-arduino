@@ -186,19 +186,19 @@ describe('누르고 있는 시점 키 모으기', () => {
   });
 
   it('축마다 따로 모아서 대각선으로도 움직여요', () => {
-    expect(steerOf([up, right])).toEqual({ x: 1, y: 1, turn: 0, zoom: 0 });
-    expect(steerOf([{ axis: 'turn', sign: -1 }, { axis: 'zoom', sign: 1 }])).toEqual({ x: 0, y: 0, turn: -1, zoom: 1 });
+    expect(steerOf([up, right])).toEqual({ panX: 1, panY: 1, turn: 0, zoom: 0 });
+    expect(steerOf([{ axis: 'turn', sign: -1 }, { axis: 'zoom', sign: 1 }])).toEqual({ panX: 0, panY: 0, turn: -1, zoom: 1 });
   });
 
   it('같은 쪽 키(W와 ↑)는 여럿이어도 빨라지지 않아요', () => {
-    expect(steerOf([up, up])).toEqual({ x: 0, y: 1, turn: 0, zoom: 0 });
+    expect(steerOf([up, up])).toEqual({ panX: 0, panY: 1, turn: 0, zoom: 0 });
   });
 
   it('반대쪽 키를 함께 누르면 그 축은 멈춰요. 누른 순서와 상관없어요', () => {
     expect(steerOf([up, down])).toBeNull();
     expect(steerOf([up, up, down])).toBeNull();
     expect(steerOf([down, up, up])).toBeNull();
-    expect(steerOf([up, down, right])).toEqual({ x: 1, y: 0, turn: 0, zoom: 0 });
+    expect(steerOf([up, down, right])).toEqual({ panX: 1, panY: 0, turn: 0, zoom: 0 });
   });
 });
 

@@ -23,11 +23,11 @@ export interface SmallPartListItem {
 export interface Inspecting {
   part: string;
   from?: CodeButton;
-  nonce?: number;
+  refocusNonce?: number;
   back?: SmallPartListItem;
-  at?: string;
+  pickedKind?: string;
 }
 
 export function cardAfter(closing: Inspecting | null): Inspecting | null {
-  return closing?.back ? { part: closing.back.card, at: closing.back.kind } : null;
+  return closing?.back ? { part: closing.back.card, pickedKind: closing.back.kind } : null;
 }

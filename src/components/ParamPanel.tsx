@@ -3,13 +3,15 @@
 import type { CSSProperties } from 'react';
 import type { Param, Value, Values } from '@/lessons/types';
 
+const readLayoutToRestartAnimation = (el: HTMLElement) => void el.offsetWidth;
+
 export function revealParam(root: ParentNode | null | undefined, key: string): boolean {
   const row = root?.querySelector<HTMLElement>(`.param-row[data-param="${CSS.escape(key)}"]`);
   if (!row) return false;
   row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   row.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true });
   row.classList.remove('is-pulse');
-  void row.offsetWidth;
+  readLayoutToRestartAnimation(row);
   row.classList.add('is-pulse');
   return true;
 }

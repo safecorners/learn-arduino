@@ -8,6 +8,13 @@ const LABEL =
   '키보드로는 W A S D나 방향키로 이동, Q와 E로 회전, +와 −로 확대와 축소, R이나 Home으로 처음 시점이에요. ' +
   '페이지가 위아래로 스크롤되는 좁은 화면에서는 방향키와 Home이 페이지를 움직여요.';
 
+function createSingleUseCanvas(): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.id = 'scene';
+  canvas.setAttribute('aria-label', LABEL);
+  return canvas;
+}
+
 interface StageCanvasProps {
   onReady(stage: Stage | null): void;
   onFailed(): void;
@@ -18,9 +25,7 @@ export function StageCanvas({ onReady, onFailed }: StageCanvasProps) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const canvas = document.createElement('canvas');
-    canvas.id = 'scene';
-    canvas.setAttribute('aria-label', LABEL);
+    const canvas = createSingleUseCanvas();
     host.current!.append(canvas);
 
     let stage: Stage;

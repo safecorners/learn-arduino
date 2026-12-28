@@ -36,10 +36,10 @@ function WireRow({ wire, onPoint }: { wire: WireInfo; onPoint: InspectorProps['o
     pointing.current = on;
     onPoint(on ? wire : null);
   };
-  const stopPointing = useEffectEvent(() => {
+  const stopPointingOnRemoval = useEffectEvent(() => {
     if (pointing.current) point(false);
   });
-  useEffect(() => () => stopPointing(), []);
+  useEffect(() => () => stopPointingOnRemoval(), []);
 
   return (
     <li
@@ -59,6 +59,11 @@ function WireRow({ wire, onPoint }: { wire: WireInfo; onPoint: InspectorProps['o
       </span>
     </li>
   );
+}
+
+function scrollCardOverridingParamScroll(body: HTMLElement | null): void {
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  body?.closest('.inspector')?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
 }
 
 export function Inspector({
@@ -85,8 +90,7 @@ export function Inspector({
 
   useEffect(() => {
     if (focusParamKey) revealParam(body.current, focusParamKey);
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    body.current?.closest('.inspector')?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+    scrollCardOverridingParamScroll(body.current);
   }, [focusParamKey, refocusNonce]);
 
   return (

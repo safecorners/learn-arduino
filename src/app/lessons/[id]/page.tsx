@@ -17,6 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return lesson ? { title: lesson.title, description: lesson.summary } : {};
 }
 
-export default function LessonPage() {
+export default function LessonDrawnByLayout() {
   return null;
 }

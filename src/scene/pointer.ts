@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 
-export interface Selectable {
+export interface Pointable {
   id: string;
   object: THREE.Object3D;
   within?: THREE.Box3;
-  select?: boolean;
+  selectable?: boolean;
 }
 
 export interface Hit {
@@ -15,19 +15,19 @@ export interface Hit {
 const CLICK_SLOP_PX = 5;
 const INVISIBLE_VIEW_CHANGE = 1e-6;
 
-export function matchHit(list: readonly Selectable[], hit: Hit | null | undefined): { hover: string | null; select: string | null } {
+export function matchHit(list: readonly Pointable[], hit: Hit | null | undefined): { hover: string | null; select: string | null } {
   let hover: string | null = null;
   if (hit) {
     for (const s of list) {
       if (!isInside(hit.object, s.object) || (s.within && !s.within.containsPoint(hit.point))) continue;
       hover ??= s.id;
-      if (s.select !== false) return { hover, select: s.id };
+      if (s.selectable !== false) return { hover, select: s.id };
     }
   }
   return { hover, select: null };
 }
 
-export function matchHits(list: readonly Selectable[], hitsNearestFirst: readonly Hit[]): { hover: string | null; select: string | null } {
+export function matchHits(list: readonly Pointable[], hitsNearestFirst: readonly Hit[]): { hover: string | null; select: string | null } {
   const visibleHits = hitsNearestFirst.filter((hit) => isShown(hit.object));
   const firstListedHit = visibleHits.find((hit) => list.some((s) => isInside(hit.object, s.object)));
   const found = matchHit(list, firstListedHit);
@@ -38,7 +38,7 @@ export class Pointer {
   onSelect: ((id: string | null) => void) | null = null;
   onHover: ((id: string | null, point: { x: number; y: number }) => void) | null = null;
   spotAt: ((canvasX: number, canvasY: number) => string | null) | null = null;
-  private selectables: Selectable[] = [];
+  private pointables: Pointable[] = [];
   private rayRoots: THREE.Object3D[] = [];
   private press: { x: number; y: number; pointerId: number } | null = null;
   private lastReleaseWasTap = false;
@@ -62,8 +62,8 @@ export class Pointer {
     canvas.addEventListener('touchend', this.onTouchEnd);
   }
 
-  setSelectables(list: Selectable[], occluders: THREE.Object3D[] = []): void {
-    this.selectables = list;
+  setPointables(list: Pointable[], occluders: THREE.Object3D[] = []): void {
+    this.pointables = list;
     this.listChanged = true;
     const all = new Set([...list.map((s) => s.object), ...occluders]);
     this.rayRoots = [...all].filter((object) => !hasAncestorIn(object, all));
@@ -79,7 +79,7 @@ export class Pointer {
   }
 
   clear(): void {
-    this.setSelectables([]);
+    this.setPointables([]);
     this.press = null;
     this.canvas.style.cursor = '';
     this.dropHover({ x: 0, y: 0 });
@@ -100,13 +100,13 @@ export class Pointer {
   }
 
   private pick(clientX: number, clientY: number): { hover: string | null; select: string | null } {
-    if (!this.selectables.length) return { hover: null, select: null };
+    if (!this.pointables.length) return { hover: null, select: null };
     const box = this.canvas.getBoundingClientRect();
     const x = ((clientX - box.left) / box.width) * 2 - 1;
     const y = -((clientY - box.top) / box.height) * 2 + 1;
     this.ray.setFromCamera(new THREE.Vector2(x, y), this.camera);
     const found = matchHits(
-      this.selectables,
+      this.pointables,
       this.ray.intersectObjects(
         this.rayRoots.filter((o) => o.visible),
         true,
@@ -168,7 +168,7 @@ export class Pointer {
     if (!this.lastReleaseWasTap) return;
     this.lastReleaseWasTap = false;
     e.preventDefault();
-    (this.canvas.ownerDocument.activeElement as HTMLElement | null)?.blur();
+    blurInPlaceOfPreventedMousedown(this.canvas);
   };
 
   private readonly onCancel = (e: PointerEvent): void => {
@@ -179,6 +179,10 @@ export class Pointer {
     this.canvas.style.cursor = '';
     this.dropHover({ x: e.clientX, y: e.clientY });
   };
+}
+
+function blurInPlaceOfPreventedMousedown(canvas: HTMLCanvasElement): void {
+  (canvas.ownerDocument.activeElement as HTMLElement | null)?.blur();
 }
 
 function looksUnchanged(seen: THREE.Matrix4, now: THREE.Matrix4): boolean {

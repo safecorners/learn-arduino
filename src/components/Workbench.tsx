@@ -89,7 +89,8 @@ export function Workbench({
   const [scene] = useState(() => createStore<SimScene | null>(null));
   const mountedScene = useStore(scene);
   const [inspecting, setInspecting] = useState<(Inspecting & { openedInView: CircuitView | undefined }) | null>(null);
-  if (inspecting && inspecting.openedInView !== view) setInspecting(null);
+  const closeStaleCardBeforePaint = () => setInspecting(null);
+  if (inspecting && inspecting.openedInView !== view) closeStaleCardBeforePaint();
   const inspect = useCallback((next: Inspecting | null) => setInspecting(next && { ...next, openedInView: view }), [view]);
 
   const mountRig = useEffectEvent((target: Stage) => {
@@ -187,7 +188,7 @@ export function Workbench({
   function showControl(key: string, nth: number) {
     const inPanel = controls.sketch.some((param) => param.key === key);
     const part = inPanel ? undefined : Object.keys(controls.byPart).find((id) => controls.byPart[id].some((param) => param.key === key));
-    if (part && stage) setInspecting({ part, from: { key, nth }, nonce: (inspecting?.nonce ?? 0) + 1, openedInView: view });
+    if (part && stage) setInspecting({ part, from: { key, nth }, refocusNonce: (inspecting?.refocusNonce ?? 0) + 1, openedInView: view });
     else revealParam(panel.current, key);
   }
 
@@ -253,15 +254,15 @@ export function Workbench({
         ? createPortal(
             <StageOverlay
               stage={stage}
-              host={overlayHost}
-              tools={toolbarSlot}
+              overlayHost={overlayHost}
+              toolbarSlot={toolbarSlot}
               parts={parts}
               scene={mountedScene}
               wiring={wiring}
-              labels={labelMode}
-              flow={flowShown}
+              labelMode={labelMode}
+              flowShown={flowShown}
               values={values}
-              controls={controls.byPart}
+              paramsByPart={controls.byPart}
               inspecting={inspecting}
               running={hasSketch ? running : null}
               onInspect={inspect}

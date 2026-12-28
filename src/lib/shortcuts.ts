@@ -79,13 +79,13 @@ export function shortcutOf(input: KeyInput, where: Where): Shortcut | null {
   return onScrollKey;
 }
 
-export function steerOf(held: Iterable<{ axis: SteerAxis; sign: number }>): Record<SteerAxis, number> | null {
+export function steerOf(held: Iterable<{ axis: SteerAxis; sign: number }>): { panX: number; panY: number; turn: number; zoom: number } | null {
   const plus = new Set<SteerAxis>();
   const minus = new Set<SteerAxis>();
   for (const { axis, sign } of held) (sign > 0 ? plus : minus).add(axis);
   const of = (axis: SteerAxis) => Number(plus.has(axis)) - Number(minus.has(axis));
-  const sum = { x: of('x'), y: of('y'), turn: of('turn'), zoom: of('zoom') };
-  return sum.x || sum.y || sum.turn || sum.zoom ? sum : null;
+  const sum = { panX: of('x'), panY: of('y'), turn: of('turn'), zoom: of('zoom') };
+  return sum.panX || sum.panY || sum.turn || sum.zoom ? sum : null;
 }
 
 export interface FocusTarget {
@@ -106,7 +106,8 @@ export function focusOf(target: unknown): Exclude<Focus, 'scroll'> {
     const tag = el.tagName?.toLowerCase();
     if (!tag) break;
     if (el.isContentEditable) return 'text';
-    if (tag === 'textarea' || tag === 'select') return 'text';
+    const typingJumpsToOption = tag === 'select';
+    if (tag === 'textarea' || typingJumpsToOption) return 'text';
     if (tag === 'input') return NON_TEXT_INPUT_TYPES.has((el.type ?? 'text').toLowerCase()) ? 'control' : 'text';
     const role = el.getAttribute?.('role') ?? '';
     if (tag === 'button' || tag === 'summary' || (tag === 'a' && el.getAttribute?.('href') != null) || CONTROL_ROLES.has(role)) {

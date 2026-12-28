@@ -227,7 +227,8 @@ export function createLed(color: string): Led {
 
   const base = new THREE.Color(color);
   const OFF_GREY = new THREE.Color('#77736c');
-  const shade = (l: number) => lens.color.copy(base).lerp(OFF_GREY, 0.5 * (1 - l)).multiplyScalar(0.55 - 0.2 * l);
+  const bodyShareLeavingRoomForEmissive = (l: number) => 0.55 - 0.2 * l;
+  const shade = (l: number) => lens.color.copy(base).lerp(OFF_GREY, 0.5 * (1 - l)).multiplyScalar(bodyShareLeavingRoomForEmissive(l));
   shade(0);
 
   return {

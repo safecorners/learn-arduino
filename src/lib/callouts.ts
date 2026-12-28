@@ -32,8 +32,8 @@ export interface CalloutArea {
   height: number;
   margin: number;
   blocked: readonly Rect[];
-  avoid?: readonly Rect[];
-  shun?: readonly Shape[];
+  wireSpotsToAvoid?: readonly Rect[];
+  partShapesToAvoid?: readonly Shape[];
 }
 
 export interface Placed {
@@ -276,8 +276,8 @@ export function layoutCallouts(items: readonly CalloutItem[], space: CalloutArea
           if (segmentCrossesRect(from, item, other.rect) || segmentCrossesRect(other.from, other.to, rect)) cost += PENALTY.leaderUnderCallout;
         }
         for (const block of space.blocked) if (overlap(spaced, block)) cost += PENALTY.overlap;
-        for (const spot of space.avoid ?? []) if (overlap(rect, spot)) cost += PENALTY.coversWire;
-        for (const part of space.shun ?? []) {
+        for (const spot of space.wireSpotsToAvoid ?? []) if (overlap(rect, spot)) cost += PENALTY.coversWire;
+        for (const part of space.partShapesToAvoid ?? []) {
           cost += partCoverPenalty(rect, part, rectArea);
           const crossedRatio = ratioInside(from, item, part);
           if (crossedRatio > 0 && !inside(item, part)) cost += crossedRatio * PENALTY.leaderAcrossPart;
@@ -423,7 +423,7 @@ export interface TagItem {
   spots: readonly Point[];
   current?: SpotIndex | null;
   avoid?: readonly Polyline[];
-  near?: readonly Polyline[];
+  otherWires?: readonly Polyline[];
 }
 
 export interface TagArea {
@@ -483,7 +483,7 @@ export function placeTags(items: readonly TagItem[], area: TagArea): (SpotIndex 
     !area.blocked.some((block) => overlap(rect, block)) &&
     !placed.some((other) => overlap(grow(rect, TAG_GAP_PX / 2), grow(other, TAG_GAP_PX / 2))) &&
     clear(rect, item.avoid, LEADER_GAP_PX) &&
-    clear(rect, item.near, area.wireGap ?? DEFAULT_WIRE_GAP_PX);
+    clear(rect, item.otherWires, area.wireGap ?? DEFAULT_WIRE_GAP_PX);
   return items.map((item) => {
     const order = item.spots.map((_, i) => i);
     if (item.current != null && item.spots[item.current]) order.unshift(item.current);
@@ -505,7 +505,7 @@ export function shiftAside(item: TagItem, spotsPerPlace: number, taken: readonly
     const rect = { x: at.x - item.width / 2, y: at.y - item.height / 2, width: item.width, height: item.height };
     return (
       !taken.some((other) => overlap(grow(rect, TAG_GAP_PX / 2), grow(other, TAG_GAP_PX / 2))) &&
-      !item.near?.some((line) => polylineCrossesRect(line, grow(rect, gap)))
+      !item.otherWires?.some((line) => polylineCrossesRect(line, grow(rect, gap)))
     );
   };
   if (clear(current, Math.max(0, wireGap - STAY_TOLERANCE_PX))) return current;

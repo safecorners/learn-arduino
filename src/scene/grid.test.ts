@@ -20,7 +20,6 @@ describe('브레드보드 격자', () => {
     expect(holeExists({ col: 5, row: 'top-' })).toBe(true);
     expect(holeExists({ col: 6, row: 'top-' })).toBe(false);
     expect(holeExists({ col: 12, row: 'bot+' })).toBe(false);
-    // 가운데 줄에는 빈칸이 없어요.
     expect(holeExists({ col: 6, row: 'a' })).toBe(true);
   });
 

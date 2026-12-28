@@ -6,7 +6,6 @@ import type { Lead, Leg } from './types';
 const h = (col: number, row: string) => ({ col, row });
 const wire = (id: string, net: Lead['net'], col: number, row: string): Lead => ({ id, net, to: '', note: '', hole: h(col, row) });
 
-/** 13번 핀 → LED → 220Ω → GND */
 const leads = [wire('led', 'D13', 10, 'a'), wire('gnd', 'GND', 15, 'a')];
 const legs: Leg[] = [
   { part: 'LED', holes: [h(10, 'e'), h(11, 'e')] },
@@ -21,7 +20,6 @@ describe('checkBreadboard', () => {
 
   it('없는 구멍에 꽂은 것을 찾아요', () => {
     expect(kinds([wire('led', 'D13', 31, 'a'), leads[1]], legs)).toContain('no-hole');
-    // 전원 레일의 빈칸
     expect(kinds([leads[0], wire('gnd', 'GND', 6, 'top-')], legs)).toContain('no-hole');
   });
 
@@ -40,14 +38,11 @@ describe('checkBreadboard', () => {
 
   it('서로 다른 연결점의 선이 한 묶음에서 만나는 것(단락)을 찾아요', () => {
     expect(kinds([leads[0], wire('gnd', 'GND', 10, 'b')], legs)).toContain('mixed-nets');
-    // 5V와 GND를 같은 전원 레일에 꽂아도 단락이에요.
     expect(kinds([wire('v', '5V', 1, 'top+'), wire('gnd', 'GND', 20, 'top+')], [])).toContain('mixed-nets');
   });
 
   it('어디에도 이어지지 않은 다리를 찾아요', () => {
-    // 저항의 오른쪽 다리와 GND 선이 한 칸 어긋났어요.
     expect(kinds([leads[0], wire('gnd', 'GND', 16, 'a')], legs)).toContain('floating');
-    // 가운데 홈을 건너면 이어지지 않아요.
     expect(kinds([wire('led', 'D13', 10, 'f'), leads[1]], legs)).toContain('floating');
   });
 

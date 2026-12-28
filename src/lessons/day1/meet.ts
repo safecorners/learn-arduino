@@ -3,10 +3,6 @@ import { createProgram } from '../../sim/program';
 import { BOARD_PARTS } from '../board-parts';
 import type { SceneLesson, SimIO, Values } from '../types';
 
-/**
- * 1일차 둘째 단계: 첫 스케치를 보드에 올려요 (원본 first_upload.ino).
- * 회로 없이 보드의 L LED를 깜빡이고, 보드의 각 부분도 함께 둘러봐요 (부분마다 설명 카드가 붙어요).
- */
 export const meet: SceneLesson = {
   id: 'meet',
   title: '내 첫 코드 업로드하기',
@@ -27,7 +23,6 @@ export const meet: SceneLesson = {
     { id: 'upload-2', label: '보드의 L 표시 LED가 켜졌다 꺼지는 것을 확인했어요.' },
   ],
   source: { day: 1, step: 'upload', file: 'first_upload.ino' },
-  // 보드의 각 부분이 설명 카드가 돼요. L LED가 이번 스케치의 주인공이라 맨 앞이에요.
   parts: [
     BOARD_PARTS.led,
     BOARD_PARTS.mcu,
@@ -57,8 +52,6 @@ void loop() {
     let values: Values = initial;
     let io: SimIO | null = null;
 
-    // 스케치를 blink처럼 옮겨 써요. 시간은 프레임의 시각이 아니라 스케치의 시계에서 재요.
-    // 프레임이 늦어도 다음 깜빡임이 밀리지 않아요.
     const program = createProgram(
       {
         get values() {
@@ -67,10 +60,8 @@ void loop() {
         clock: new SimClock(),
       },
       {
-        // setup()의 pinMode 줄은 강조하지 않아요. 실행 줄은 loop()에서 시작해요.
         *loop(a) {
           a.line('digitalWrite(LED_BUILTIN, HIGH)');
-          // Workbench가 D13 신호로 보드의 L LED를 켜고 꺼요.
           io?.pin('D13', 1);
           a.log('LED_BUILTIN(13) → HIGH');
           yield* a.delay(Number(a.values.interval), 'delay(', 0);

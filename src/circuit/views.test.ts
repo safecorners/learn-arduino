@@ -7,9 +7,7 @@ import { resolveView, stageViewOf, viewLabel, viewsOf, wiringOf } from './views'
 const base = { id: 't', title: '', summary: '', tips: [], checks: [], params: [] };
 const program = () => ({});
 
-/** 두 보기 모두 부품이 있는 수업 (기본: 브레드보드) */
 const both = circuitLesson({ ...base, views: ['breadboard', 'module'], circuit: { lamp: trafficLight({ r: '5V' }) }, program });
-/** 모듈 보기에는 부품이 없는 수업 (기본: 모듈 = 보드만) */
 const boardOnly = circuitLesson({ ...base, circuit: { led: led({ pin: 'D13' }) }, program });
 const single = circuitLesson({ ...base, views: ['module'], circuit: { lamp: trafficLight({ r: 'D11' }) }, program });
 const scene: SceneLesson = { ...base, view: 'direct', mount: () => ({}) as never };

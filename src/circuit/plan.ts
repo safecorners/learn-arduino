@@ -4,34 +4,22 @@ import { WIRE_COLORS } from './colors';
 import { isDigital } from './pins';
 import type { Circuit, CircuitView, Net } from './types';
 
-/** 보드와 장치를 잇는 점퍼선 한 가닥. 3D 전선과 배선 카드가 모두 이것에서 나와요. */
 export interface PlannedWire extends WireInfo {
-  /** "장치 이름.선 이름" (예: lamp.gnd) */
   lead: string;
-  /** 보드 쪽 연결점 (5V, GND, D13 …). pin은 그중 실제로 꽂는 핀이에요 (GND는 GND.1 …). */
   net: Net;
-  /** 브레드보드 보기: 꽂는 구멍. 모듈 보기에서는 모듈의 단자에 꽂아요. */
   hole?: Hole;
 }
 
 export interface WirePlan {
   wires: PlannedWire[];
-  /** 배선 안내 글 */
   intro: string;
 }
 
-/** 보드의 GND 핀: GND.1은 디지털 핀 줄에, GND.2와 GND.3은 전원 핀 줄에 있어요. */
 const GND_NEAR_DIGITAL = ['GND.1', 'GND.2', 'GND.3'];
 const GND_NEAR_POWER = ['GND.2', 'GND.3', 'GND.1'];
 
-/**
- * 회로 선언에서 점퍼선을 정해요: 어느 보드 핀에서 어디로, 무슨 색으로.
- * - GND는 장치가 디지털 핀을 쓰면 그 옆의 GND.1부터, 아니면 전원 쪽 GND.2부터 골라요.
- * - 5V 선은 빨강, GND 선은 검정이고, 신호선은 장치가 정한 색(없으면 주황)이에요.
- * - 보드 핀 하나에는 선 하나만 꽂을 수 있어요.
- */
 export function planWiring(circuit: Circuit, view: CircuitView): WirePlan {
-  const taken = new Map<string, string>(); // 보드 핀 → 그 핀을 쓰는 선
+  const taken = new Map<string, string>();
   const wires: PlannedWire[] = [];
   const intros: string[] = [];
 

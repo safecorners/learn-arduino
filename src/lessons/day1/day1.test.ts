@@ -53,7 +53,6 @@ describe('circuit: 전기가 흐르는 길 만들기', () => {
     set({ power: true, cut });
     expect([...state.unplugged]).toEqual([lead]);
     expect(lamp.r.level).toBe(0);
-    // 다시 이으면 켜져요.
     set({ power: true, cut: 'none' });
     expect(state.unplugged.size).toBe(0);
     expect(lamp.r.level).toBe(1);
@@ -94,16 +93,13 @@ describe('meet: 내 첫 코드 업로드하기', () => {
     expect(wiringOf(meet, undefined)).toBeUndefined();
   });
 
-  /** 수업의 동작만 만들어 화면처럼 프레임마다 돌려요. meet은 3D 부품을 만들지 않아서 장면 없이 돌아가요. */
   function mount(values: Values = {}) {
     const rig = meet.mount({ stage: {} as Stage, values: { ...defaults(meet), ...values } });
     const rec = recordIO();
-    /** 13번 핀이 바뀐 때: [실행한 뒤 흐른 시간(ms), HIGH면 1] */
     const at: [number, number][] = [];
-    let now = 5000; // 화면이 주는 시각처럼 0이 아닌 값에서 시작해요.
+    let now = 5000;
     let t = 0;
     let seen = 0;
-    /** 프레임 간격(ms)마다 한 프레임씩 돌려요. 화면처럼 now는 간격을 더해 가고 dt는 그 간격이에요. */
     const frames = (...gaps: number[]) => {
       for (const gap of gaps) {
         now += gap;
@@ -121,7 +117,6 @@ describe('meet: 내 첫 코드 업로드하기', () => {
     start();
     return { rig, rec, at, frames, start };
   }
-  /** 10ms 프레임 count개. 첫 프레임은 실행한 바로 그때(0ms)예요. */
   const steady = (count: number) => [0, ...Array<number>(count - 1).fill(10)];
 
   it('13번 핀이 간격마다 켜지고 꺼지기를 되풀이해요', () => {
@@ -140,19 +135,14 @@ describe('meet: 내 첫 코드 업로드하기', () => {
     const { at, frames } = mount({ interval: 100 });
     frames(16.67, 60, 100, 60);
     expect(at).toEqual([
-      // 1번째 프레임에 켜져요.
       [16.67, 1],
-      // 100ms 뒤의 첫 프레임인 3번째 프레임이에요(켜진 뒤 160ms). 이 프레임은 60ms 늦었어요.
       [176.67, 0],
-      // 스케치대로면 켜진 뒤 200ms에 다시 켜지니, 4번째 프레임(220ms)에 켜져야 해요.
-      // 늦은 프레임에서 100ms를 다시 재면 260ms를 기다려서 이 프레임에 켜지지 않아요.
       [236.67, 1],
     ]);
   });
 
   it('프레임이 느려도 긴 시간 동안 밀려 쌓이지 않아요', () => {
     const { rec, frames } = mount({ interval: 100 });
-    // 60ms 프레임 100개(6초)예요. 100ms마다 바뀌면 60번쯤 바뀌어요. 프레임마다 밀리면 120ms마다 바뀌어 50번이에요.
     frames(...Array<number>(100).fill(60));
     expect(rec.pins.length).toBeGreaterThanOrEqual(59);
     expect(rec.pins.length).toBeLessThanOrEqual(61);
@@ -184,7 +174,6 @@ describe('meet: 내 첫 코드 업로드하기', () => {
   it('실행한 줄을 스케치 순서대로 강조해요', () => {
     const { rec, frames } = mount();
     frames(...steady(116));
-    // setup()의 pinMode 줄은 강조하지 않아요.
     expect(rec.lines.map(({ snippet, nth }) => `${snippet}#${nth}`)).toEqual([
       'digitalWrite(LED_BUILTIN, HIGH)#0',
       'delay(#0',
@@ -194,7 +183,6 @@ describe('meet: 내 첫 코드 업로드하기', () => {
   });
 
   it('digitalWrite 줄을 잠깐 보여 준 뒤 delay 줄로 넘어가요 (간격의 절반, 길어도 120ms)', () => {
-    /** delay 줄을 처음 강조한 때(ms) */
     const delayShownAt = (interval: number) => {
       const { rec, frames } = mount({ interval });
       for (let t = 0; t <= 300; t += 10) {
@@ -212,7 +200,6 @@ describe('meet: 내 첫 코드 업로드하기', () => {
     frames(0, 10);
     rig.setValues({ ...defaults(meet), interval: 300 });
     frames(...Array<number>(48).fill(10));
-    // 처음 delay는 100ms 그대로이고, 그다음 delay가 300ms예요.
     expect(at).toEqual([
       [0, 1],
       [100, 0],
@@ -222,7 +209,6 @@ describe('meet: 내 첫 코드 업로드하기', () => {
 });
 
 describe('blink: 깜빡이는 속도 바꾸기', () => {
-  /** 가상 시간으로 돌리며 13번 핀이 바뀐 시각을 적어요. */
   function run(values: Values, ms: number, view: CircuitView = 'module') {
     const runtime = createRuntime(blink, view, {});
     const rec = recordIO();
@@ -230,7 +216,6 @@ describe('blink: 깜빡이는 속도 바꾸기', () => {
     let seen = 0;
     runtime.setValues({ ...defaults(blink), ...values });
     runtime.start(rec.io);
-    // t는 그때까지 흐른 가상 시간(ms)이에요. 첫 프레임은 0ms에서 시작해요.
     for (let t = 0; t <= ms; t += 10) {
       runtime.update(t, t ? 10 : 0);
       for (const pin of rec.pins.slice(seen)) at.push([t, pin.level]);

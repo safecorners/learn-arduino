@@ -3,7 +3,6 @@ import { beforeNote, ease, fitScale, fitZoom, insetShift, liftUntil, ndcToScreen
 
 describe('확대 배율 (정사영 카메라)', () => {
   it('공이 화면의 짧은 쪽에서 정한 만큼을 차지해요', () => {
-    // 화면에 200 × 100mm가 담길 때, 지름 20mm인 공이 짧은 쪽(100)의 70%를 차지하려면 3.5배
     expect(fitZoom(10, 200, 100, 0.7, 1, 10)).toBeCloseTo(3.5);
     expect(fitZoom(10, 100, 200, 0.7, 1, 10)).toBeCloseTo(3.5);
   });
@@ -57,9 +56,7 @@ describe('장면을 남은 자리에 맞추기', () => {
   const scene = { width: 160, height: 90 };
 
   it('가로가 모자라면 가로에, 세로가 모자라면 세로에 맞춰요', () => {
-    // 가로 800px에서 여백 22px씩을 빼면 756px
     expect(fitScale(scene, 800, 800)).toBeCloseTo(160 / 756);
-    // 세로 200px에서 여백 16px(8%)씩을 빼면 168px
     expect(fitScale(scene, 2000, 200)).toBeCloseTo(90 / 168);
   });
 
@@ -72,7 +69,6 @@ describe('장면을 남은 자리에 맞추기', () => {
   });
 
   it('좁은 자리에서는 여백도 줄어요', () => {
-    // 200px의 6%인 12px씩
     expect(fitScale(scene, 200, 800)).toBeCloseTo(160 / 176);
   });
 });
@@ -92,7 +88,6 @@ describe('가려진 쪽의 반대로 밀기', () => {
   });
 
   it('가려진 자리를 다 쓰지 못하면 같은 비율로 줄여요', () => {
-    // 600px이 가려졌지만 남은 자리의 아래 한계 때문에 300px만 뺐을 때
     expect(insetShift(600, 0, 300)).toBe(150);
     expect(insetShift(400, 200, 300)).toBe(50);
   });
@@ -120,7 +115,6 @@ describe('키보드로 움직이는 시점', () => {
   it('확대는 1초에 정한 배수만큼 커지고, 축소는 그만큼 작아져요', () => {
     expect(steerZoom(1, 1, 1000, 2, 0.6, 5)).toBeCloseTo(2);
     expect(steerZoom(2, -1, 1000, 2, 0.6, 5)).toBeCloseTo(1);
-    // 프레임을 잘게 나눠도 같은 곳에 닿아요.
     let zoom = 1;
     for (let i = 0; i < 60; i++) zoom = steerZoom(zoom, 1, 1000 / 60, 2, 0.6, 5);
     expect(zoom).toBeCloseTo(2);
@@ -137,7 +131,6 @@ describe('키보드로 움직이는 시점', () => {
 });
 
 describe('가려진 것이 보일 때까지 시점 들어 올리기', () => {
-  /** 처음 시점: 앞-오른쪽 위에서 38도쯤 내려다봐요. */
   const home = { x: 0.62, y: 0.95, z: 1 };
   const degrees = (d: { x: number; y: number; z: number }) => (Math.atan2(d.y, Math.hypot(d.x, d.z)) * 180) / Math.PI;
   const around = (d: { x: number; z: number }) => Math.atan2(d.x, d.z);

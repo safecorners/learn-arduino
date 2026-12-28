@@ -3,7 +3,6 @@ import { blink } from './blink';
 import { circuit } from './circuit';
 import { meet } from './meet';
 
-/** 원본: 10days-arduino의 day-01.mdx */
 export const day1: Unit = {
   id: 'day-01',
   day: 1,

@@ -1,30 +1,18 @@
 import { holeExists, holeName, stripOf, type Hole } from '../scene/grid';
 import type { Circuit } from './types';
 
-/** 브레드보드 회로에서 찾은 잘못 */
 export interface NetIssue {
   kind: 'no-hole' | 'taken' | 'shorted-part' | 'mixed-nets' | 'floating';
-  /** 구멍 이름(a10) 또는 묶음 이름 */
   at: string;
   detail: string;
 }
 
-/** 구멍에 꽂힌 것: 부품의 다리 또는 점퍼선 */
 interface Insert {
   hole: Hole;
   what: string;
-  /** 점퍼선이면 이어진 보드 연결점 */
   net?: string;
 }
 
-/**
- * 브레드보드 보기의 회로가 실제로 따라 꽂을 수 있는 회로인지 검사해요.
- * - no-hole: 없는 구멍에 꽂았어요 (또는 점퍼선에 구멍이 없어요).
- * - taken: 한 구멍에 둘을 꽂았어요.
- * - shorted-part: 부품의 다리들이 같은 묶음에 꽂혀 부품을 건너뛰어요.
- * - mixed-nets: 서로 다른 보드 연결점의 선이 한 묶음에서 만나요 (단락).
- * - floating: 묶음에 하나만 꽂혀 있어서 어디에도 이어지지 않아요.
- */
 export function checkBreadboard(circuit: Circuit): NetIssue[] {
   const issues: NetIssue[] = [];
   const inserts: Insert[] = [];

@@ -20,7 +20,6 @@ describe('led', () => {
       ['led.led', 'D13', '주황', 'LED 긴 다리 (+)'],
       ['led.gnd', 'GND.1', '검정', '저항 → LED 짧은 다리 (−)'],
     ]);
-    // 13번 핀은 보드 뒤쪽 줄에 있어서 브레드보드의 위쪽 절반에 꽂아요.
     expect(plan.wires.map((w) => w.hole)).toEqual([
       { col: 10, row: 'a' },
       { col: 15, row: 'a' },
@@ -65,7 +64,6 @@ describe('trafficLight', () => {
       ['lamp.r', 'D11', '주황', '신호등 R', undefined],
       ['lamp.gnd', 'GND.1', '검정', '신호등 GND', undefined],
     ]);
-    // 신호선의 색은 불빛마다 달라요.
     expect(wires({ y: 'D12' })[0]).toEqual(['lamp.y', 'D12', '노랑', '신호등 Y', undefined]);
     expect(wires({ g: 'D13' })[0]).toEqual(['lamp.g', 'D13', '초록', '신호등 G', undefined]);
   });
@@ -85,7 +83,6 @@ describe('trafficLight', () => {
       ['lamp.r', '5V', '저항 → LED 긴 다리 (+)'],
       ['lamp.gnd', 'GND.2', 'LED 짧은 다리 (−)'],
     ]);
-    // 전원 핀은 보드 앞쪽 줄에 있어서 브레드보드의 아래쪽 절반에 꽂아요.
     expect(plan.wires.map((w) => w.hole)).toEqual([
       { col: 5, row: 'j' },
       { col: 10, row: 'j' },

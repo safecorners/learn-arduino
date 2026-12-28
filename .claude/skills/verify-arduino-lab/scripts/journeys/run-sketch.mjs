@@ -1,7 +1,5 @@
-// 스케치 실행과 멈춤 (features/run-sketch.md). blink 수업에서 세 가지 들머리를 모두 지나고, meet 수업에서 박자가 밀리지 않는지 봐요.
 const near = (value, target, slack = 70) => Math.abs(value - target) <= slack;
 
-/** 핀 표시가 바뀐 때의 목록에서 HIGH와 LOW가 이어진 시간(ms)을 뽑아요. 처음과 끝의 잘린 토막은 버려요. */
 function phases(seen) {
   const out = { HIGH: [], LOW: [] };
   for (let i = 1; i < seen.length - 1; i++) {
@@ -17,7 +15,6 @@ export default async function ({ page, lab, proof }) {
   const dark = await lab.snap('board-led');
   await proof.shot('1-before');
 
-  // 들머리 1: 스케치의 "▶ 실행" 단추
   await page.click('#run-sketch');
   proof.check('실행을 누르면 업로드 중', (await lab.runState()) === 'uploading');
   await page.waitForSelector('#serial-status[data-state="running"]', { timeout: 5_000 });
@@ -52,7 +49,6 @@ export default async function ({ page, lab, proof }) {
   proof.check('실행해 본 수업으로 저장됨 (arduino-lab:done)', storage['arduino-lab:done']?.includes('blink'), storage['arduino-lab:done']);
   proof.check('진도가 1/4', (await page.locator('#progress-text').innerText()) === '1/4');
 
-  // 들머리 2: Space. 3D 화면의 빈 곳을 눌러 초점을 단추에서 뗀 뒤에 눌러요.
   await page.locator('#scene').click({ position: { x: 12, y: 12 } });
   await page.keyboard.press('Space');
   await page.waitForSelector('#serial-status[data-state="running"]', { timeout: 5_000 });
@@ -60,7 +56,6 @@ export default async function ({ page, lab, proof }) {
   await page.keyboard.press('Space');
   proof.check('Space로 멈춤', (await lab.runState()) === 'idle');
 
-  // 들머리 3: 조작 카드의 "▶ 실행해서 보기"
   await lab.inspect('board-led');
   await page.click('#run-from-part');
   await page.waitForSelector('#serial-status[data-state="running"]', { timeout: 5_000 });
@@ -69,7 +64,6 @@ export default async function ({ page, lab, proof }) {
   await page.click('#run-from-part');
   proof.check('조작 카드에서 멈춤', (await lab.runState()) === 'idle');
 
-  // meet: 간격을 가장 작은 값(100ms)으로 줄여도 박자가 밀려 쌓이지 않아요.
   await lab.open('meet');
   await page.locator('#code .code-param[data-param="interval"]').first().click();
   await page.waitForSelector('#inspector');
@@ -78,7 +72,6 @@ export default async function ({ page, lab, proof }) {
   proof.check('meet: 간격을 100 ms로 줄임', (await page.locator('output[for="card-param-interval"]').innerText()) === '100 ms');
   await page.click('#run-from-part');
   await page.waitForSelector('#serial-status[data-state="running"]', { timeout: 5_000 });
-  // 첫 토막은 잘려 있어요. 둘째 변화부터, 스케치대로면 k번째 변화는 그 뒤 k × 100ms예요.
   const beats = (await lab.watchPins(3_300)).slice(1).map((change) => change.at);
   const late = beats.map((at, k) => at - beats[0] - k * 100);
   proof.save('meet-pin-changes', { beats, late });

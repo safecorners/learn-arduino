@@ -19,7 +19,6 @@ import { defaults, isCircuitLesson, isVisible, type Check, type CircuitLesson, t
 const FIXTURES = fileURLToPath(new URL('./__fixtures__/sketches/', import.meta.url));
 const fixture = (file: string) => readFileSync(FIXTURES + file, 'utf8').replace(/\n$/, '');
 
-/** 원본 수업 문서. 원본 저장소의 web/content를 그대로 복사해 둔 곳이에요. */
 const DOCS = fileURLToPath(new URL('../../docs/10days-arduino/', import.meta.url));
 
 interface SourceStep {
@@ -33,16 +32,13 @@ interface SourceDay {
   title: string;
   subtitle: string;
   steps: SourceStep[];
-  /** 문서에 실린 스케치: 파일 이름 → 코드 */
   sketches: Map<string, string>;
 }
 
-/** 원본 수업 문서(day-NN.mdx) 하나에서 단계 목록과 스케치를 읽어요. */
 function sourceDay(day: number): SourceDay {
   const text = readFileSync(`${DOCS}day-${String(day).padStart(2, '0')}.mdx`, 'utf8');
   const meta = /^export const lesson = (\{[\s\S]*?\n\});?\s*$/m.exec(text);
   if (!meta) throw new Error(`${day}일차 문서에서 단계 목록을 찾지 못했어요.`);
-  // scripts/sync-sketches.mjs와 같은 모양으로 찾아요.
   const samples = text.matchAll(/<CodeSample filename="([a-z0-9_]+\.ino)">\s*```cpp\n([\s\S]*?)\n```\s*<\/CodeSample>/g);
   return {
     ...(JSON.parse(meta[1]) as Omit<SourceDay, 'sketches'>),
@@ -117,7 +113,6 @@ describe('수업 목록', () => {
     const board = lessons[0];
     const [setup, loop] = sketchSource(board, {}).split('void loop()');
     expect(setup).toMatch(/void setup\(\) \{\n  pinMode\(LED_BUILTIN, OUTPUT\);\n  digitalWrite\(LED_BUILTIN, HIGH\);\n\}/);
-    // loop()에는 주석만 있어요.
     expect(loop.replace(/\/\/.*/g, '').replace(/\s/g, '')).toBe('{}');
     expect(board.params).toEqual([]);
     expect(board.source).toBeUndefined();
@@ -168,7 +163,6 @@ describe('스케치 템플릿', () => {
   });
 
   it.each(each(withSketch))('%s: 코드에 나오는 값은 모든 보기에서 바꿀 수 있어요 (view를 적지 않아요)', (_id, lesson) => {
-    // 코드는 보기와 상관없이 같아서, 어느 보기에서든 값 단추를 누르면 열 카드가 있어야 해요.
     const inCode = new Set([...lesson.code!.matchAll(/\{\{(\w+)\}\}/g)].map(([, key]) => key));
     const limited = lesson.params.filter((param) => inCode.has(param.key) && param.view !== undefined);
     expect(limited.map((param) => param.key)).toEqual([]);
@@ -209,7 +203,6 @@ describe('원본 수업 문서 (docs/10days-arduino)', () => {
   const ported = lessons.filter((lesson) => lesson.source);
   const days = units.filter((unit) => unit.day !== undefined);
   const stepOf = ({ source }: Lesson) => sourceDay(source!.day).steps.find((step) => step.id === source!.step);
-  /** 원본 단계 하나가 수업 하나로 옮겨졌나요? */
   const alone = ({ source }: Lesson) =>
     ported.filter((other) => other.source!.day === source!.day && other.source!.step === source!.step).length === 1;
 
@@ -274,7 +267,6 @@ describe('회로와 배선', () => {
 });
 
 describe('부품 카드와 값의 자리', () => {
-  /** 수업 × 보기 (보기가 없는 수업은 한 번) */
   const screens = lessons.flatMap((lesson) => {
     const views = viewsOf(lesson);
     return (views.length ? views : [undefined]).map((view) => [lesson.id, view ?? '-', lesson, view] as const);
@@ -314,7 +306,6 @@ describe('부품 카드와 값의 자리', () => {
     for (const part of partsOf(lesson, view)) {
       expect(part.name.length, part.id).toBeGreaterThan(0);
       expect(part.name.length, part.id).toBeLessThanOrEqual(14);
-      // 설명은 그 부분의 것 하나이거나, 구역마다 따로예요 (디지털 핀의 두 줄: 이름표에는 이름만 보여요).
       const abouts = part.areas ? part.areas.map((area) => area.about) : [part.about ?? ''];
       expect(part.areas ? part.about : undefined, part.id).toBeUndefined();
       for (const about of abouts) {
@@ -322,9 +313,7 @@ describe('부품 카드와 값의 자리', () => {
         expect(about.length, part.id).toBeLessThanOrEqual(64);
       }
       const shown = [part.name, ...abouts, ...(part.areas ?? []).map((area) => area.name)].join('');
-      // 카드는 코드 표시(`)를 풀어 주지 않아요. 자세한 글(detail)은 조작 카드가 풀어 줘요.
       expect(shown, part.id).not.toContain('`');
-      // 상표는 보드 설계의 출처를 밝히는 곳에만 적어요.
       expect(`${shown}${part.detail ?? ''}`, part.id).not.toMatch(/arduino|아두이노/i);
     }
   });
@@ -369,7 +358,6 @@ describe('부품 카드와 값의 자리', () => {
   });
 });
 
-/** 회로 수업을 가상 시간으로 돌려요. */
 function run(lesson: CircuitLesson, ms: number) {
   const runtime = createRuntime(lesson, viewsOf(lesson)[0], {});
   const rec = recordIO();
@@ -401,10 +389,8 @@ describe('실행', () => {
     const board = lessons[0] as SceneLesson;
     const rig = board.mount({ stage: {} as Stage, values: {} });
     const rec = recordIO();
-    // 멈췄다가 다시 실행해도 처음부터 똑같이 해요.
     for (const times of [1, 2]) {
       rig.start(rec.io);
-      // LED를 켠 줄을 눈으로 볼 수 있게 잠깐 강조해 둬요.
       for (let t = 0; t < 500; t += 16) rig.update(t, 16);
       expect(rec.lines.at(-1)!.snippet).toBe('digitalWrite(LED_BUILTIN, HIGH)');
       for (let t = 500; t < 5_000; t += 16) rig.update(t, 16);
@@ -430,10 +416,8 @@ describe('실행', () => {
   });
 });
 
-/** 부품과 짝인 스케치 값: 수업 → 부품 → 값. 그 부품의 조작 카드에 놓여요. */
 const PAIRS: Record<string, Record<string, string[]>> = {
   meet: { 'board-led': ['interval'] },
-  // 모듈 보기에서는 L LED, 브레드보드 보기에서는 꽂은 LED
   blink: { 'board-led': ['onMs', 'offMs'], led: ['onMs', 'offMs'] },
 };
 
@@ -470,7 +454,6 @@ describe('부품과 짝인 스케치 값', () => {
         );
         const expected = Object.fromEntries(Object.entries(wanted).filter(([part]) => ids.includes(part)));
         expect(actual, `${lesson.id} (${view ?? '보기 없음'})`).toEqual(expected);
-        // 한 값의 조절기는 하나뿐이에요: 다른 카드에도, 수업 패널에도 없어요.
         const everywhere = [...Object.values(placed.byPart).flat(), ...placed.sketch].map((param) => param.key);
         expect(new Set(everywhere).size, lesson.id).toBe(everywhere.length);
       }

@@ -3,7 +3,6 @@ import type { SimIO, Values } from '../lessons/types';
 import { SimClock } from './clock';
 import { createProgram, type ProgramDef } from './program';
 
-/** 테스트용 화면: 강조한 줄과 로그를 받아 적어요. */
 function recorder() {
   const lines: string[] = [];
   const logs: string[] = [];
@@ -15,13 +14,11 @@ function recorder() {
   return { io, lines, logs };
 }
 
-/** clock: 스케치 안에서 지금 시각을 적어 두려는 테스트가 넘겨요. */
 function run(def: ProgramDef, values: Values = {}, clock = new SimClock()) {
   const host = { values, clock };
   const program = createProgram(host, def);
   const rec = recorder();
   program.start!(rec.io);
-  /** ms만큼, 화면처럼 16ms씩 나눠 진행해요. */
   const advance = (ms: number, frame = 16) => {
     for (let left = ms; left > 0; left -= frame) program.update!(0, Math.min(frame, left));
   };
@@ -87,7 +84,6 @@ describe('createProgram', () => {
     };
     const sim = run(def, {}, clock);
     sim.advance(160);
-    // 한 바퀴에 1ms로 쳐요.
     expect(passes).toBeGreaterThan(150);
     expect(passes).toBeLessThanOrEqual(161);
     expect(last).toBeGreaterThanOrEqual(150);
@@ -119,7 +115,6 @@ describe('createProgram', () => {
     sim.advance(150);
     sim.host.values = { wait: 300 };
     sim.advance(700);
-    // 100ms에 시작한 기다림까지는 옛 값, 그다음부터 새 값이에요.
     expect(at).toEqual([0, 100, 200, 500, 800]);
   });
 
@@ -146,7 +141,6 @@ describe('createProgram', () => {
         yield* a.delay(60, 'wait');
       },
     });
-    // 60ms를 두 줄이 나눠 써요: 0ms에 one, 30ms에 wait
     sim.advance(16);
     expect(sim.lines).toEqual(['one#0']);
     sim.advance(32);
@@ -203,7 +197,7 @@ describe('createProgram', () => {
     const sim = run(def, {}, clock);
     sim.advance(150);
     sim.program.stop!();
-    sim.advance(500); // 멈춘 동안에는 아무 일도 없어요.
+    sim.advance(500);
     expect(at).toEqual([-1, 0, 100]);
     sim.program.start!(sim.io);
     sim.advance(50);

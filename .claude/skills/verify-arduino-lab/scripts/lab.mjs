@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// 아두이노 랩을 띄우고, 사용자처럼 조작하고, 증거를 남기는 도우미예요.
-// 쓰는 법은 ../SKILL.md에 있어요. 이 파일은 프로젝트의 의존성을 쓰지 않아요.
 import { spawn, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -13,12 +11,10 @@ const WORK = join(ROOT, '.verify/arduino-lab');
 const STATE = join(WORK, 'server.json');
 const LOG = join(WORK, 'server.log');
 const LOCK = join(ROOT, '.next/dev/lock');
-// playwright-core는 프로젝트에 넣지 않아요. 프로젝트 밖의 캐시에 한 번만 깔아요.
 const CACHE = join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'verify-arduino-lab');
 const PW_VERSION = '1.61.0';
 const READY_PATH = '/lessons/board';
 const READY_TEXT = '보드 알아보기';
-// 헤드리스에서도 WebGL 장면이 그려지게 하는 실행 옵션이에요. macOS에서만 확인했어요.
 const GPU_ARGS =
   process.platform === 'darwin'
     ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
@@ -48,7 +44,6 @@ const git = (...args) => {
   }
 };
 
-/** next dev가 적어 둔 잠금 파일에서 이 체크아웃의 개발 서버를 찾아요. 없거나 죽었으면 null이에요. */
 function devServer() {
   const lock = readJson(LOCK);
   if (!lock || !lock.pid || !alive(lock.pid)) return null;
@@ -77,11 +72,8 @@ async function openBrowser({ headed = false } = {}) {
   if (!existsSync(chromium.executablePath())) {
     throw new Error(`Chromium이 없어요. 먼저 실행하세요: node ${process.argv[1]} setup --browser`);
   }
-  // 전체 브라우저를 새 헤드리스로 띄워요. headless shell은 WebGL 장면을 그리지 못할 수 있어요.
   return chromium.launch({ executablePath: chromium.executablePath(), headless: !headed, args: GPU_ARGS });
 }
-
-// ───────────── 명령 ─────────────
 
 async function setup(flags) {
   mkdirSync(CACHE, { recursive: true });
@@ -106,7 +98,6 @@ async function launch() {
   if (!existsSync(join(ROOT, 'node_modules/next'))) throw new Error('의존성이 없어요. 먼저 npm install을 실행하세요.');
   const running = devServer();
   if (running) {
-    // 이 체크아웃에는 next dev가 하나만 뜰 수 있어요. 이미 떠 있으면 그대로 쓰고, 끌 때도 건드리지 않아요.
     if (!(await answers(running.url))) throw new Error(`개발 서버(pid ${running.pid}, ${running.url})가 답하지 않아요. doctor로 확인하세요.`);
     const mine = readJson(STATE);
     const ours = mine?.ours === true && mine.devPid === running.pid;
@@ -170,7 +161,7 @@ async function stop() {
   const state = readJson(STATE);
   if (!state) return console.log('launch가 적어 둔 서버가 없어요.');
   if (state.ours && state.group && alive(state.group)) {
-    process.kill(-state.group, 'SIGTERM'); // 이 도우미가 띄운 프로세스 묶음만 꺼요.
+    process.kill(-state.group, 'SIGTERM');
     for (let i = 0; i < 20 && alive(state.devPid); i++) await sleep(250);
     console.log(`띄웠던 개발 서버를 껐어요 (pid ${state.devPid}).`);
   } else {
@@ -180,7 +171,6 @@ async function stop() {
   console.log(`증거는 남아 있어요: ${join(WORK, 'evidence')}`);
 }
 
-/** 1초 동안 requestAnimationFrame이 몇 번 도는지 세요. 가려진 창에서는 1쯤으로 떨어져요. */
 function framesPerSecond(page) {
   return page.evaluate(
     () =>
@@ -193,26 +183,19 @@ function framesPerSecond(page) {
   );
 }
 
-/** 여정이 쓰는 조작이에요. 모두 사용자가 하는 일(주소 열기, 누르기, 화면 읽기)이에요. */
 function labFor(page, baseUrl) {
   const lab = {
     baseUrl,
-    /** 수업을 열고 3D 화면에 부품 카드가 놓일 때까지 기다려요. */
     async open(lessonId) {
       await page.goto(`${baseUrl}/lessons/${lessonId}`, { waitUntil: 'load' });
       await page.waitForSelector('#scene', { timeout: 60_000 });
       await page.waitForSelector('.callouts .callout.is-placed', { timeout: 30_000 });
-      await page.waitForTimeout(600); // 카드가 제자리로 미끄러져 가는 동안은 찍거나 누르지 않아요.
+      await page.waitForTimeout(600);
     },
-    /** 실행 기록에 지금 보이는 줄 */
     serial: () => page.locator('#serial-lines > *').allInnerTexts(),
-    /** 실행 상태: idle, uploading, running */
     runState: () => page.locator('#serial-status').getAttribute('data-state'),
-    /** 핀 표시의 글 (예: "13 HIGH"). 스케치가 멈춰 있으면 빈 글이에요. */
     pins: async () => ((await page.locator('#pin-readout').count()) ? (await page.locator('#pin-readout').innerText()).trim() : ''),
-    /** 지금 보이는 스케치의 줄 */
     code: () => page.locator('#code .line').evaluateAll((lines) => lines.map((line) => line.getAttribute('data-text') ?? '')),
-    /** 브라우저에 저장된 값: arduino-lab:* */
     storage: () =>
       page.evaluate(() =>
         Object.fromEntries(
@@ -221,12 +204,10 @@ function labFor(page, baseUrl) {
             .map((key) => [key, JSON.parse(localStorage.getItem(key))]),
         ),
       ),
-    /** 부품의 점이나 카드를 눌러 조작 카드를 열어요. */
     async inspect(partId) {
       await page.locator(`.callout[data-id="${partId}"]`).click();
       await page.waitForSelector('#inspector', { timeout: 5_000 });
     },
-    /** ms 동안 핀 표시가 바뀐 때를 적어요: [{ at, text }] (at은 시작한 뒤의 ms) */
     watchPins: (ms) =>
       page.evaluate(
         (duration) =>
@@ -244,12 +225,7 @@ function labFor(page, baseUrl) {
           }),
         ms,
       ),
-    /** 점퍼선에 지금 보이는 신호 꼬리표의 글 (예: ["5 V", "GND"]). 글이 있고 자리를 잡은 것만 세요. */
     tags: () => page.locator('.signal-tag.is-placed').evaluateAll((tags) => tags.map((tag) => tag.textContent).filter(Boolean).sort()),
-    /**
-     * 브라우저에 저장된 값 하나가 test를 만족할 때까지 기다렸다가 돌려줘요. 실험 값은 조금 늦게 저장돼요.
-     * 끝내 만족하지 않으면 마지막에 읽은 값을 돌려줘요(확인은 여정이 해요).
-     */
     async stored(key, test, timeout = 3_000) {
       let value;
       for (let waited = 0; waited <= timeout; waited += 100) {
@@ -259,20 +235,11 @@ function labFor(page, baseUrl) {
       }
       return value;
     },
-    /**
-     * 부품의 점 둘레(한 변 size px)를 찍어 둬요. LED가 켜졌는지는 3D 그림에만 있어서,
-     * 같은 시점에서 찍은 두 장을 glow()로 견줘서 확인해요.
-     */
     async snap(partId, size = 120) {
       const box = await page.locator(`.hotspot[data-id="${partId}"]`).boundingBox();
       const clip = { x: Math.round(box.x + box.width / 2 - size / 2), y: Math.round(box.y + box.height / 2 - size / 2), width: size, height: size };
       return (await page.screenshot({ clip })).toString('base64');
     },
-    /**
-     * before보다 after에서 불빛이 생긴 픽셀을 세요: 더 밝아지고 색도 더 짙어진 픽셀만요. { count, r, g, b }
-     * 흰 꼬리표나 구슬, 사라진 전선은 거의 세지 않아요. r, g, b는 그 픽셀들의 평균 색이에요(없으면 0).
-     * 잰 값: 브레드보드의 LED와 신호등 모듈은 켜지면 1000쯤, 꺼지면 200 아래. 보드의 L LED는 켜지면 38, 꺼지면 0.
-     */
     glow: (before, after) =>
       page.evaluate(
         async ([first, second]) => {
@@ -316,11 +283,9 @@ async function drive(file, flags) {
 
   const [width, height] = (flags.viewport ?? '1440x900').split('x').map(Number);
   const browser = await openBrowser({ headed: Boolean(flags.headed) });
-  // 새 컨텍스트는 localStorage가 비어 있어요. 사용자의 브라우저에 저장된 진도를 건드리지 않아요.
   const context = await browser.newContext({ viewport: { width, height }, permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await context.newPage();
   const report = { journey: name, baseUrl, head: git('rev-parse', '--short', 'HEAD'), startedAt: new Date().toISOString(), checks: [], notes: {}, files: [], console: [] };
-  // favicon.ico의 404는 앱에 아이콘 파일이 없어서 늘 나요. 그 밖의 오류는 모두 적어요.
   const allowed = ['/favicon.ico'];
   const logError = (line) => allowed.some((part) => line.includes(part)) || report.console.push(line);
   page.on('console', (msg) => msg.type() === 'error' && logError(`${msg.text()} (${msg.location().url})`));
@@ -328,13 +293,11 @@ async function drive(file, flags) {
 
   const proof = {
     dir: out,
-    /** 확인 하나를 적어요. 틀려도 여정은 이어 가고, 끝에 실패로 보고해요. */
     check(label, ok, detail) {
       report.checks.push({ label, ok: Boolean(ok), detail });
       console.log(`${ok ? '✓' : '✗'} ${label}${detail === undefined ? '' : ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`}`);
     },
     note: (label, value) => (report.notes[label] = value),
-    /** 일부러 내는 오류(예: 없는 주소의 404)를 미리 알려요. 그 글이 든 콘솔 오류는 세지 않아요. */
     allowConsole: (part) => allowed.push(part),
     async shot(label, selector) {
       const path = join(out, `${label}.png`);

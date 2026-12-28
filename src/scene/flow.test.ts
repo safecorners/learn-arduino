@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { addFlow, fade } from './flow';
 import { FX_LAYER } from './outlinePass';
 
-/** 60fps로 ms 동안 목표 쪽으로 옮긴 불투명도들 */
 function run(start: number, goalAt: (t: number) => number, ms: number, dt = 1000 / 60): number[] {
   const seen: number[] = [];
   let now = start;

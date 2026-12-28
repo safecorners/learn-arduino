@@ -23,27 +23,23 @@ import { NO_PINS, type PinStates } from './PinReadout';
 import { MAX_SERIAL_LINES, NO_LINES, SerialMonitor, type SerialLine } from './SerialMonitor';
 import { StageOverlay, type SimScene } from './stage/StageOverlay';
 
-/** 3D 장면에 올린 수업 하나: 부품(Rig)과 실행기(Runner), 그리고 Rig에 마지막으로 전한 값 */
 interface Sim {
   rig: Rig;
   runner: Runner;
   applied: Values;
 }
 
-/** 수업의 실험 값. 기본값 위에 사용자가 바꿔 둔 값(localStorage)을 덮어써요. */
 function useLessonValues(lesson: Lesson) {
   const stored = usePersistent(savedValues)[lesson.id];
   const values = useMemo<Values>(() => ({ ...defaults(lesson), ...stored }), [lesson, stored]);
   const save = (next: Values) => savedValues.set({ ...savedValues.get(), [lesson.id]: next });
 
-  /** 값을 바꾸고, 바꾼 결과를 돌려줘요. */
   function setValue(key: string, value: Value): Values {
     const next = { ...values, [key]: value };
     save(next);
     return next;
   }
 
-  /** 적어 준 값만 기본값으로 되돌려요. 조작 카드는 그 카드에 보이는 값만 되돌려요. */
   function reset(keys: readonly string[]): void {
     save(resetValues(lesson, values, keys));
   }
@@ -53,35 +49,20 @@ function useLessonValues(lesson: Lesson) {
 
 interface WorkbenchProps {
   lesson: Lesson;
-  /** 제목 위의 작은 글: 묶음의 이름 (예: "1일차") */
   kicker: string;
-  /** 번호를 붙인 수업 제목 (예: "1. 보드 알아보기") */
   heading: string;
-  /** 회로 보기(모듈, 브레드보드). 회로를 선언하지 않은 수업은 없어요. */
   view: CircuitView | undefined;
-  /** 3D 장면. 준비되기 전에는 null이에요. */
   stage: Stage | null;
-  /** 3D 화면을 열 수 없는지 (WebGL이 없을 때). 그러면 조작 카드가 없어서 값을 모두 수업 패널에 놓아요. */
   stageFailed: boolean;
-  /** 3D 화면 위에 얹은 층. 부품 카드와 조작 카드를 여기에 그려요. */
   overlay: HTMLElement | null;
-  /** 도구 막대에서 수업이 단추를 놓는 자리. 작은 부품의 목록을 여는 단추를 여기에 그려요. */
   tools: HTMLElement | null;
-  /** 3D 화면에 무엇의 카드를 보여 줄지 */
   labels: LabelMode;
-  /** 점퍼선의 전류 흐름(구슬과 신호 꼬리표)을 보여 줄지 */
   flow: boolean;
   pins: Store<PinStates>;
-  /** 수업 패널이 펴져 있는지. 접어도 시뮬레이션은 그대로 돌아요. */
   open: boolean;
-  /** 스케치가 처음 실행되기 시작했을 때 */
   onStarted(lessonId: string): void;
 }
 
-/**
- * 수업 하나의 오른쪽 패널(설명, 스케치), 3D 화면 위의 카드, 그리고 시뮬레이션이에요.
- * 수업마다 key를 달리해서 새로 만들기 때문에, 탭이나 실행 상태 같은 것은 수업을 옮기면 처음으로 돌아가요.
- */
 export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, overlay, tools, labels, flow, pins, open, onStarted }: WorkbenchProps) {
   const { values, setValue, reset } = useLessonValues(lesson);
   const [runState, setRunState] = useState<RunState>('idle');
@@ -91,35 +72,26 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
 
   const sim = useRef<Sim | null>(null);
   const panel = useRef<HTMLElement>(null);
-  /** 3D 장면에 올라간 부품과 전선의 자리. 부품을 올리고 나서야 알 수 있어요. */
   const [scene] = useState(() => createStore<SimScene | null>(null));
   const mounted = useStore(scene);
-  /** 조작 카드로 보고 있는 부품과, 그 카드를 연 보기 */
   const [inspecting, setInspecting] = useState<(Inspecting & { view: CircuitView | undefined }) | null>(null);
-  // 보기를 바꾸면 카드를 닫아요. 가려 두기만 하면 그 보기로 돌아왔을 때 저절로 다시 열려요.
-  // effect에서 비우면 예전 카드로 한 번 그린 뒤 다시 그리게 돼서, React 문서대로 그리는 중에 조건을 걸고 비워요.
   if (inspecting && inspecting.view !== view) setInspecting(null);
   const inspect = useCallback((next: Inspecting | null) => setInspecting(next && { ...next, view }), [view]);
 
-  // effect 안에서 "지금" 값과 콜백을 읽어요. 값이 바뀔 때마다 부품을 다시 만들지 않으려는 거예요.
   const mountRig = useEffectEvent((target: Stage) => {
     const ctx: SceneContext = { stage: target, values };
-    // 회로를 선언한 수업은 선언대로 부품과 전선을 만들고(항상 보기가 있어요), 나머지는 수업이 직접 만들어요.
     const rig = isCircuitLesson(lesson) ? mountCircuit(lesson, view ?? 'module', ctx) : lesson.mount(ctx);
     rig.setFlow?.(flow);
     return { rig, applied: values };
   });
   const notifyStarted = useEffectEvent(() => onStarted(lesson.id));
-  // 배선 카드는 3D 전선과 같은 계획에서 나와요. 보기를 바꾸면 함께 바뀌어요.
   const wiring = useMemo(() => wiringOf(lesson, view), [lesson, view]);
   const parts = useMemo(() => partsOf(lesson, view), [lesson, view]);
-  // 값이 놓일 자리: 부품의 조작 카드. 놓일 카드가 없으면(3D 화면이 없을 때) 수업 패널
   const controls = useMemo(
     () => routeParams(lesson, view, stageFailed ? null : parts.map((part) => part.id)),
     [lesson, view, stageFailed, parts],
   );
 
-  // 3D 장면에 부품을 올리고, 실행기를 화면(실행 기록, 실행 줄, 핀 표시)과 이어요.
   useEffect(() => {
     if (!stage) return;
     const { board } = stage;
@@ -134,7 +106,6 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
       },
       pin(name, level) {
         pins.set((all) => (all[name] === level ? all : { ...all, [name]: level }));
-        // 보드의 L LED는 13번 핀과 연결되어 있어요.
         if (name === 'D13') board.led('L').setLevel(level);
       },
     };
@@ -168,21 +139,18 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
       sim.current = null;
       scene.set(null);
       stage.setTick(null);
-      runner.setRig(null); // 실행 중이면 멈춰요.
+      runner.setRig(null);
       rig.dispose();
       stage.clearLesson();
       stage.markPin(null);
       pins.set(NO_PINS);
     };
-    // 보기(모듈, 브레드보드)를 바꾸면 부품을 그 보기로 다시 만들어요. 실행 중이었다면 멈춰요.
   }, [stage, lesson, view, pins, serial, activeLine, scene]);
 
-  // 전류 흐름을 켜고 끄면 3D 장면의 구슬에도 알려요. 꼬리표는 StageOverlay가 그려요.
   useEffect(() => {
     sim.current?.rig.setFlow?.(flow);
   }, [flow]);
 
-  // 값이 바뀌면 3D 부품에도 알려요. 어디서 바뀌었든(슬라이더, 기본값, 저장된 값 불러오기) 여기 한 곳을 지나요.
   useEffect(() => {
     const current = sim.current;
     if (!current || current.applied === values) return;
@@ -202,11 +170,6 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
     setFlash(null);
   }
 
-  /**
-   * 코드의 값 단추를 누르면 그 값이 있는 부품의 조작 카드를 열고 조절기로 가요.
-   * 놓일 카드가 없어서 수업 패널에 남은 값이면(3D 화면이 없을 때) 패널의 조절기로 가요.
-   * nth: 누른 단추가 코드에 나오는 그 값의 단추 가운데 몇 번째인지. 카드를 닫으면 그 단추로 돌아와요.
-   */
   function showControl(key: string, nth: number) {
     const inPanel = controls.sketch.some((param) => param.key === key);
     const part = inPanel ? undefined : Object.keys(controls.byPart).find((id) => controls.byPart[id].some((param) => param.key === key));
@@ -221,8 +184,6 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
   const running = runState !== 'idle';
   const hasSketch = lesson.code !== undefined;
 
-  // Space: 실행 단추처럼 스케치를 실행하고 멈춰요. 단추나 슬라이더, 체크 칸에 초점이 있으면 그쪽이 먼저예요.
-  // 누르고 있어도 한 번만 들어요. 스케치가 없는 수업은 받지 않아서 Space를 건드리지 않아요.
   const runFromKey = useEffectEvent((event: KeyboardEvent) => {
     if (!event.repeat) toggleRun();
   });
@@ -230,7 +191,6 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
     if (!hasSketch) return;
     return onShortcut('run', (_, event) => runFromKey(event));
   }, [hasSketch]);
-  // 놓일 카드가 없는 값의 자리. 3D 화면이 있으면 지금 수업에는 그런 값이 없어서 보이지 않아요.
   const otherKeys = panelKeys(lesson, controls);
   const valuesBlock = controls.sketch.length ? (
     <div className="sketch-values" id="params" role="group" aria-labelledby="params-title">
@@ -248,7 +208,6 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
       <aside className="panel" id="panel" ref={panel} hidden={!open}>
         <LessonInfo lesson={lesson} kicker={kicker} heading={heading} canRun={!stageFailed} />
 
-        {/* 스케치 없는 수업(회로만 꾸미는 수업)은 스케치와 실행 단추, 실행 기록을 보여 주지 않아요. */}
         {hasSketch ? (
           <section className="sketch" id="sketch" aria-labelledby="sketch-title">
             <div className="section-head">
@@ -276,7 +235,6 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
           <section className="params">{valuesBlock}</section>
         ) : null}
       </aside>
-      {/* 3D 화면 위의 것: 부품 카드, 배선 카드, 조작 카드. 값과 실행 상태를 여기서 갖고 있어서 여기서 그려요. */}
       {stage && mounted && overlay
         ? createPortal(
             <StageOverlay

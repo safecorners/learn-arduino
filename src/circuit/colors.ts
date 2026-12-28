@@ -1,4 +1,3 @@
-/** 점퍼선 색. 빨강은 5V, 검정은 GND에만 써요. */
 export const WIRE_COLORS = {
   red: { color: '#d93b30', name: '빨강' },
   black: { color: '#25272c', name: '검정' },

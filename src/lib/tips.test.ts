@@ -3,9 +3,7 @@ import { BOARD, BOARD_HINT, BOARD_PARTS, BOARD_SMALL, BREADBOARD } from '../less
 import type { PartInfo, WireInfo } from '../lessons/types';
 import { noteOf, placeTip, pointables, tipOf, wireId, wireOf } from './tips';
 
-/** 보드만 보는 수업: 카드가 있는 부분들 */
 const tour: PartInfo[] = [BOARD_PARTS.usb, BOARD_PARTS.mcu, BOARD_PARTS.digital];
-/** 회로 수업: 보드 전체가 카드 하나 */
 const circuit: PartInfo[] = [BOARD, BREADBOARD, { id: 'led', name: 'LED와 저항', icon: 'led', about: '불을 켜요.' }];
 
 describe('말풍선의 글', () => {
@@ -16,7 +14,6 @@ describe('말풍선의 글', () => {
 
   it('부품이 없는 기판은 어느 수업에서나 보드의 이름과 안내 글이에요', () => {
     expect(tipOf('board', tour)).toEqual({ name: 'UNO 보드', about: BOARD_HINT, part: 'board' });
-    // 회로 수업에는 "UNO 보드" 카드가 있지만, 말풍선은 카드의 설명이 아니라 안내 글이에요.
     expect(tipOf('board', circuit)).toEqual({ name: 'UNO 보드', about: BOARD_HINT, part: 'board' });
     expect(tipOf('board', circuit)?.about).not.toBe(BOARD.about);
   });
@@ -33,13 +30,10 @@ describe('말풍선의 글', () => {
 
   it('디지털 핀은 카드가 하나지만 말풍선은 핀 줄마다 따로예요', () => {
     const [low, high] = BOARD_PARTS.digital.areas;
-    // 카드가 있는 수업: 줄의 이름과 설명이 뜨고, 가리키는 카드는 "디지털 핀" 하나예요.
     expect(tipOf('board:IOL', tour)).toEqual({ name: '디지털 핀 0~7', about: low.about, part: 'board-digital' });
     expect(tipOf('board:IOH', tour)).toEqual({ name: '디지털 핀 8~13', about: high.about, part: 'board-digital' });
-    // 카드가 없는 수업: 같은 글이고, 가리키는 카드가 없어요.
     expect(tipOf('board:IOL', circuit)).toEqual({ name: '디지털 핀 0~7', about: low.about });
     expect(tipOf('board:IOH', circuit)).toEqual({ name: '디지털 핀 8~13', about: high.about });
-    // "디지털 핀"에는 제 설명이 없어서, 그 부분 전체로는 말풍선이 없어요.
     expect(tipOf('board-digital', tour)).toBeNull();
   });
 
@@ -90,7 +84,6 @@ describe('설명 카드의 글', () => {
   it('작은 부품은 종류의 이름, 그림, 설명이고, 보드 위의 그 부품 하나를 가리켜요', () => {
     const { name, icon, about, detail } = BOARD_SMALL.find((part) => part.kind === 'crystal')!;
     expect(noteOf('board:Y1', tour)).toEqual({ id: 'board:Y1', name, icon, about, detail, onBoard: ['Y1'] });
-    // 같은 종류가 여럿이어도 누른 하나예요.
     expect(noteOf('board:C3', circuit)).toMatchObject({ id: 'board:C3', name: '세라믹 커패시터', onBoard: ['C3'] });
     expect(noteOf('board:C3', circuit)?.detail).toBeUndefined();
   });
@@ -190,7 +183,6 @@ describe('가리킬 수 있는 것의 목록', () => {
     ];
     const list = pointables({ bodies, picks, board: 'board', parts: tour });
     expect(list.slice(2).map((item) => item.id)).toEqual(['board-usb', 'board-mcu', 'board', 'led']);
-    // 눌러서 고르는 것은 그대로예요: 올릴 수만 있다는 표시가 붙지 않아요.
     expect(list.slice(2).every((item) => item.select === undefined)).toBe(true);
     expect(list[2]).toEqual({ id: 'board-usb', object: 'board', within: 'usb-box' });
   });
@@ -204,7 +196,6 @@ describe('가리킬 수 있는 것의 목록', () => {
     const list = pointables({ bodies, picks, board: 'board', parts: tour, around });
     expect(list.map((item) => item.id)).toEqual(['board:Y1', 'board:X2', 'board:IOL', 'board:IOH', 'board-digital', 'board']);
     expect(list[2]).toEqual({ id: 'board:IOL', object: 'board', within: 'low-row', select: false });
-    // 줄의 둘레에서도 그 줄의 말풍선이 떠요. 누르기는 올릴 수만 있는 것을 건너뛰어서 "디지털 핀"을 골라요.
     expect(tipOf(list[2].id, tour)?.name).toBe('디지털 핀 0~7');
     expect(list.filter((item) => item.select !== false).map((item) => item.id)).toEqual(['board:Y1', 'board-digital']);
   });

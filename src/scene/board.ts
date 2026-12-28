@@ -4,22 +4,12 @@ import layoutJson from './uno-layout.json';
 import { canvasTexture, mat } from './materials';
 import { castShadows, instances } from './util';
 
-/**
- * Arduino UNO R3 공식 보드 설계(EAGLE, CC BY-SA 4.0)의 실측 배치로 만든 보드예요.
- * 데이터는 scripts/extract-board.mjs가 vendor/arduino-uno-r3에서 뽑아요.
- * 부품 생김새는 교육용 일러스트에 맞춰 단순화했고, 상표(이름, 로고)는 넣지 않아요.
- */
 export interface Board {
   group: THREE.Group;
-  /** 핀 헤더 구멍 윗면의 월드 좌표 */
   pin(name: string): THREE.Vector3;
-  /** 보드 위 SMD LED (L은 13번 핀, TX는 시리얼 송신) */
   led(name: BoardLed): { setLevel(level: number): void };
-  /** 설계 파일의 부품 이름(X2, ZU4, IOH …)으로 부품들을 감싸는 월드 상자를 구해요. */
   bounds(names: string[]): THREE.Box3;
-  /** 3D로 그린 부품 하나하나의 몸체예요. name은 설계 파일의 부품 이름이에요. */
   parts(): { name: string; object: THREE.Object3D }[];
-  /** 기판 윗면의 월드 높이(y) */
   surface(): number;
 }
 
@@ -70,13 +60,9 @@ const HEADER_H = 8.5;
 const PITCH = 2.54;
 const TOP = T;
 
-/** EAGLE 좌표(왼쪽 아래 원점, y 위쪽) → 보드 기준 3D 좌표(중심 원점, z 앞쪽) */
 const lx = (x: number) => x - W / 2;
 const lz = (y: number) => D / 2 - y;
 
-// ───────────────────────── 기판 ─────────────────────────
-
-/** 외곽선 선분과 호(curve)를 이어 하나의 닫힌 도형으로 만들어요. */
 function outlineShape(): THREE.Shape {
   const segs = [...layout.outline];
   const ordered = [segs.shift()!];
@@ -95,7 +81,6 @@ function outlineShape(): THREE.Shape {
       shape.lineTo(s.x2, s.y2);
       continue;
     }
-    // 현(chord)과 각도로 원호의 중심을 구해요. curve > 0이면 반시계 방향이에요.
     const theta = (s.curve * Math.PI) / 180;
     const mx = (s.x1 + s.x2) / 2;
     const my = (s.y1 + s.y2) / 2;
@@ -129,7 +114,6 @@ function silkscreen(): THREE.CanvasTexture {
     g.fillStyle = '#16808b';
     g.fillRect(0, 0, W * s, D * s);
 
-    // 솔더 마스크 아래 동박 배선은 살짝 밝게 보여요.
     g.lineCap = 'round';
     g.strokeStyle = '#2a97a1';
     for (const [x1, y1, x2, y2, w] of layout.traces) {
@@ -140,7 +124,6 @@ function silkscreen(): THREE.CanvasTexture {
       g.stroke();
     }
 
-    // 패드(납 도금), 비아
     for (const p of layout.copperPads) {
       g.save();
       g.translate(X(p.x), Y(p.y));
@@ -178,7 +161,6 @@ function silkscreen(): THREE.CanvasTexture {
       g.fill();
     }
 
-    // 실크스크린(부품 윤곽)
     g.strokeStyle = 'rgba(246, 250, 251, 0.92)';
     g.lineWidth = 0.2 * s;
     for (const [x1, y1, x2, y2] of layout.silk) {
@@ -188,12 +170,10 @@ function silkscreen(): THREE.CanvasTexture {
       g.stroke();
     }
 
-    // 글자: 설계 파일의 실크스크린 글자를 같은 위치, 크기, 굵기, 방향으로 찍어요.
     for (const t of layout.texts) {
       drawSilkText(g, s, t.text.replace(/#/g, '~'), t, 'mono');
     }
 
-    // 로고: 원래 제품명 두 줄(이름, 모델)과 상표 표시가 있던 자리에 우리 로고를 넣어요.
     const { name, model } = layout.logo;
     const nameWidth = layout.logo.mark.x + layout.logo.mark.size * 1.4 - name.x;
     drawSilkText(g, s, BOARD_LOGO.name, name, 'sans', nameWidth);
@@ -201,13 +181,8 @@ function silkscreen(): THREE.CanvasTexture {
   });
 }
 
-/** 보드 로고. 이름은 원래 제품 이름 자리(위 줄), 모델은 그 아래 큰 글자 자리에 들어가요. */
 export const BOARD_LOGO = { name: 'CodingLabs', model: 'UNO' };
 
-/**
- * EAGLE 글자 한 줄. 기준점은 글자 상자의 왼쪽 아래이고, size는 글자 높이, ratio는 획 굵기(%)예요.
- * 180°, 270°처럼 거꾸로 놓인 글자는 EAGLE처럼 읽기 좋은 방향으로 뒤집어 같은 상자 안에 그려요.
- */
 function drawSilkText(
   g: CanvasRenderingContext2D,
   s: number,
@@ -218,15 +193,14 @@ function drawSilkText(
 ): void {
   const weight = t.ratio >= 15 ? 800 : t.ratio >= 12 ? 700 : 600;
   const family = face === 'mono' ? 'ui-monospace, Menlo, monospace' : 'system-ui, -apple-system, sans-serif';
-  let px = t.size * s * 1.25; // 대문자 높이 ≈ size
+  let px = t.size * s * 1.25;
   g.font = `${weight} ${px}px ${family}`;
   if (maxWidth && g.measureText(text).width > maxWidth * s) {
     px *= (maxWidth * s) / g.measureText(text).width;
     g.font = `${weight} ${px}px ${family}`;
   }
-  const w = g.measureText(text).width / s; // mm
+  const w = g.measureText(text).width / s;
   const h = t.size;
-  // 글자 상자(mm, EAGLE 좌표): 왼쪽 아래 (bx, by), 가로 bw, 세로 bh, 세로쓰기 여부
   let bx = t.x, by = t.y, vertical = false;
   switch (((t.rot % 360) + 360) % 360) {
     case 90: bx = t.x - h; vertical = true; break;
@@ -238,7 +212,6 @@ function drawSilkText(
   g.textAlign = 'left';
   g.textBaseline = 'alphabetic';
   if (vertical) {
-    // 아래에서 위로 읽는 방향 (EAGLE 90°)
     g.translate((bx + h) * s, (D - by) * s);
     g.rotate(-Math.PI / 2);
   } else {
@@ -248,24 +221,19 @@ function drawSilkText(
   g.restore();
 }
 
-// ───────────────────────── 부품 모양 ─────────────────────────
-
 function box(w: number, h: number, d: number, material: THREE.Material, r = 0.25): THREE.Mesh {
   const radius = Math.min(r, w / 2 - 0.01, h / 2 - 0.01, d / 2 - 0.01);
   return new THREE.Mesh(radius > 0.03 ? new RoundedBoxGeometry(w, h, d, 2, radius) : new THREE.BoxGeometry(w, h, d), material);
 }
 
-/** 위에 얹는 상자: 바닥이 y=0이에요. */
 function block(w: number, h: number, d: number, material: THREE.Material, r = 0.25): THREE.Mesh {
   const m = box(w, h, d, material, r);
   m.position.y = h / 2;
   return m;
 }
 
-/** 꺼진 보드 LED의 몸통 색 */
 const LED_OFF = 0xf2efe6;
 
-/** 보드 위의 작은 LED(0805): 몸통 + 양 끝 금속 단자 + 기판에 번지는 빛 */
 export function chipLed(color: string): { object: THREE.Group; setLevel(level: number): void } {
   const material = new THREE.MeshStandardMaterial({ color: LED_OFF, emissive: new THREE.Color(color), emissiveIntensity: 0, roughness: 0.3 });
   const object = new THREE.Group();
@@ -281,8 +249,6 @@ export function chipLed(color: string): { object: THREE.Group; setLevel(level: n
   return {
     object,
     setLevel(level) {
-      // 켜진 몸통은 자체 빛(emissive)으로만 밝혀요. 바탕색이 남아 있으면 바로 위의 조명을 가까이에서 받아 톤 매핑에서 하얗게 바래요.
-      // 켜진 동안에는 거칠게 해서 조명이 흰 점으로 비치지도 않게 해요.
       material.color.set(level > 0 ? 0x000000 : LED_OFF);
       material.roughness = level > 0 ? 1 : 0.3;
       material.emissiveIntensity = level * 0.9;
@@ -291,7 +257,6 @@ export function chipLed(color: string): { object: THREE.Group; setLevel(level: n
   };
 }
 
-/** 칩 부품(0603, 0805 등): 몸통 + 양 끝 금속 단자 */
 function chipPart(len: number, h: number, wid: number, body: THREE.Material): THREE.Group {
   const g = new THREE.Group();
   const cap = len * 0.2;
@@ -399,7 +364,6 @@ function sot223(): THREE.Group {
   return g;
 }
 
-/** 패키지 이름 → 부품 모양 (패키지 좌표계: x가 길이 방향) */
 const BODIES: Record<string, () => THREE.Object3D> = {
   'C0603-ROUND': () => chipPart(1.6, 0.8, 0.8, mat.flat('#b08b5a')),
   'CT/CN0603': () => chipPart(1.6, 0.8, 0.8, mat.flat('#b08b5a')),
@@ -426,20 +390,15 @@ const BODIES: Record<string, () => THREE.Object3D> = {
   MINIMELF: melf,
 };
 
-/** 모양을 createBoard()에서 따로 만드는 패키지: 핀 헤더, 칩 소켓, USB 포트, 전원 잭, LED. 여기에 적으면 거기에 만드는 곳도 있어야 해요. */
 const BUILT_IN_PLACE = new Set(['1X06', '1X08', '1X10', '2X03', 'DIL28-3', 'PN61729', 'POWERSUPPLY_DC-21MM', 'CHIP-LED0805']);
 
-/** 이 패키지의 부품을 3D로 그리는지. 모양이 없는 패키지(2X02: 비어 있는 점퍼 자리)는 그리지 않아요. */
 export function isDrawn(pkg: string): boolean {
   return Object.hasOwn(BODIES, pkg) || BUILT_IN_PLACE.has(pkg);
 }
 
-/** 3D로 그리는 부품의 이름들 (설계 파일의 이름). 화면 없이도 알 수 있어요. */
 export function drawnParts(): string[] {
   return layout.parts.filter((part) => isDrawn(part.package)).map((part) => part.name);
 }
-
-// ───────────────────────── 핀 헤더, 칩, 커넥터 ─────────────────────────
 
 const toV = (x: number, y: number, h = 0): THREE.Vector3Tuple => [lx(x), TOP + h, lz(y)];
 
@@ -503,13 +462,11 @@ function dip(part: Part): THREE.Group {
     }),
   );
   top.rotation.x = -Math.PI / 2;
-  // 칩이 거꾸로 놓여도 각인은 앞에서 읽히게 돌려요.
   if (Math.cos(angle) < 0) top.rotation.z = Math.PI;
   top.position.y = 1.8 + 3.2 + 0.01;
   chip.add(socket, body, notch, top);
   g.add(chip);
 
-  // 다리: 각 패드 위에서 몸통으로 꺾여 들어가요.
   const legs: THREE.Vector3Tuple[] = part.pads.map((p) => toV(p.x, p.y, 2.6));
   const legMesh = instances(new THREE.BoxGeometry(0.55, 2.4, 0.55), mat.metal(), legs, angle);
   g.add(legMesh);
@@ -543,8 +500,6 @@ function barrelJack(): THREE.Group {
   return g;
 }
 
-// ───────────────────────── 조립 ─────────────────────────
-
 export function createBoard(): Board {
   const group = new THREE.Group();
 
@@ -563,11 +518,10 @@ export function createBoard(): Board {
   const track = (part: Part, obj: THREE.Object3D) => (bodies.set(part.name, obj), obj);
 
   const ledControls = {} as Record<BoardLed, { setLevel(level: number): void }>;
-  // 색은 설계 파일의 값을 따라요: ON은 초록(GREEN), 나머지 셋은 노랑(YELLOW).
   const LED_COLORS: Record<BoardLed, string> = { ON: '#39e06b', L: '#ffcc33', TX: '#ffcc33', RX: '#ffcc33' };
 
   for (const part of layout.parts) {
-    if (!isDrawn(part.package)) continue; // 모양이 없는 패키지 (비어 있는 점퍼 자리)
+    if (!isDrawn(part.package)) continue;
     switch (part.package) {
       case '1X06':
       case '1X08':
@@ -586,7 +540,6 @@ export function createBoard(): Board {
     let at: [number, number] = [part.x, part.y];
     let rot = part.rot;
     if (part.package === 'PN61729') {
-      // USB-B: 보드 왼쪽 밖으로 6mm쯤 튀어나와요.
       body = usbB();
       at = [1.85, part.y];
       rot = 0;

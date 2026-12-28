@@ -39,7 +39,6 @@ describe('보드 위 부품의 말풍선 글', () => {
 
   it('디지털 핀은 점과 이름표가 하나이고, 설명은 핀 줄마다 따로예요: 0~7번 줄과 8~13번 줄', () => {
     const digital: PartInfo = BOARD_PARTS.digital;
-    // 이름표에는 이름만 보여요 (제 설명이 없어요). 설명은 두 줄의 것 둘뿐이에요.
     expect(digital.name).toBe('디지털 핀');
     expect(digital.about).toBeUndefined();
     expect(digital.areas?.map((area) => area.name)).toEqual(['디지털 핀 0~7', '디지털 핀 8~13']);
@@ -52,7 +51,6 @@ describe('보드 위 부품의 말풍선 글', () => {
       expect(area.about.length, area.name).toBeLessThanOrEqual(40);
       expect(area.about, area.name).toMatch(/요\.$/);
     }
-    // 줄에 꽂힌 핀이 이름과 맞는지 설계 파일의 핀 자리로 확인해요.
     const along = (layoutName: string) => {
       const pads = layout.parts.find((part) => part.name === layoutName)!.pads.map((pad) => pad.x);
       const [from, to] = [Math.min(...pads) - 0.1, Math.max(...pads) + 0.1];
@@ -87,7 +85,6 @@ describe('보드 위 부품의 말풍선 글', () => {
   it('점을 윗면 한가운데에서 옮긴 부분은 리셋 버튼 하나예요. 한가운데가 처음 시점에서 USB 포트에 가려요', () => {
     const moved = Object.values<PartInfo>(BOARD_PARTS).filter((part) => part.dotShift);
     expect(moved.map((part) => part.id)).toEqual(['board-reset']);
-    // 옮겨도 버튼의 윗면(6.2mm 네모) 안이에요.
     const { x, z } = moved[0].dotShift!;
     expect(Math.abs(x)).toBeLessThan(3.1);
     expect(Math.abs(z)).toBeLessThan(3.1);
@@ -139,7 +136,6 @@ describe('작은 부품의 설명 카드', () => {
       expect(detail, name).toBeDefined();
       expect(detail, name).toMatch(/요\.$/);
       expect(detail, name).not.toContain(about);
-      // 휴대폰에서도 카드가 화면의 절반을 넘지 않게 짧게 써요.
       expect(detail!.length, name).toBeLessThanOrEqual(110);
     }
     expect(tiny).toHaveLength(5);

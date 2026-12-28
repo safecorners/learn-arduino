@@ -1,14 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-/** globals.css의 :root에 적힌 색 토큰 (#rrggbb만) */
 function tokens(): Record<string, string> {
   const css = readFileSync(new URL('./globals.css', import.meta.url), 'utf8');
   const root = css.slice(css.indexOf(':root'), css.indexOf('}', css.indexOf(':root')));
   return Object.fromEntries([...root.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})\s*;/gi)].map((m) => [m[1], m[2]]));
 }
 
-/** WCAG의 상대 휘도 */
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {
     const c = parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -23,7 +21,6 @@ function contrast(a: string, b: string): number {
 }
 
 const WHITE = '#ffffff';
-/** [글자색, 바탕색]. 토큰 이름이거나 흰색이에요. */
 const PAIRS: [string, string][] = [
   ['text', 'bg'],
   ['text', 'surface'],
@@ -38,7 +35,6 @@ const PAIRS: [string, string][] = [
   ['code-text', 'code-bg'],
   ['accent-bright', 'code-bg'],
   ['serial-text', 'serial-bg'],
-  // 말풍선의 설명 글
   ['serial-text', 'code-bg'],
 ];
 

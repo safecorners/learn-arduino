@@ -3,21 +3,14 @@ import type { DeviceSpec, Net } from '../types';
 import { buildLamp, createLamp, lampLayout, lampLeads, lampLegs, type Led, type Series } from './lamp';
 
 export interface LedOptions {
-  /** LED를 켜는 핀 (예: D13) */
   pin: Net;
-  /** LED 색(#hex). 실험 값에서 고르는 수업은 함수를 넘겨요. 기본은 빨강이에요. */
   color?: string | ((values: Values) => string);
-  /** 브레드보드에서 시작하는 칸 (기본 10) */
   at?: number;
   series?: Series;
 }
 
 const RED = '#ff3b30';
 
-/**
- * 낱개 LED 하나와 220Ω 저항이에요. 브레드보드 보기에만 부품이 있어요.
- * 모듈 보기에는 꽂을 부품이 없어서, 핀 상태만 알려요 (13번 핀이면 보드의 L LED가 대신 깜빡여요).
- */
 export function led({ pin, color = RED, at = 10, series = 'cathode' }: LedOptions): DeviceSpec<Led> {
   const layout = lampLayout(at, series, pin);
   const colorOf = (values: Values) => (typeof color === 'function' ? color(values) : color);
@@ -43,7 +36,6 @@ export function led({ pin, color = RED, at = 10, series = 'cathode' }: LedOption
       return {
         handle: lamp.handle,
         reset: lamp.reset,
-        // LED가 켜져 있으면 두 선(보드에서 오는 선, GND로 돌아가는 선)에 전류가 흘러요.
         flowing: () => lamp.handle.level > 0,
         setValues(next) {
           values = next;

@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { IconName } from '@/lessons/types';
 
-/** 부품 그림: 24×24 칸에 선으로 그려요. 색은 글자색을 따라가요. */
 const PATHS: Record<IconName, ReactNode> = {
   board: (
     <>
@@ -78,7 +77,6 @@ const PATHS: Record<IconName, ReactNode> = {
   ),
 };
 
-/** 이름표와 조작 카드에 쓰는 작은 그림. 꾸밈이라 읽기 도구에는 알리지 않아요. */
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   return (
     <svg

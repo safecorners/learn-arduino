@@ -8,7 +8,6 @@ interface RunnerHooks {
   onStarted(): void;
 }
 
-/** idle → uploading → running 상태 머신. 업로드는 연출이고, 실제 동작은 Rig가 만들어요. */
 export class Runner {
   state: RunState = 'idle';
   private rig: Rig | null = null;

@@ -9,7 +9,6 @@ import { recordIO } from './testing';
 import type { CircuitView } from './types';
 import { viewsOf } from './views';
 
-/** 꼬리표, 흐름, 방향만 간추려요: "5 V 흐름 out"처럼 */
 const brief = (signals: readonly WireSignal[]) =>
   Object.fromEntries(signals.map((s) => [s.lead, `${s.tag ?? '-'} ${s.flow ? '흐름' : '멈춤'} ${s.direction}`]));
 
@@ -120,7 +119,6 @@ describe('circuit: 전원과 선 빼기를 따라요', () => {
 });
 
 describe('blink: 실행 중에 13번 핀을 따라요', () => {
-  /** 브레드보드 보기를 실행하고, 10ms마다 신호를 적어요. */
   function run(values: Values, ms: number) {
     const runtime = createRuntime(blink, 'breadboard', {});
     runtime.setValues({ ...defaults(blink), ...values });
@@ -156,7 +154,6 @@ describe('blink: 실행 중에 13번 핀을 따라요', () => {
 
   it('꼬리표는 핀 표시에 보내는 13번 핀과 같은 때에 바뀌어요', () => {
     const { at, rec } = run({ onMs: 50, offMs: 50 }, 400);
-    // 핀이 바뀐 차례와 꼬리표가 바뀐 차례가 같아요.
     const tags = Object.values(at)
       .map((signals) => signals['led.led'].split(' ')[0])
       .filter((tag, i, all) => i === 0 || all[i - 1] !== tag);
@@ -175,7 +172,6 @@ describe('지금 있는 회로 수업', () => {
 
   it.each(cases)('%s의 %s 보기: 보드가 일하면 모든 점퍼선에 꼬리표가 붙고, 방향이 보드 쪽 연결점과 맞아요', (_, view, lesson) => {
     const runtime = createRuntime(lesson, view, {});
-    // 스케치 없는 수업은 USB 전원을 켜는 값으로, 스케치가 있는 수업은 실행해서 보드를 일하게 해요.
     const values = Object.fromEntries(lesson.params.map((p) => [p.key, p.key === 'power' ? true : p.value]));
     runtime.setValues(values);
     if (lesson.code !== undefined) {

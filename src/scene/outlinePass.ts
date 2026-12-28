@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 
-/** 윤곽선 검출에서 빼는 레이어 (빛 번짐, 그림자 바닥 등 효과용) */
 export const FX_LAYER = 1;
 
-const vertexShader = /* glsl */ `
+const vertexShader = `
   varying vec2 vUv;
   void main() {
     vUv = uv;
@@ -11,7 +10,7 @@ const vertexShader = /* glsl */ `
   }
 `;
 
-const fragmentShader = /* glsl */ `
+const fragmentShader = `
   uniform sampler2D tColor;
   uniform sampler2D tNormal;
   uniform sampler2D tDepth;
@@ -91,7 +90,6 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-/** 3D 화면의 배경: 가운데와 가장자리의 종이색, 모눈의 색 */
 export interface Backdrop {
   center: string;
   edge: string;
@@ -105,12 +103,6 @@ interface OutlineOptions {
   background?: Backdrop;
 }
 
-/**
- * 화면 기반 윤곽선 후처리.
- * 1) 법선 재질로 한 번 그려 법선과 깊이를 얻고, 2) 색 장면을 MSAA로 그린 뒤,
- * 3) 전체 화면 셰이더가 실루엣·깊이 계단·법선 꺾임을 찾아 잉크 선을 입혀요.
- * 선 굵기가 어디서나 일정하고, 둥근 물체의 실루엣도 잡혀요.
- */
 export class OutlinePass {
   private colorTarget: THREE.WebGLRenderTarget;
   private normalTarget: THREE.WebGLRenderTarget;
@@ -159,7 +151,6 @@ export class OutlinePass {
       depthTest: false,
       depthWrite: false,
     });
-    // 배경 색은 sRGB 값 그대로 셰이더에 넘겨요.
     for (const k of ['lineColor', 'bgCenter', 'bgEdge', 'gridColor']) {
       const c = this.material.uniforms[k].value as THREE.Color;
       c.convertLinearToSRGB();
@@ -181,13 +172,11 @@ export class OutlinePass {
     u.thickness.value = this.thickness * pixelRatio;
   }
 
-  /** overlay는 합성이 끝난 화면 위에 윤곽선 없이 그려요 (이름표, 안내 표시). */
   render(scene: THREE.Scene, camera: THREE.OrthographicCamera | THREE.PerspectiveCamera, overlay?: THREE.Scene): void {
     const r = this.renderer;
     const mask = camera.layers.mask;
     this.material.uniforms.depthScale.value = camera.far - camera.near;
 
-    // 1) 법선 + 깊이 (효과 레이어 제외)
     const background = scene.background;
     scene.background = null;
     r.setClearColor(0x000000, 0);
@@ -198,7 +187,6 @@ export class OutlinePass {
     r.render(scene, camera);
     scene.overrideMaterial = null;
 
-    // 2) 색 장면 (모든 레이어)
     camera.layers.enableAll();
     r.setRenderTarget(this.colorTarget);
     r.clear();
@@ -206,11 +194,9 @@ export class OutlinePass {
     camera.layers.mask = mask;
     scene.background = background;
 
-    // 3) 합성
     r.setRenderTarget(null);
     r.render(this.quadScene, this.quadCamera);
 
-    // 4) 덮어 그리기: 뒤쪽 부품의 윤곽선이 이름표를 가리지 않아요.
     if (overlay && overlay.children.length) {
       const autoClear = r.autoClear;
       r.autoClear = false;

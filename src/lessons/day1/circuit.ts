@@ -1,10 +1,6 @@
 import { trafficLight } from '../../circuit/devices/traffic';
 import { circuitLesson } from '../types';
 
-/**
- * 1일차 첫 단계: 코드 없이 LED를 켜는 닫힌 회로.
- * 브레드보드 보기는 5V → 220Ω 저항 → LED → GND, 모듈 보기는 신호등 모듈의 R → 5V, GND → GND예요.
- */
 export const circuit = circuitLesson({
   id: 'circuit',
   title: '전기가 흐르는 길 만들기',
@@ -24,7 +20,6 @@ export const circuit = circuitLesson({
     { id: 'circuit-2', label: 'LED가 켜지는 닫힌 회로를 손가락으로 따라 설명했어요.' },
   ],
   source: { day: 1, step: 'circuit' },
-  // 원본의 첫 배선이 낱개 LED라서 브레드보드 보기로 열어요.
   views: ['breadboard', 'module'],
   params: [
     { key: 'power', label: 'USB 전원', type: 'toggle', value: false, on: 'board' },
@@ -51,7 +46,6 @@ export const circuit = circuitLesson({
         board.setPower(power);
         wire('lamp.r').setPlugged(values.cut !== 'vcc');
         wire('lamp.gnd').setPlugged(values.cut !== 'gnd');
-        // 전원이 들어오고 길이 끊기지 않았을 때만 전류가 흘러요.
         devices.lamp.r.set(power && values.cut === 'none');
       },
     };

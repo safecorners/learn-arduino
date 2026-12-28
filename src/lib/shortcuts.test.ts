@@ -9,9 +9,7 @@ const inScroller: Where = { focus: 'scroll', pageScrolls: false };
 const inText: Where = { focus: 'text', pageScrolls: false };
 const narrow: Where = { focus: 'none', pageScrolls: true };
 
-/** 글자 키는 자판의 자리(code)와 찍히는 글자(key)를 함께 보내요. */
 const letter = (ch: string) => ({ key: ch, code: `Key${ch.toUpperCase()}` });
-/** 조절기와 스크롤에 쓰는 키: 방향키, Home, Space */
 const NAVIGATION = [' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home'];
 
 describe('단축키: 수업 옮기기', () => {
@@ -29,13 +27,10 @@ describe('단축키: 수업 옮기기', () => {
   });
 
   it('[ 와 ]를 AltGr이나 Option과 함께 쳐야 하는 자판에서도 들어요', () => {
-    // 윈도우의 AltGr은 Ctrl+Alt로 와요.
     expect(shortcutOf({ key: '[', code: 'Digit8', ctrlKey: true, altKey: true }, free)).toEqual({ type: 'lesson', step: -1 });
     expect(shortcutOf({ key: ']', code: 'Digit6', altKey: true }, free)).toEqual({ type: 'lesson', step: 1 });
-    // 스페인어 · 이탈리아어 자판은 [ 자리의 글쇠를 AltGr과 함께 눌러야 [가 찍혀요. 자리로는 가리지 않아요.
     expect(shortcutOf({ key: '[', code: 'BracketLeft', ctrlKey: true, altKey: true }, free)).toEqual({ type: 'lesson', step: -1 });
     expect(shortcutOf({ key: ']', code: 'BracketRight', ctrlKey: true, altKey: true }, free)).toEqual({ type: 'lesson', step: 1 });
-    // Ctrl만, ⌘와 함께면 브라우저의 것이에요.
     expect(shortcutOf({ key: ']', ctrlKey: true }, free)).toBeNull();
     expect(shortcutOf({ key: ']', metaKey: true }, free)).toBeNull();
     expect(shortcutOf({ key: ']', altKey: true, metaKey: true }, free)).toBeNull();
@@ -81,7 +76,6 @@ describe('단축키: 3D 시점', () => {
   });
 
   it('자판 배열이 달라도 한 동작에 글쇠는 하나예요: 자리가 있으면 찍힌 글자는 보지 않아요', () => {
-    // AZERTY: W가 적힌 글쇠는 Z 자리에, Z가 적힌 글쇠는 W 자리에 있어요.
     expect(shortcutOf({ key: 'w', code: 'KeyZ' }, free)).toBeNull();
     expect(shortcutOf({ key: 'z', code: 'KeyW' }, free)).toEqual({ type: 'steer', axis: 'y', sign: 1 });
   });
@@ -255,7 +249,6 @@ describe('초점이 있는 곳의 종류', () => {
 });
 
 describe('단축키를 한곳에서 듣고 나눠 주기', () => {
-  /** 창을 흉내 내요: keydown을 듣는 쪽의 목록과, 키를 누르는 press() */
   function fakeWindow(where: Where = free) {
     const listeners: ((event: KeyboardEvent) => void)[] = [];
     const hub = createShortcutHub(
@@ -286,9 +279,7 @@ describe('단축키를 한곳에서 듣고 나눠 주기', () => {
   it('받는 쪽이 없는 단축키와 단축키가 아닌 키는 건드리지 않아요', () => {
     const { hub, press } = fakeWindow();
     hub.on('lesson', () => {});
-    // 스케치가 없는 수업은 실행 키를 받지 않아요. Space가 하던 일을 그대로 해요.
     expect(press({ key: ' ' }).defaultPrevented).toBe(false);
-    // 점퍼선이 없는 화면은 전류 흐름 키를 받지 않아요.
     expect(press(letter('f')).defaultPrevented).toBe(false);
     expect(press({ key: 'Enter' }).defaultPrevented).toBe(false);
     expect(press({ ...letter('r'), metaKey: true }).defaultPrevented).toBe(false);

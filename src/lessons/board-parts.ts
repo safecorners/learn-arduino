@@ -1,6 +1,5 @@
 import type { IconName, PartInfo } from './types';
 
-/** 보드 전체. 회로를 꾸미는 수업에서는 보드가 카드 하나예요. */
 export const BOARD: PartInfo = {
   id: 'board',
   name: 'UNO 보드',
@@ -17,7 +16,6 @@ export const BREADBOARD: PartInfo = {
     '가운데 홈의 양쪽은 떨어져 있어요. 위아래 가장자리의 긴 줄(레일)은 가로로 길게 이어져 있어서 전원이나 GND를 나눠 쓸 때 써요.',
 };
 
-/** 보드 위의 부분들. onBoard는 설계 파일의 부품 이름이에요. */
 export const BOARD_PARTS = {
   led: {
     id: 'board-led',
@@ -52,8 +50,6 @@ export const BOARD_PARTS = {
     detail: '7~12V 전원을 써요.',
     onBoard: ['X1'],
   },
-  // 디지털 핀은 점과 이름표가 하나예요. 설명은 핀 줄(헤더)마다 따로 있어서 이름표에는 이름만 보여요:
-  // 줄에 마우스를 올리면 그 줄의 말풍선이 뜨고, 조작 카드에는 두 줄의 설명이 차례로 나와요.
   digital: {
     id: 'board-digital',
     name: '디지털 핀',
@@ -85,36 +81,21 @@ export const BOARD_PARTS = {
     icon: 'reset',
     about: '누르면 스케치가 처음(setup)부터 다시 시작해요.',
     onBoard: ['RESET'],
-    // 처음 시점에서 버튼의 왼쪽 앞이 USB 포트에 가려요. 보이는 오른쪽 뒤에 점을 찍어요.
     dotShift: { x: 2, z: -0.8 },
     yields: true,
   },
 } as const satisfies Record<string, PartInfo>;
 
-/** 보드 위의 작은 부품 한 종류. 같은 종류의 부품은 같은 글을 써요. */
 export interface SmallPart {
   kind: string;
   name: string;
-  /** 설명 카드와 목록에 보이는 그림 */
   icon: IconName;
-  /** 말풍선과 설명 카드에 보이는 한 줄 */
   about: string;
-  /** 설명 카드에서 더 보여 주는 글. 아주 작은 부품(tiny)에는 없어요. */
   detail?: string;
-  /** 설계 파일의 부품 이름 */
   onBoard: readonly string[];
-  /** 아주 작은 부품이에요. 그 종류가 하는 일만 적고, 하나하나가 회로의 어디에 쓰이는지는 적지 않아요. */
   tiny?: boolean;
 }
 
-/**
- * 부품 카드가 없는 보드 위의 작은 부품들이에요. 올리면 말풍선이, 누르거나 목록에서 고르면 설명 카드가 떠요.
- * 종류는 공식 보드 설계 파일(vendor/arduino-uno-r3/UNO-TH_Rev3e.brd, CC BY-SA 4.0,
- * https://docs.arduino.cc/hardware/uno-rev3/ )에 적힌 부품 값과 이어진 신호로 하나씩 확인했어요 (2026-12-12).
- * 예: Y1(16MHz)은 USB 통신 칩의 XT1 · XT2에, Y2(세라믹 공진자)는 마이크로컨트롤러의 XTAL1 · XTAL2에 이어져 있어요.
- * 긴 설명도 같은 파일로 확인했어요 (2026-12-17). 예: T1은 USB 전원과 5V 사이에 있고 U5가 켜고 꺼요.
- * F1은 500mA까지 흘려요(MF-MSMF050). U5의 남는 반쪽은 13번 핀의 신호를 L LED에 전해요. D2와 D3은 두 칩의 리셋에 하나씩 있어요.
- */
 export const BOARD_SMALL: readonly SmallPart[] = [
   {
     kind: 'crystal',
@@ -265,7 +246,6 @@ export const BOARD_SMALL: readonly SmallPart[] = [
   { kind: 'inductor', name: '인덕터', icon: 'component', about: '전류가 갑자기 바뀌지 않게 해서 잡음을 줄여요.', onBoard: ['L2'], tiny: true },
 ];
 
-/** 작은 부품의 목록 카드. "UNO 보드" 카드가 없는 수업(보드만 보는 수업)에서 도구 막대의 단추로 열어요. */
 export const SMALL_LIST: PartInfo = {
   id: 'small-parts',
   name: '작은 부품',
@@ -273,10 +253,8 @@ export const SMALL_LIST: PartInfo = {
   about: '고르면 무슨 일을 하는지, 보드의 어디에 있는지 보여 줘요.',
 };
 
-/** 부품이 없는 기판에 올렸을 때의 안내예요. 보드의 설명이 아니라 쓰는 법을 알려 줘요. */
 export const BOARD_HINT = '부품에 마우스를 올리면 무슨 일을 하는지 알려 줘요.';
 
-/** 보드에 그린 부품 하나의 글과 그림 */
 export interface BoardNote {
   name: string;
   icon: IconName;
@@ -286,7 +264,6 @@ export interface BoardNote {
 
 const NOTES = new Map<string, BoardNote>();
 for (const part of Object.values<PartInfo>(BOARD_PARTS)) {
-  // 설명이 구역마다 따로인 부분(디지털 핀의 두 줄)은 구역의 이름과 설명에, 그 부분 전체의 긴 설명이 붙어요.
   for (const spot of part.areas ?? [part]) {
     for (const layoutName of spot.onBoard ?? []) {
       NOTES.set(layoutName, { name: spot.name, icon: part.icon, about: spot.about ?? '', ...(part.detail && { detail: part.detail }) });
@@ -297,12 +274,10 @@ for (const { name, icon, about, detail, onBoard } of BOARD_SMALL) {
   for (const layoutName of onBoard) NOTES.set(layoutName, { name, icon, about, ...(detail && { detail }) });
 }
 
-/** 설계 파일의 부품 이름(X2, Y1, C3 …)으로 설명 카드의 글과 그림을 찾아요. 그리지 않는 부품은 null이에요. */
 export function boardNote(layoutName: string): BoardNote | null {
   return NOTES.get(layoutName) ?? null;
 }
 
-/** 설계 파일의 부품 이름으로 말풍선의 이름과 한 줄 설명을 찾아요. 설명 카드의 글과 같아요. */
 export function boardTip(layoutName: string): { name: string; about: string } | null {
   const note = boardNote(layoutName);
   return note && { name: note.name, about: note.about };

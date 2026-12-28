@@ -11,7 +11,6 @@ interface ViewToggleProps {
   onChange(view: CircuitView): void;
 }
 
-/** 같은 회로를 모듈로 볼지 브레드보드로 볼지 고르는 단추 */
 export function ViewToggle({ lesson, views, view, onChange }: ViewToggleProps) {
   return (
     <div className="view-toggle" role="radiogroup" aria-label="회로 보기" id="view-toggle">

@@ -1,17 +1,14 @@
-// 닫힌 회로 (features/closed-circuit.md). circuit 수업에서 USB 전원과 선 빼기를 따라가요.
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export default async function ({ page, lab, proof }) {
-  /** 조작 카드를 닫고 장면이 제자리로 돌아온 뒤의 모습: 꼬리표와, 전원을 켜기 전보다 LED 둘레에 생긴 불빛 */
   let dark = null;
   async function look() {
     if (await page.locator('#inspector').count()) await page.keyboard.press('Escape');
-    await page.waitForTimeout(900); // 시점이 돌아오고 꼬리표가 자리를 잡을 때까지
+    await page.waitForTimeout(900);
     const shot = await lab.snap('lamp');
     dark ??= shot;
     return { tags: await lab.tags(), glow: (await lab.glow(dark, shot)).count };
   }
-  /** "UNO 보드" 조작 카드에서 값 하나를 바꿔요. */
   async function onBoard(change) {
     await lab.inspect('board');
     await change();
@@ -25,7 +22,6 @@ export default async function ({ page, lab, proof }) {
   proof.check('처음에는 전원이 꺼져 있어 꼬리표가 없음', same(off.tags, []), off.tags);
   await proof.shot('1-power-off');
 
-  // USB 전원 켜기: "UNO 보드" 카드 → 조작 카드
   await onBoard(power);
   const stored = await lab.stored('arduino-lab:values', (saved) => saved?.circuit?.power === true);
   proof.check('전원 값이 저장됨 (arduino-lab:values)', stored?.circuit?.power === true, stored);
@@ -34,7 +30,6 @@ export default async function ({ page, lab, proof }) {
   proof.check('LED가 켜져 보임', on.glow >= 400, on.glow);
   await proof.shot('2-power-on');
 
-  // 선 하나 빼기: 길이 끊기면 꺼지고, 꽂힌 선의 꼬리표만 남아요.
   await onBoard(() => cut('GND 선 빼기'));
   const note = await page.locator('#inspector .param-note').innerText();
   proof.check('안내 글이 돌아갈 길이 없다고 알려 줌', note.includes('돌아갈 길이 없어서'), note);
@@ -52,7 +47,6 @@ export default async function ({ page, lab, proof }) {
   const again = await look();
   proof.check('다시 모두 이으면 켜지고 꼬리표가 둘', same(again.tags, ['5 V', 'GND']) && again.glow >= 400, again);
 
-  // 전류 흐름 끄기: 도구 막대의 단추와 F
   await page.click('#flow-toggle');
   await page.waitForTimeout(500);
   proof.check('"전류 흐름"을 끄면 꼬리표가 사라짐', same(await lab.tags(), []) && (await page.locator('#flow-toggle').getAttribute('aria-pressed')) === 'false');
@@ -63,7 +57,6 @@ export default async function ({ page, lab, proof }) {
   await page.waitForTimeout(700);
   proof.check('F로 다시 켬', (await page.locator('#flow-toggle').getAttribute('aria-pressed')) === 'true' && same(await lab.tags(), ['5 V', 'GND']), await lab.tags());
 
-  // 모듈 보기: 같은 회로를 신호등 모듈로. 전원을 끈 모습을 먼저 찍어 두고 다시 켜서 견줘요.
   await page.click('#view-toggle button[data-view="module"]');
   await page.waitForSelector('.callout[data-id="lamp"].is-placed');
   proof.check('보기가 저장됨 (arduino-lab:view)', (await lab.storage())['arduino-lab:view'] === 'module');

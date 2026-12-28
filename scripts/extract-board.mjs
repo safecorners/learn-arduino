@@ -1,7 +1,3 @@
-// Arduino UNO R3 공식 EAGLE 보드 파일(vendor/arduino-uno-r3, CC BY-SA 4.0)에서
-// 3D 보드를 만드는 데 필요한 데이터만 뽑아 src/scene/uno-layout.json으로 저장해요.
-//   node scripts/extract-board.mjs
-// 좌표는 EAGLE 그대로(mm, 원점은 왼쪽 아래, y는 위쪽)예요.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -13,7 +9,6 @@ const attrs = (tag) => Object.fromEntries([...tag.matchAll(/(\w+)="([^"]*)"/g)].
 const section = (src, name) => src.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`))?.[1] ?? '';
 const tags = (src, name) => [...src.matchAll(new RegExp(`<${name}\\s[^>]*?/?>`, 'g'))].map((m) => attrs(m[0]));
 
-/** "R90", "MR180" 같은 EAGLE 회전 표기 */
 function parseRot(rot = 'R0') {
   return { mirror: rot.includes('M'), deg: Number(rot.replace(/[^\d.]/g, '')) || 0 };
 }
@@ -25,7 +20,6 @@ function transform(x, y, el) {
   return [r2(el.x + px * Math.cos(a) - y * Math.sin(a)), r2(el.y + px * Math.sin(a) + y * Math.cos(a))];
 }
 
-// ── 라이브러리의 패키지(패드, 실크 선) ──
 const packages = new Map();
 for (const lib of section(xml, 'libraries').matchAll(/<library name="([^"]+)"[^>]*>([\s\S]*?)<\/library>/g)) {
   for (const pkg of lib[2].matchAll(/<package name="([^"]+)"[^>]*>([\s\S]*?)<\/package>/g)) {
@@ -39,14 +33,12 @@ for (const lib of section(xml, 'libraries').matchAll(/<library name="([^"]+)"[^>
   }
 }
 
-// ── 외곽선과 구멍 ──
 const plain = section(xml, 'plain');
 const outline = tags(plain, 'wire')
   .filter((w) => w.layer === '20')
   .map((w) => ({ x1: +w.x1, y1: +w.y1, x2: +w.x2, y2: +w.y2, curve: +(w.curve ?? 0) }));
 const holes = tags(plain, 'hole').map((h) => ({ x: +h.x, y: +h.y, d: +h.drill }));
 
-// ── 부품 ──
 const SKIP = /^(TP-SP|FRAME|FIDUCIA-MOUNT|SJ)$/;
 const elements = tags(section(xml, 'elements'), 'element').map((e) => ({
   name: e.name,
@@ -63,7 +55,7 @@ const silk = [];
 for (const el of elements) {
   const pkg = packages.get(`${el.library}/${el.package}`);
   const { mirror, deg } = parseRot(el.rot);
-  if (!pkg || mirror) continue; // 아랫면 부품은 위에서 보이지 않아요.
+  if (!pkg || mirror) continue;
   const pads = pkg.pads.map((p) => {
     const [x, y] = transform(+p.x, +p.y, el);
     const drill = +p.drill;
@@ -83,7 +75,6 @@ for (const el of elements) {
   parts.push({ name: el.name, package: el.package, x: el.x, y: el.y, rot: deg, pads });
 }
 
-// ── 윗면 동박 배선과 비아 ──
 const traces = [];
 const vias = [];
 for (const sig of section(xml, 'signals').matchAll(/<signal [^>]*>([\s\S]*?)<\/signal>/g)) {
@@ -94,8 +85,6 @@ for (const sig of section(xml, 'signals').matchAll(/<signal [^>]*>([\s\S]*?)<\/s
 }
 for (const w of tags(plain, 'wire').filter((w) => w.layer === '21')) silk.push([r2(+w.x1), r2(+w.y1), r2(+w.x2), r2(+w.y2)]);
 
-// ── 실크스크린 글자 (21: tPlace, 25: tNames, 49: 참고) ──
-// 상표와 개인 이름은 글자를 버리고, 로고 글자는 "자리"(위치, 크기, 굵기)만 남겨요.
 const plainTexts = [...plain.matchAll(/<text ([^>]*)>([^<]*)<\/text>/g)].map((m) => ({ ...attrs(m[1]), text: m[2] }));
 const onBoard = (t) => +t.x >= 0 && +t.x <= 68.58 && +t.y >= 0 && +t.y <= 53.34;
 const LOGO_SLOTS = { Arduino: 'name', UNO: 'model', TM: 'mark' };
@@ -118,11 +107,9 @@ for (const t of plainTexts) {
     continue;
   }
   if (PRIVATE.test(t.text)) continue;
-  // 49번(참고) 레이어에서는 보드 LED 이름 "L"만 가져와요. 나머지는 부품 이름표예요.
   if (t.layer === '21' || t.layer === '25' || (t.layer === '49' && t.text === 'L')) texts.push(toText(t));
 }
 
-// ── 핀 이름: 헤더 패드 번호 → 아두이노 핀 (테스트 포인트 TP_* 좌표로 검증) ──
 const HEADER_PINS = {
   IOL: ['D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'],
   IOH: ['D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'GND.1', 'AREF', 'SDA', 'SCL'],

@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { matchHit, matchHits, Pointer, type Selectable } from './pointer';
 
-/** 보드(기판 + 작은 부품 + USB 포트)와 그 옆의 장치 하나 */
 function scene() {
   const board = new THREE.Group();
   const pcb = new THREE.Mesh();
@@ -79,7 +78,6 @@ describe('광선이 닿은 곳에서 올린 것과 누를 것 찾기', () => {
       { id: 'board-usb', object: board, within: usbBox },
       { id: 'board', object: board, select: false },
     ];
-    // 상자 안의 기판(부분의 둘레 여유)은 그 부분이고, 밖의 기판은 보드예요.
     expect(matchHit(list, { object: pcb, point: at(9, 0, 9) })).toEqual({ hover: 'board-usb', select: 'board-usb' });
     expect(matchHit(list, { object: pcb, point: at(11, 0, 9) })).toEqual({ hover: 'board', select: null });
   });
@@ -88,7 +86,6 @@ describe('광선이 닿은 곳에서 올린 것과 누를 것 찾기', () => {
     const { board, pcb } = scene();
     const box = (from: number, to: number) => new THREE.Box3(new THREE.Vector3(from, 0, 0), new THREE.Vector3(to, 10, 10));
     const list: Selectable[] = [
-      // 올릴 수만 있는 구역 둘 (줄과 줄 사이에서는 둘레가 겹쳐요), 그 뒤에 눌러서 고르는 부분 전체
       { id: 'board:IOH', object: board, within: box(0, 11), select: false },
       { id: 'board:IOL', object: board, within: box(9, 20), select: false },
       { id: 'board-digital', object: board, within: box(0, 20) },
@@ -96,7 +93,6 @@ describe('광선이 닿은 곳에서 올린 것과 누를 것 찾기', () => {
     ];
     expect(matchHit(list, { object: pcb, point: at(3, 0, 9) })).toEqual({ hover: 'board:IOH', select: 'board-digital' });
     expect(matchHit(list, { object: pcb, point: at(15, 0, 9) })).toEqual({ hover: 'board:IOL', select: 'board-digital' });
-    // 겹치는 자리는 앞에 적은 구역이에요. 어느 쪽이든 그 부분 전체의 이름으로 올려지지는 않아요.
     expect(matchHit(list, { object: pcb, point: at(10, 0, 9) })).toEqual({ hover: 'board:IOH', select: 'board-digital' });
     expect(matchHit(list, { object: pcb, point: at(25, 0, 9) })).toEqual({ hover: 'board', select: null });
   });
@@ -122,7 +118,6 @@ describe('광선이 닿은 곳에서 올린 것과 누를 것 찾기', () => {
 });
 
 describe('광선이 지나간 곳들에서 올린 것과 누를 것 찾기', () => {
-  /** 보드와, 그 앞을 지나는 선 하나. 목록(list)에는 선이 없어요. */
   function wired() {
     const s = scene();
     const lesson = new THREE.Group();
@@ -158,9 +153,7 @@ describe('광선이 지나간 곳들에서 올린 것과 누를 것 찾기', () 
     const { list, wire, can, pcb } = wired();
     const all: Selectable[] = [...list, { id: 'wire:0', object: wire }];
     expect(matchHits(all, [hit(wire), hit(can), hit(pcb)])).toEqual({ hover: 'wire:0', select: 'wire:0' });
-    // 부품 뒤로 지나가면 앞의 부품이에요.
     expect(matchHits(all, [hit(pcb), hit(wire)])).toEqual({ hover: 'board', select: 'board' });
-    // 빼 둔 선은 가리키지 못해요.
     wire.visible = false;
     expect(matchHits(all, [hit(wire), hit(pcb)])).toEqual({ hover: 'board', select: 'board' });
   });
@@ -179,7 +172,6 @@ describe('광선이 지나간 곳들에서 올린 것과 누를 것 찾기', () 
 });
 
 describe('Pointer: 마우스와 손가락으로 가리키기', () => {
-  /** 화면 400×400이 세계의 x −200~200, z −200~200을 위에서 내려다봐요. 화면의 (x, y)는 세계의 (x − 200, y − 200)이에요. */
   function rig() {
     const listeners = new Map<string, (e: unknown) => void>();
     const blur = vi.fn();
@@ -201,7 +193,6 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
       mesh.position.set(x, y, z);
       return mesh;
     };
-    // 보드(기판 200×200) 위에 작은 부품 하나, 그 옆에 장치 하나, 보드 위를 가로지르는 점퍼선 하나
     const board = new THREE.Group();
     const pcb = slab(200, 200, 0, 0, 0);
     const crystal = new THREE.Group();
@@ -234,7 +225,6 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     ];
     return { pointer, canvas, camera, hovers, points, selects, fire, list, lesson, wire, listeners, blur };
   }
-  /** 화면의 자리: 기판, 작은 부품, 장치, 빈 곳, 점퍼선 */
   const PCB = [250, 150] as const;
   const CRYSTAL = [150, 150] as const;
   const LAMP = [350, 200] as const;
@@ -310,7 +300,6 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
   it('점이 있는 자리를 누르면 3D에서 닿은 것보다 그 점의 부품이 먼저예요. 올린 것은 3D에서 닿은 그대로예요', () => {
     const { pointer, fire, canvas, hovers, selects, list } = rig();
     pointer.setSelectables(list(false));
-    // 장치의 점이 기판 위의 허공에 찍혀 보여요.
     pointer.spotAt = (x, y) => (x === PCB[0] && y === PCB[1] ? 'lamp' : null);
     fire('pointermove', ...PCB);
     nextFrame();
@@ -318,7 +307,6 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     fire('pointerdown', ...PCB);
     fire('pointerup', ...PCB);
     expect(selects).toEqual(['lamp']);
-    // 점이 없는 자리는 3D에서 닿은 것이에요.
     fire('pointermove', ...CRYSTAL);
     nextFrame();
     expect([hovers.at(-1), canvas.style.cursor]).toEqual(['board:Y1', '']);
@@ -374,7 +362,6 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     fire('pointermove', ...PCB);
     nextFrame();
     expect(canvas.style.cursor).toBe('pointer');
-    // 빈 곳으로 옮기자마자 같은 프레임에 눌러요. 커서는 누른 자리에 맞아요.
     fire('pointermove', ...EMPTY);
     fire('pointerdown', ...EMPTY);
     nextFrame();
@@ -403,7 +390,6 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     const preventDefault = vi.fn();
     fire('pointerdown', ...LAMP, touch);
     fire('pointerup', ...LAMP, touch);
-    // 고르는 때는 전처럼 손을 떼는 순간이에요.
     expect(selects).toEqual(['lamp']);
     expect(blur).not.toHaveBeenCalled();
     fire('touchend', ...LAMP, { preventDefault });
@@ -417,13 +403,11 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     pointer.setSelectables(list(true));
     const touch = { pointerType: 'touch' } as const;
     const preventDefault = vi.fn();
-    // 마우스로 누른 것은 touchend가 없어요. 그다음에 손가락으로 끌어요.
     fire('pointerdown', ...PCB);
     fire('pointerup', ...PCB);
     fire('pointerdown', ...PCB, touch);
     fire('pointerup', PCB[0] + 30, PCB[1], touch);
     fire('touchend', PCB[0] + 30, PCB[1], { preventDefault });
-    // 브라우저가 손가락을 가져가서 끝난 것(pointercancel)도 톡 친 것이 아니에요.
     fire('pointerdown', ...PCB, touch);
     fire('pointercancel', ...PCB, touch);
     fire('touchend', ...PCB, { preventDefault });
@@ -439,21 +423,17 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     fire('pointermove', ...CRYSTAL);
     nextFrame();
     expect(hovers).toEqual(['board:Y1']);
-    // 시점이 그대로면 다시 찾지 않아요.
     pointer.refresh();
     pointer.refresh();
     expect(hovers).toEqual(['board:Y1']);
-    // 장면이 오른쪽으로 30 밀려 보이게 시점을 옮겨요. 같은 자리 아래에 이제 기판이 있어요.
     camera.position.x -= 30;
     camera.updateMatrixWorld();
     pointer.refresh();
     expect(hovers).toEqual(['board:Y1', 'board']);
-    // 반대쪽으로 되돌려도 (값이 커지는 쪽으로 바뀌어도) 다시 찾아요.
     camera.position.x += 30;
     camera.updateMatrixWorld();
     pointer.refresh();
     expect(hovers).toEqual(['board:Y1', 'board', 'board:Y1']);
-    // 장면이 화면 밖으로 나가면 올린 것도 커서도 없어져요.
     camera.position.x += 400;
     camera.updateMatrixWorld();
     pointer.refresh();
@@ -484,7 +464,6 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     fire('pointermove', ...CRYSTAL);
     nextFrame();
     expect(hovers).toEqual(['board:Y1']);
-    // 두 배로 확대하면 같은 자리 아래는 세계의 (−25, −25), 기판이에요.
     camera.zoom = 2;
     camera.updateProjectionMatrix();
     pointer.refresh();
@@ -500,11 +479,9 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     fire('pointermove', ...LAMP);
     camera.position.x -= 30;
     camera.updateMatrixWorld();
-    // 화면을 그리는 쪽이 먼저 불러요. 곧 마우스의 새 자리에서 찾을 테니 여기서는 찾지 않아요.
     pointer.refresh();
     expect(hovers).toEqual(['board:Y1']);
     nextFrame();
-    // 장치의 자리(350, 200)는 이제 세계의 (120, 0), 장치와 기판 사이의 빈 곳이에요.
     expect(hovers).toEqual(['board:Y1', null]);
     pointer.refresh();
     expect(hovers).toEqual(['board:Y1', null]);
@@ -516,15 +493,12 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     pointer.refresh();
     fire('pointermove', ...CRYSTAL);
     nextFrame();
-    // 위에서 똑바로 내려다볼 때처럼, 멈춘 시점이 프레임마다 아주 조금씩 떨려요.
     for (let i = 0; i < 1000; i += 1) {
       camera.position.x += i % 2 ? 1e-9 : -1e-9;
       camera.updateMatrixWorld();
       pointer.refresh();
     }
     expect(hovers).toEqual(['board:Y1']);
-    // 프레임마다는 작아도 한쪽으로 움직이면, 마지막으로 찾았을 때와 견줘서 가끔 다시 찾아요.
-    // 아래의 걸음(4e-7)과 횟수는 허용하는 떨림이 1e-6쯤일 때에 맞춘 값이에요 (세 걸음마다 한 번 다시 찾아요).
     for (let i = 0; i < 100; i += 1) {
       camera.position.x -= 4e-7;
       camera.updateMatrixWorld();
@@ -562,7 +536,6 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     fire('pointermove', ...CRYSTAL);
     nextFrame();
     expect([hovers.at(-1), canvas.style.cursor]).toEqual(['board:Y1', '']);
-    // 목록을 바꾸는 동안(비웠다가 새로 적기)에는 알리지 않고, 다음 그림에서 한 번만 찾아요.
     pointer.setSelectables([]);
     pointer.setSelectables(list(true).slice(1));
     expect(hovers).toEqual(['board:Y1']);
@@ -570,7 +543,6 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     pointer.refresh();
     expect(hovers).toEqual(['board:Y1', 'board']);
     expect(canvas.style.cursor).toBe('pointer');
-    // 벗어난 뒤에는 찾지 않아요.
     fire('pointerleave', 0, 0);
     pointer.setSelectables(list(true));
     pointer.refresh();
@@ -580,7 +552,6 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
   it('선을 가로질러도 올린 것이 없어지는 때가 없어요. 빼 둔 선은 가리키지 못해요', () => {
     const { pointer, fire, hovers, selects, list, wire } = rig();
     pointer.setSelectables([...list(true), { id: 'wire:0', object: wire }]);
-    // 기판 → 선 → 기판으로 한 픽셀씩 내려가요.
     for (let y = WIRE[1] - 12; y <= WIRE[1] + 12; y += 1) {
       fire('pointermove', WIRE[0], y);
       nextFrame();
@@ -603,12 +574,10 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     fire('pointerdown', ...WIRE);
     fire('pointerup', ...WIRE);
     expect(selects).toEqual(['board']);
-    // 선을 빼면(숨기면) 그 자리에서 기판이 보여요.
     wire.visible = false;
     fire('pointermove', ...WIRE);
     nextFrame();
     expect(hovers.at(-1)).toBe('board');
-    // 가리는 묶음 안의 장치는 그대로 가리킬 수 있어요.
     fire('pointermove', ...LAMP);
     nextFrame();
     expect(hovers.at(-1)).toBe('lamp');
@@ -623,7 +592,6 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     fire('pointerdown', ...LAMP);
     pointer.clear();
     expect(canvas.style.cursor).toBe('');
-    // 누르던 것은 잊었으니, 떼도 고르지 않아요.
     fire('pointerup', ...LAMP);
     expect(selects).toEqual([]);
     fire('pointermove', ...LAMP);
@@ -640,7 +608,6 @@ describe('Pointer: 마우스와 손가락으로 가리키기', () => {
     fire('pointerdown', ...LAMP, { pointerId: 1 });
     fire('pointerup', ...LAMP, { pointerId: 2 });
     expect(selects).toEqual([]);
-    // 다른 손가락의 취소는 상관없어요.
     fire('pointercancel', ...LAMP, { pointerId: 2 });
     fire('pointerup', ...LAMP, { pointerId: 1 });
     expect(selects).toEqual(['lamp']);

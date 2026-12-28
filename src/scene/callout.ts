@@ -1,14 +1,8 @@
 import * as THREE from 'three';
 import { FX_LAYER } from './outlinePass';
 
-/**
- * 3D 화면 위에 덮어 그리는 안내 표시들이에요.
- * 윤곽선 합성이 끝난 뒤에 그려서 항상 맨 위에 보이고, 색이 톤 매핑으로 바뀌지 않아요.
- */
-
 const FONT = `system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif`;
 
-/** 덮어 그리는 표시용 재질. 모두 투명 목록에 넣어 renderOrder 순서대로만 쌓이게 해요. */
 function overlayMaterial(color: string, opacity = 1): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({
     color,
@@ -21,7 +15,6 @@ function overlayMaterial(color: string, opacity = 1): THREE.MeshBasicMaterial {
   });
 }
 
-/** 글자 길이에 맞춘 둥근 이름표 그림 */
 function pillCanvas(text: string, background: string, color: string): HTMLCanvasElement {
   const scale = 4;
   const canvas = document.createElement('canvas');
@@ -32,7 +25,7 @@ function pillCanvas(text: string, background: string, color: string): HTMLCanvas
   const h = 30 * scale;
   canvas.width = w;
   canvas.height = h;
-  ctx.font = font; // 크기를 바꾸면 설정이 초기화돼요.
+  ctx.font = font;
   ctx.fillStyle = background;
   ctx.beginPath();
   ctx.roundRect(0, 0, w, h, h / 2);
@@ -46,12 +39,10 @@ function pillCanvas(text: string, background: string, color: string): HTMLCanvas
 
 export interface Callout {
   group: THREE.Group;
-  /** 상자를 감싸는 고리와, 그 위로 올린 이름표를 보여 줘요. label이 비어 있으면 고리만 보여요. */
   show(box: THREE.Box3, label: string): void;
   dispose(): void;
 }
 
-/** 부품이나 핀을 가리키는 표시: 바닥 고리 + 세로 선 + 이름표 */
 export function createCallout(color: string, renderOrder: number): Callout {
   const group = new THREE.Group();
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 48), overlayMaterial(color, 0.95));
@@ -76,7 +67,6 @@ export function createCallout(color: string, renderOrder: number): Callout {
       stem.scale.y = stemTop - top;
       stem.position.set(center.x, (top + stemTop) / 2, center.z);
 
-      // 글자 길이에 따라 캔버스 크기가 바뀌니 텍스처를 새로 만들어요.
       const canvas = pillCanvas(text, color, '#ffffff');
       const texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
@@ -100,16 +90,10 @@ export function createCallout(color: string, renderOrder: number): Callout {
 
 export interface Frame {
   group: THREE.Group;
-  /** 상자의 윗면 높이에서 상자를 둘러싸는 둥근 테두리를 보여 줘요. */
   show(box: THREE.Box3): void;
   dispose(): void;
 }
 
-/**
- * 고른 부품을 둘러싸는 테두리. 부품의 크기에 맞춰 모양을 새로 만들어요.
- * hidden: 다른 것에 가려지면 가려진 만큼 감춰요(보드 위의 부분처럼 키 큰 부품의 뒤쪽 테두리가 부품을 가로지르지 않게).
- * 이때는 본 장면에 넣고, 윤곽선이 생기지 않게 효과 레이어(FX_LAYER)에 둬요.
- */
 export function createFrame(color: string, renderOrder: number, hidden = false): Frame {
   const group = new THREE.Group();
   const material = overlayMaterial(color, 0.95);
@@ -156,7 +140,6 @@ export function createFrame(color: string, renderOrder: number, hidden = false):
       shape.holes.push(hole);
       mesh.geometry.dispose();
       mesh.geometry = new THREE.ShapeGeometry(shape, 8);
-      // 부품이 놓인 바닥에 그려요. 부품의 꼭대기 높이에 그리면 테두리가 공중에 떠 보여요.
       mesh.position.set(center.x, box.min.y + 0.4, center.z);
     },
     dispose() {

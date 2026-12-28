@@ -1,13 +1,8 @@
 import { BOARD_PARTS } from '../board-parts';
 import type { SceneLesson, SimIO } from '../types';
 
-/** LED를 켠 줄을 강조해 두는 시간(ms). 그 뒤로는 실행 줄이 loop()에 있어요. */
 const SETUP_SHOWN = 1000;
 
-/**
- * 맨 처음 수업: 코드를 쓰기 전에 보드의 각 부분을 둘러보고, 짧은 스케치를 실행해 L LED를 켜 봐요.
- * 원본 수업에는 없는 단계라서 스케치도 새로 썼어요. 부분마다 설명 카드가 붙어요.
- */
 export const board: SceneLesson = {
   id: 'board',
   title: '보드 알아보기',
@@ -31,7 +26,6 @@ export const board: SceneLesson = {
     { id: 'board-2', label: '디지털 핀, 아날로그 입력, 전원 핀(5V, GND)의 자리를 찾았어요.' },
   ],
   finish: 'run-and-checks',
-  // 보드의 큰 부분 여섯과, 실행하면 켜지는 L LED가 설명 카드가 돼요. 리셋 버튼은 "내 첫 코드 업로드하기"에서 만나요.
   parts: [
     BOARD_PARTS.usb,
     BOARD_PARTS.mcu,
@@ -53,7 +47,6 @@ void loop() {
 }`,
 
   mount() {
-    /** setup()의 줄을 강조하는 동안만 있어요. */
     let io: SimIO | null = null;
     let shown = 0;
 
@@ -62,7 +55,6 @@ void loop() {
       start(sim) {
         io = sim;
         shown = 0;
-        // Workbench가 D13 신호로 보드의 L LED를 켜고, 멈추면 꺼요.
         sim.pin('D13', 1);
         sim.log('LED_BUILTIN(13) → HIGH');
         sim.highlight('digitalWrite(LED_BUILTIN, HIGH)');
@@ -71,7 +63,6 @@ void loop() {
         if (!io) return;
         shown += dt;
         if (shown < SETUP_SHOWN) return;
-        // loop()는 비어 있어서 여기서 더 바뀌는 것이 없어요.
         io.highlight('void loop()');
         io = null;
       },

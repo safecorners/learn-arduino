@@ -2,14 +2,14 @@
 
 import { useStore, type Store } from '@/lib/store';
 
-export type PinStates = Record<string, number>;
-export const NO_PINS: PinStates = {};
+export type PinLevels = Record<string, number>;
+export const NO_PINS: PinLevels = {};
 
-export function PinReadout({ pins }: { pins: Store<PinStates> }) {
-  const states = useStore(pins);
+export function PinReadout({ pins }: { pins: Store<PinLevels> }) {
+  const levels = useStore(pins);
   return (
     <ul className="pin-readout" id="pin-readout" aria-label="핀 상태" aria-live="polite">
-      {Object.entries(states).map(([name, level]) => (
+      {Object.entries(levels).map(([name, level]) => (
         <li key={name} data-on={level > 0}>
           <b>{name}</b>
           <span className="meter">

@@ -11,12 +11,12 @@ type TabId = 'overview' | 'checks';
 
 interface LessonInfoProps {
   lesson: Lesson;
-  kicker: string;
-  heading: string;
+  unitName: string;
+  numberedTitle: string;
   canRun: boolean;
 }
 
-export function LessonInfo({ lesson, kicker, heading, canRun }: LessonInfoProps) {
+export function LessonInfo({ lesson, unitName, numberedTitle, canRun }: LessonInfoProps) {
   const [tab, setTab] = useState<TabId>('overview');
   const buttons = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
   const checks = usePersistent(savedChecks);
@@ -55,10 +55,10 @@ export function LessonInfo({ lesson, kicker, heading, canRun }: LessonInfoProps)
   return (
     <section className="lesson-info" aria-labelledby="lesson-title">
       <p className="kicker" id="lesson-kicker">
-        <span>{kicker}</span>
+        <span>{unitName}</span>
         {lesson.tag ? <span className="tag">{lesson.tag}</span> : null}
       </p>
-      <h2 id="lesson-title">{heading}</h2>
+      <h2 id="lesson-title">{numberedTitle}</h2>
       <div className="tabs" role="tablist" aria-label="수업 정보" id="info-tabs" onKeyDown={onKeyDown}>
         {tabs.map((t) => (
           <button

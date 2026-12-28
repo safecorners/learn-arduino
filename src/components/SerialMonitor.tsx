@@ -21,58 +21,58 @@ interface SerialMonitorProps {
 }
 
 interface Drag {
-  fromY: number;
-  from: number;
-  height: number;
+  startY: number;
+  startHeight: number;
+  chosenHeight: number;
 }
 
 const TITLE = '실행 기록';
 
 export function SerialMonitor({ lines, state }: SerialMonitorProps) {
   const items = useStore(lines);
-  const box = useRef<HTMLDivElement>(null);
-  const saved = layoutOf(usePersistent(savedLayout)).serialHeight;
+  const linesBox = useRef<HTMLDivElement>(null);
+  const savedHeight = layoutOf(usePersistent(savedLayout)).serialHeight;
   const [drag, setDrag] = useState<Drag | null>(null);
-  const height = drag?.height ?? saved;
-  const visibleHeight = () => Math.round(box.current?.getBoundingClientRect().height ?? height);
+  const chosenHeight = drag?.chosenHeight ?? savedHeight;
+  const visibleHeight = () => Math.round(linesBox.current?.getBoundingClientRect().height ?? chosenHeight);
 
   useLayoutEffect(() => {
-    const el = box.current;
+    const el = linesBox.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [items]);
 
-  const before = useRef<number | null>(null);
+  const heightBeforeResize = useRef<number | null>(null);
   useLayoutEffect(() => {
-    if (before.current === null || !box.current) return;
-    const grown = Math.round(box.current.getBoundingClientRect().height) - before.current;
-    before.current = null;
+    if (heightBeforeResize.current === null || !linesBox.current) return;
+    const grown = Math.round(linesBox.current.getBoundingClientRect().height) - heightBeforeResize.current;
+    heightBeforeResize.current = null;
     document.scrollingElement?.scrollBy({ top: grown, behavior: 'instant' });
-    box.current.scrollTop = box.current.scrollHeight;
-  }, [height]);
+    linesBox.current.scrollTop = linesBox.current.scrollHeight;
+  }, [chosenHeight]);
 
-  function save(next: number) {
-    before.current = visibleHeight();
+  function saveHeight(next: number) {
+    heightBeforeResize.current = visibleHeight();
     savedLayout.set({ ...layoutOf(savedLayout.get()), serialHeight: next });
   }
 
   function onPointerDown(e: PointerEvent<HTMLDivElement>) {
     if (e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    setDrag({ fromY: e.clientY, from: visibleHeight(), height });
+    setDrag({ startY: e.clientY, startHeight: visibleHeight(), chosenHeight });
   }
 
   function onPointerMove(e: PointerEvent<HTMLDivElement>) {
     if (!drag) return;
-    const next = dragSerialHeight(drag.from, e.clientY - drag.fromY, saved);
-    if (next === drag.height) return;
-    before.current = visibleHeight();
-    setDrag({ ...drag, height: next });
+    const next = dragSerialHeight(drag.startHeight, e.clientY - drag.startY, savedHeight);
+    if (next === drag.chosenHeight) return;
+    heightBeforeResize.current = visibleHeight();
+    setDrag({ ...drag, chosenHeight: next });
   }
 
   function endDrag(keep: boolean) {
     if (!drag) return;
-    if (keep && drag.height !== saved) savedLayout.set({ ...layoutOf(savedLayout.get()), serialHeight: drag.height });
-    else if (!keep && drag.height !== saved) before.current = visibleHeight();
+    if (keep && drag.chosenHeight !== savedHeight) savedLayout.set({ ...layoutOf(savedLayout.get()), serialHeight: drag.chosenHeight });
+    else if (!keep && drag.chosenHeight !== savedHeight) heightBeforeResize.current = visibleHeight();
     setDrag(null);
   }
 
@@ -80,9 +80,9 @@ export function SerialMonitor({ lines, state }: SerialMonitorProps) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const next =
       e.key === 'ArrowUp'
-        ? stepSerialHeight(visibleHeight(), 1, height)
+        ? stepSerialHeight(visibleHeight(), 1, chosenHeight)
         : e.key === 'ArrowDown'
-          ? stepSerialHeight(visibleHeight(), -1, height)
+          ? stepSerialHeight(visibleHeight(), -1, chosenHeight)
           : e.key === 'Home'
             ? SERIAL_HEIGHT.min
             : e.key === 'End'
@@ -92,7 +92,7 @@ export function SerialMonitor({ lines, state }: SerialMonitorProps) {
                 : null;
     if (next === null) return;
     e.preventDefault();
-    if (next !== height) save(next);
+    if (next !== chosenHeight) saveHeight(next);
   }
 
   return (
@@ -104,10 +104,10 @@ export function SerialMonitor({ lines, state }: SerialMonitorProps) {
         aria-orientation="horizontal"
         aria-label={`${TITLE} 높이`}
         aria-controls="serial-lines"
-        aria-valuenow={height}
+        aria-valuenow={chosenHeight}
         aria-valuemin={SERIAL_HEIGHT.min}
         aria-valuemax={SERIAL_HEIGHT.max}
-        aria-valuetext={`${height}픽셀`}
+        aria-valuetext={`${chosenHeight}픽셀`}
         tabIndex={0}
         title="끌어서 높이를 바꿔요. 두 번 누르면 기본 높이예요."
         onPointerDown={onPointerDown}
@@ -115,7 +115,7 @@ export function SerialMonitor({ lines, state }: SerialMonitorProps) {
         onPointerUp={() => endDrag(true)}
         onPointerCancel={() => endDrag(false)}
         onDoubleClick={() => {
-          if (saved !== SERIAL_HEIGHT.base) save(SERIAL_HEIGHT.base);
+          if (savedHeight !== SERIAL_HEIGHT.base) saveHeight(SERIAL_HEIGHT.base);
         }}
         onKeyDown={onKeyDown}
       />
@@ -125,7 +125,7 @@ export function SerialMonitor({ lines, state }: SerialMonitorProps) {
           {STATUS[state]}
         </span>
       </div>
-      <div className="serial-lines" id="serial-lines" aria-live="polite" ref={box} style={{ height }}>
+      <div className="serial-lines" id="serial-lines" aria-live="polite" ref={linesBox} style={{ height: chosenHeight }}>
         {items.map((line) => (
           <div key={line.id}>{line.text}</div>
         ))}

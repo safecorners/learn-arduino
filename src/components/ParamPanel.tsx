@@ -34,7 +34,7 @@ export function ParamPanel({ params, values, onChange }: ParamPanelProps) {
 
 type ParamScope = 'panel' | 'card';
 
-const paramId = (key: string, scope: ParamScope = 'panel') => (scope === 'card' ? `card-param-${key}` : `param-${key}`);
+const paramDomId = (key: string, scope: ParamScope = 'panel') => (scope === 'card' ? `card-param-${key}` : `param-${key}`);
 
 interface ParamControlProps {
   param: Param;
@@ -44,7 +44,7 @@ interface ParamControlProps {
 }
 
 export function ParamControl({ param, value, onChange, scope }: ParamControlProps) {
-  const id = paramId(param.key, scope);
+  const id = paramDomId(param.key, scope);
 
   if (param.type === 'range') {
     return (

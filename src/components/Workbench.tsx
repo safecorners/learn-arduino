@@ -19,14 +19,14 @@ import { CodePanel, type ActiveLine, type Flash } from './CodePanel';
 import { CopyButton } from './CopyButton';
 import { LessonInfo } from './LessonInfo';
 import { ParamPanel, revealParam } from './ParamPanel';
-import { NO_PINS, type PinStates } from './PinReadout';
+import { NO_PINS, type PinLevels } from './PinReadout';
 import { MAX_SERIAL_LINES, NO_LINES, SerialMonitor, type SerialLine } from './SerialMonitor';
 import { StageOverlay, type SimScene } from './stage/StageOverlay';
 
 interface Sim {
   rig: Rig;
   runner: Runner;
-  applied: Values;
+  appliedValues: Values;
 }
 
 function useLessonValues(lesson: Lesson) {
@@ -40,31 +40,45 @@ function useLessonValues(lesson: Lesson) {
     return next;
   }
 
-  function reset(keys: readonly string[]): void {
+  function resetToDefaults(keys: readonly string[]): void {
     save(resetValues(lesson, values, keys));
   }
 
-  return { values, setValue, reset };
+  return { values, setValue, resetToDefaults };
 }
 
 interface WorkbenchProps {
   lesson: Lesson;
-  kicker: string;
-  heading: string;
+  unitName: string;
+  numberedTitle: string;
   view: CircuitView | undefined;
   stage: Stage | null;
   stageFailed: boolean;
-  overlay: HTMLElement | null;
-  tools: HTMLElement | null;
-  labels: LabelMode;
-  flow: boolean;
-  pins: Store<PinStates>;
-  open: boolean;
+  overlayHost: HTMLElement | null;
+  toolbarSlot: HTMLElement | null;
+  labelMode: LabelMode;
+  flowShown: boolean;
+  pins: Store<PinLevels>;
+  panelOpen: boolean;
   onStarted(lessonId: string): void;
 }
 
-export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, overlay, tools, labels, flow, pins, open, onStarted }: WorkbenchProps) {
-  const { values, setValue, reset } = useLessonValues(lesson);
+export function Workbench({
+  lesson,
+  unitName,
+  numberedTitle,
+  view,
+  stage,
+  stageFailed,
+  overlayHost,
+  toolbarSlot,
+  labelMode,
+  flowShown,
+  pins,
+  panelOpen,
+  onStarted,
+}: WorkbenchProps) {
+  const { values, setValue, resetToDefaults } = useLessonValues(lesson);
   const [runState, setRunState] = useState<RunState>('idle');
   const [flash, setFlash] = useState<Flash | null>(null);
   const [serial] = useState(() => createStore<SerialLine[]>(NO_LINES));
@@ -73,16 +87,16 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
   const sim = useRef<Sim | null>(null);
   const panel = useRef<HTMLElement>(null);
   const [scene] = useState(() => createStore<SimScene | null>(null));
-  const mounted = useStore(scene);
-  const [inspecting, setInspecting] = useState<(Inspecting & { view: CircuitView | undefined }) | null>(null);
-  if (inspecting && inspecting.view !== view) setInspecting(null);
-  const inspect = useCallback((next: Inspecting | null) => setInspecting(next && { ...next, view }), [view]);
+  const mountedScene = useStore(scene);
+  const [inspecting, setInspecting] = useState<(Inspecting & { openedInView: CircuitView | undefined }) | null>(null);
+  if (inspecting && inspecting.openedInView !== view) setInspecting(null);
+  const inspect = useCallback((next: Inspecting | null) => setInspecting(next && { ...next, openedInView: view }), [view]);
 
   const mountRig = useEffectEvent((target: Stage) => {
     const ctx: SceneContext = { stage: target, values };
     const rig = isCircuitLesson(lesson) ? mountCircuit(lesson, view ?? 'module', ctx) : lesson.mount(ctx);
-    rig.setFlow?.(flow);
-    return { rig, applied: values };
+    rig.setFlow?.(flowShown);
+    return { rig, appliedValues: values };
   });
   const notifyStarted = useEffectEvent(() => onStarted(lesson.id));
   const wiring = useMemo(() => wiringOf(lesson, view), [lesson, view]);
@@ -122,11 +136,11 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
     });
 
     stage.setView(stageViewOf(lesson, view));
-    const { rig, applied } = mountRig(stage);
+    const { rig, appliedValues } = mountRig(stage);
     stage.fit();
     runner.setRig(rig);
     stage.setTick((now, dt) => runner.tick(now, dt));
-    sim.current = { rig, runner, applied };
+    sim.current = { rig, runner, appliedValues };
     scene.set({
       parts: rig.parts ?? {},
       wireAnchors: rig.wireAnchors ?? [],
@@ -148,32 +162,32 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
   }, [stage, lesson, view, pins, serial, activeLine, scene]);
 
   useEffect(() => {
-    sim.current?.rig.setFlow?.(flow);
-  }, [flow]);
+    sim.current?.rig.setFlow?.(flowShown);
+  }, [flowShown]);
 
   useEffect(() => {
     const current = sim.current;
-    if (!current || current.applied === values) return;
-    current.applied = values;
+    if (!current || current.appliedValues === values) return;
+    current.appliedValues = values;
     current.rig.setValues(values);
   }, [values]);
 
   function handleChange(key: string, value: Value, from: Flash['from'] = 'panel') {
     const before = new Set(sketchLines(lesson, values));
     const after = sketchLines(lesson, setValue(key, value));
-    const newLines = after.flatMap((text, i) => (before.has(text) ? [] : [i]));
-    setFlash((now) => ({ key, seq: (now?.seq ?? 0) + 1, newLines, from }));
+    const newLineIndexes = after.flatMap((text, i) => (before.has(text) ? [] : [i]));
+    setFlash((now) => ({ key, seq: (now?.seq ?? 0) + 1, newLineIndexes, from }));
   }
 
   function handleReset(keys: readonly string[]) {
-    reset(keys);
+    resetToDefaults(keys);
     setFlash(null);
   }
 
   function showControl(key: string, nth: number) {
     const inPanel = controls.sketch.some((param) => param.key === key);
     const part = inPanel ? undefined : Object.keys(controls.byPart).find((id) => controls.byPart[id].some((param) => param.key === key));
-    if (part && stage) setInspecting({ part, from: { key, nth }, nonce: (inspecting?.nonce ?? 0) + 1, view });
+    if (part && stage) setInspecting({ part, from: { key, nth }, nonce: (inspecting?.nonce ?? 0) + 1, openedInView: view });
     else revealParam(panel.current, key);
   }
 
@@ -191,12 +205,12 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
     if (!hasSketch) return;
     return onShortcut('run', (_, event) => runFromKey(event));
   }, [hasSketch]);
-  const otherKeys = panelKeys(lesson, controls);
+  const keysWithoutCard = panelKeys(lesson, controls);
   const valuesBlock = controls.sketch.length ? (
     <div className="sketch-values" id="params" role="group" aria-labelledby="params-title">
       <div className="sub-head">
         <h4 id="params-title">{hasSketch ? '스케치 값' : '실험 값'}</h4>
-        <button type="button" className="ghost" id="reset-values" onClick={() => handleReset(otherKeys)}>
+        <button type="button" className="ghost" id="reset-values" onClick={() => handleReset(keysWithoutCard)}>
           기본값
         </button>
       </div>
@@ -205,8 +219,8 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
   ) : null;
   return (
     <>
-      <aside className="panel" id="panel" ref={panel} hidden={!open}>
-        <LessonInfo lesson={lesson} kicker={kicker} heading={heading} canRun={!stageFailed} />
+      <aside className="panel" id="panel" ref={panel} hidden={!panelOpen}>
+        <LessonInfo lesson={lesson} unitName={unitName} numberedTitle={numberedTitle} canRun={!stageFailed} />
 
         {hasSketch ? (
           <section className="sketch" id="sketch" aria-labelledby="sketch-title">
@@ -235,17 +249,17 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
           <section className="params">{valuesBlock}</section>
         ) : null}
       </aside>
-      {stage && mounted && overlay
+      {stage && mountedScene && overlayHost
         ? createPortal(
             <StageOverlay
               stage={stage}
-              host={overlay}
-              tools={tools}
+              host={overlayHost}
+              tools={toolbarSlot}
               parts={parts}
-              scene={mounted}
+              scene={mountedScene}
               wiring={wiring}
-              labels={labels}
-              flow={flow}
+              labels={labelMode}
+              flow={flowShown}
               values={values}
               controls={controls.byPart}
               inspecting={inspecting}
@@ -255,7 +269,7 @@ export function Workbench({ lesson, kicker, heading, view, stage, stageFailed, o
               onReset={handleReset}
               onToggleRun={toggleRun}
             />,
-            overlay,
+            overlayHost,
           )
         : null}
     </>

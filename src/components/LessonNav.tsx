@@ -7,7 +7,7 @@ import type { Lesson } from '@/lessons/types';
 import { isComplete, type CheckState } from '@/lib/progress';
 import { lessonHref } from '@/lib/routes';
 
-function reveal(box: HTMLElement, item: HTMLElement): void {
+function revealWithin(box: HTMLElement, item: HTMLElement): void {
   const outer = box.getBoundingClientRect();
   const inner = item.getBoundingClientRect();
   if (box.scrollWidth > box.clientWidth) box.scrollLeft += inner.left - outer.left - (outer.width - inner.width) / 2;
@@ -18,30 +18,30 @@ function reveal(box: HTMLElement, item: HTMLElement): void {
 
 interface LessonNavProps {
   current: Lesson;
-  done: readonly string[];
+  startedLessonIds: readonly string[];
   checks: CheckState;
   canRun: boolean;
   collapsed: boolean;
 }
 
-export function LessonNav({ current, done, checks, canRun, collapsed }: LessonNavProps) {
+export function LessonNav({ current, startedLessonIds, checks, canRun, collapsed }: LessonNavProps) {
   const nav = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const currentUnit = locate(current).unit;
-  const here = currentUnit.id;
-  const [open, setOpen] = useState<string | null>(here);
-  const [seen, setSeen] = useState(here);
-  if (seen !== here) {
-    setSeen(here);
-    setOpen(here);
+  const currentUnitId = currentUnit.id;
+  const [openUnitId, setOpenUnitId] = useState<string | null>(currentUnitId);
+  const [previousUnitId, setPreviousUnitId] = useState(currentUnitId);
+  if (previousUnitId !== currentUnitId) {
+    setPreviousUnitId(currentUnitId);
+    setOpenUnitId(currentUnitId);
   }
 
   useEffect(() => {
     if (collapsed) return;
     const item = list.current?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!item || !list.current || !nav.current) return;
-    reveal(list.current, item);
-    reveal(nav.current, item);
+    revealWithin(list.current, item);
+    revealWithin(nav.current, item);
   }, [current, collapsed]);
 
   return (
@@ -52,7 +52,7 @@ export function LessonNav({ current, done, checks, canRun, collapsed }: LessonNa
           <p className="rail-unit">{unitLabel(currentUnit)}</p>
           <ol className="rail" id="lesson-rail">
             {currentUnit.lessons.map((lesson, i) => {
-              const isDone = isComplete(lesson, done, checks, canRun);
+              const isDone = isComplete(lesson, startedLessonIds, checks, canRun);
               return (
                 <li key={lesson.id}>
                   <Link
@@ -73,8 +73,8 @@ export function LessonNav({ current, done, checks, canRun, collapsed }: LessonNa
       ) : null}
       <div className="units" id="lesson-list" ref={list} hidden={collapsed}>
         {units.map((unit) => {
-          const isOpen = unit.id === open;
-          const finished = unit.lessons.filter((lesson) => isComplete(lesson, done, checks, canRun)).length;
+          const isOpen = unit.id === openUnitId;
+          const finishedCount = unit.lessons.filter((lesson) => isComplete(lesson, startedLessonIds, checks, canRun)).length;
           return (
             <section key={unit.id} className="unit" data-unit={unit.id}>
               <h3>
@@ -83,18 +83,18 @@ export function LessonNav({ current, done, checks, canRun, collapsed }: LessonNa
                   className="unit-head"
                   aria-expanded={isOpen}
                   aria-controls={`unit-${unit.id}`}
-                  onClick={() => setOpen(isOpen ? null : unit.id)}
+                  onClick={() => setOpenUnitId(isOpen ? null : unit.id)}
                 >
                   <span className="unit-name">{unitLabel(unit)}</span>
                   {unit.day ? <span className="unit-title">{unit.title}</span> : null}
-                  <span className="unit-count" aria-label={`${unit.lessons.length}개 가운데 ${finished}개 끝냄`}>
-                    {`${finished}/${unit.lessons.length}`}
+                  <span className="unit-count" aria-label={`${unit.lessons.length}개 가운데 ${finishedCount}개 끝냄`}>
+                    {`${finishedCount}/${unit.lessons.length}`}
                   </span>
                 </button>
               </h3>
               <ol id={`unit-${unit.id}`} hidden={!isOpen}>
                 {unit.lessons.map((lesson, i) => {
-                  const isDone = isComplete(lesson, done, checks, canRun);
+                  const isDone = isComplete(lesson, startedLessonIds, checks, canRun);
                   return (
                     <li key={lesson.id}>
                       <Link

@@ -14,7 +14,7 @@ export interface ActiveLine {
 export interface Flash {
   key: string;
   seq: number;
-  newLines: number[];
+  newLineIndexes: number[];
   from: ChangedFrom;
 }
 
@@ -38,8 +38,8 @@ export function CodePanel({ lesson, values, flash, active, onParamClick }: CodeP
   const root = useRef<HTMLPreElement>(null);
   const running = useStore(active);
   const lines = useMemo(() => parseSketch(lesson.code ?? ''), [lesson]);
-  const filled = templateValues(lesson, values);
-  const texts = lines.map((line) => fill(line.raw, filled));
+  const valuesWithDerived = templateValues(lesson, values);
+  const texts = lines.map((line) => fill(line.raw, valuesWithDerived));
 
   let activeIndex = -1;
   if (running) {
@@ -56,12 +56,12 @@ export function CodePanel({ lesson, values, flash, active, onParamClick }: CodeP
     target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [flash]);
 
-  let flashed = false;
-  const counts: Record<string, number> = {};
+  let firstButtonFlashed = false;
+  const buttonsSoFar: Record<string, number> = {};
   return (
     <pre className="code" id="code" aria-label="아두이노 코드" ref={root}>
       {lines.map((line, i) => {
-        const isNew = flash?.newLines.includes(i) ?? false;
+        const isNew = flash?.newLineIndexes.includes(i) ?? false;
         const className = `line${i === activeIndex ? ' is-active' : ''}${isNew ? ' is-new' : ''}`;
         return (
           <div key={isNew ? `${i}:${flash!.seq}` : i} className={className} data-text={texts[i]}>
@@ -84,7 +84,7 @@ export function CodePanel({ lesson, values, flash, active, onParamClick }: CodeP
                 const { key } = part;
                 const param = lesson.params.find((p) => p.key === key);
                 if (!param || part.comment) {
-                  const text = String(filled[key] ?? '');
+                  const text = String(valuesWithDerived[key] ?? '');
                   return part.comment ? (
                     <span key={j} className="tok-comment">
                       {text}
@@ -93,11 +93,11 @@ export function CodePanel({ lesson, values, flash, active, onParamClick }: CodeP
                     text
                   );
                 }
-                const flashSeq = !flashed && flash?.key === key ? flash.seq : null;
+                const flashSeq = !firstButtonFlashed && flash?.key === key ? flash.seq : null;
                 const flashing = flashSeq !== null;
-                if (flashing) flashed = true;
-                const nth = counts[key] ?? 0;
-                counts[key] = nth + 1;
+                if (flashing) firstButtonFlashed = true;
+                const nth = buttonsSoFar[key] ?? 0;
+                buttonsSoFar[key] = nth + 1;
                 const label = param.label;
                 return (
                   <button

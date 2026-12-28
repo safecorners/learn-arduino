@@ -15,7 +15,7 @@ import { onShortcut, steerOf, type SteerAxis } from '@/lib/shortcuts';
 import { createStore } from '@/lib/store';
 import type { Stage } from '@/scene/stage';
 import { LessonNav } from './LessonNav';
-import { NO_PINS, PinReadout, type PinStates } from './PinReadout';
+import { NO_PINS, PinReadout, type PinLevels } from './PinReadout';
 import { StageCanvas } from './StageCanvas';
 import { FlowToggle } from './stage/FlowToggle';
 import { LabelsToggle } from './stage/LabelsToggle';
@@ -33,29 +33,29 @@ function keyHint(hasWires: boolean): string {
   ].join('\n');
 }
 
-interface StepProps {
+interface LessonStepLinkProps {
   id: string;
   to: Lesson | undefined;
   label: string;
   arrow: string;
-  lead?: boolean;
+  arrowFirst?: boolean;
   shortcut: string;
 }
 
-function Step({ id, to, label, arrow, lead = false, shortcut }: StepProps) {
-  const pressed = useRef(false);
-  const end = useRef<HTMLSpanElement>(null);
+function LessonStepLink({ id, to, label, arrow, arrowFirst = false, shortcut }: LessonStepLinkProps) {
+  const pressedByKeyboard = useRef(false);
+  const disabledLink = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
-    const lost = !document.activeElement || document.activeElement === document.body;
-    if (!to && pressed.current && lost) end.current?.focus({ preventScroll: true });
-    pressed.current = false;
+    const focusLost = !document.activeElement || document.activeElement === document.body;
+    if (!to && pressedByKeyboard.current && focusLost) disabledLink.current?.focus({ preventScroll: true });
+    pressedByKeyboard.current = false;
   }, [to]);
   const mark = <span aria-hidden="true">{arrow}</span>;
   const text = (
     <>
-      {lead ? mark : null}
+      {arrowFirst ? mark : null}
       <span className="label">{label}</span>
-      {lead ? null : mark}
+      {arrowFirst ? null : mark}
     </>
   );
   return to ? (
@@ -67,13 +67,13 @@ function Step({ id, to, label, arrow, lead = false, shortcut }: StepProps) {
       aria-keyshortcuts={shortcut}
       title={`${to.title} · ${shortcut} 키`}
       onClick={(e) => {
-        pressed.current = e.detail === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
+        pressedByKeyboard.current = e.detail === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
       }}
     >
       {text}
     </Link>
   ) : (
-    <span id={id} ref={end} role="link" aria-disabled="true" aria-label={`${label} 수업`} tabIndex={-1}>
+    <span id={id} ref={disabledLink} role="link" aria-disabled="true" aria-label={`${label} 수업`} tabIndex={-1}>
       {text}
     </span>
   );
@@ -87,72 +87,72 @@ export function Lab({ children }: { children: ReactNode }) {
   const [stage, setStage] = useState<Stage | null>(null);
   const [stageFailed, setStageFailed] = useState(false);
   const failStage = useCallback(() => setStageFailed(true), []);
-  const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
-  const [tools, setTools] = useState<HTMLSpanElement | null>(null);
-  const [pins] = useState(() => createStore<PinStates>(NO_PINS));
-  const done = usePersistent(doneLessons);
+  const [overlayHost, setOverlayHost] = useState<HTMLDivElement | null>(null);
+  const [toolbarSlot, setToolbarSlot] = useState<HTMLSpanElement | null>(null);
+  const [pins] = useState(() => createStore<PinLevels>(NO_PINS));
+  const startedLessonIds = usePersistent(doneLessons);
   const checks = usePersistent(savedChecks);
   const canRun = !stageFailed;
-  const progress = progressOf(lessons, done, checks, canRun);
+  const progress = progressOf(lessons, startedLessonIds, checks, canRun);
   const { unit, number } = locate(lesson);
-  const kicker = unitLabel(unit);
-  const heading = `${number}. ${lesson.title}`;
+  const unitName = unitLabel(unit);
+  const numberedTitle = `${number}. ${lesson.title}`;
 
   const views = viewsOf(lesson);
   const view = resolveView(lesson, usePersistent(savedView));
   const hasWires = Boolean(wiringOf(lesson, view)?.wires.length);
-  const labels = labelsOf(usePersistent(savedLabels), hasWires);
-  const flow = flowOf(usePersistent(savedFlow));
+  const labelMode = labelsOf(usePersistent(savedLabels), hasWires);
+  const flowShown = flowOf(usePersistent(savedFlow));
 
   const layout = layoutOf(usePersistent(savedLayout));
   const toggle = (part: Fold) => savedLayout.set({ ...layout, [part]: !layout[part] });
 
-  const markDone = useCallback((lessonId: string) => {
+  const markStarted = useCallback((lessonId: string) => {
     const list = doneLessons.get();
     if (!list.includes(lessonId)) doneLessons.set([...list, lessonId]);
   }, []);
 
-  const releaseKeys = useRef<() => void>(() => {});
+  const releaseSteerKeys = useRef<() => void>(() => {});
   useEffect(() => {
     if (!stage) return;
-    const held = new Map<string, { axis: SteerAxis; sign: number }>();
-    const apply = () => stage.steer(steerOf(held.values()));
-    const release = () => {
-      if (!held.size) return;
-      held.clear();
+    const heldSteerKeys = new Map<string, { axis: SteerAxis; sign: number }>();
+    const apply = () => stage.steer(steerOf(heldSteerKeys.values()));
+    const releaseAll = () => {
+      if (!heldSteerKeys.size) return;
+      heldSteerKeys.clear();
       apply();
     };
     const stops = [
       onShortcut('steer', (shortcut, e) => {
         if (e.repeat) return;
-        held.set(e.code || e.key, shortcut);
+        heldSteerKeys.set(e.code || e.key, shortcut);
         apply();
       }),
       onShortcut('reset', (_, e) => {
         if (!e.repeat) stage.resetView(true);
       }),
     ];
-    releaseKeys.current = release;
+    releaseSteerKeys.current = releaseAll;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey) release();
+      if (e.metaKey) releaseAll();
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      if (held.delete(e.code || e.key)) apply();
+      if (heldSteerKeys.delete(e.code || e.key)) apply();
     };
     const onHidden = () => {
-      if (document.hidden) release();
+      if (document.hidden) releaseAll();
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', release);
+    window.addEventListener('blur', releaseAll);
     document.addEventListener('visibilitychange', onHidden);
     return () => {
       for (const stop of stops) stop();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', release);
+      window.removeEventListener('blur', releaseAll);
       document.removeEventListener('visibilitychange', onHidden);
-      releaseKeys.current = () => {};
+      releaseSteerKeys.current = () => {};
       stage.steer(null);
     };
   }, [stage]);
@@ -165,31 +165,31 @@ export function Lab({ children }: { children: ReactNode }) {
   }, [stage, hasWires]);
 
   const router = useRouter();
-  const bound = useRef<{ from: number; to: number } | null>(null);
+  const pendingKeyMove = useRef<{ from: number; to: number } | null>(null);
   useEffect(() => {
-    const going = bound.current;
-    if (going && !(Math.min(going.from, going.to) < index && index < Math.max(going.from, going.to))) bound.current = null;
+    const move = pendingKeyMove.current;
+    if (move && !(Math.min(move.from, move.to) < index && index < Math.max(move.from, move.to))) pendingKeyMove.current = null;
   }, [index]);
   useEffect(() => {
-    const forget = () => {
-      bound.current = null;
+    const forgetKeyMove = () => {
+      pendingKeyMove.current = null;
     };
-    document.addEventListener('click', forget, true);
-    window.addEventListener('popstate', forget);
+    document.addEventListener('click', forgetKeyMove, true);
+    window.addEventListener('popstate', forgetKeyMove);
     return () => {
-      document.removeEventListener('click', forget, true);
-      window.removeEventListener('popstate', forget);
+      document.removeEventListener('click', forgetKeyMove, true);
+      window.removeEventListener('popstate', forgetKeyMove);
     };
   }, []);
   useEffect(
     () =>
       onShortcut('lesson', (shortcut, e) => {
         if (e.repeat) return;
-        const from = bound.current?.to ?? index;
+        const from = pendingKeyMove.current?.to ?? index;
         const to = lessons[from + shortcut.step];
         if (!to) return;
-        bound.current = { from: bound.current?.from ?? index, to: from + shortcut.step };
-        releaseKeys.current();
+        pendingKeyMove.current = { from: pendingKeyMove.current?.from ?? index, to: from + shortcut.step };
+        releaseSteerKeys.current();
         router.push(lessonHref(to), { scroll: false });
       }),
     [index, router],
@@ -219,12 +219,12 @@ export function Lab({ children }: { children: ReactNode }) {
           <h1>아두이노 랩</h1>
         </div>
         <nav className="lesson-switch" aria-label="수업 이동">
-          <Step id="prev-lesson" to={lessons[index - 1]} label="이전" arrow="←" lead shortcut="[" />
+          <LessonStepLink id="prev-lesson" to={lessons[index - 1]} label="이전" arrow="←" arrowFirst shortcut="[" />
           <p className="where" id="lesson-where">
-            <b>{kicker}</b>
-            <span>{heading}</span>
+            <b>{unitName}</b>
+            <span>{numberedTitle}</span>
           </p>
-          <Step id="next-lesson" to={lessons[index + 1]} label="다음" arrow="→" shortcut="]" />
+          <LessonStepLink id="next-lesson" to={lessons[index + 1]} label="다음" arrow="→" shortcut="]" />
         </nav>
         <div className="progress" role="region" aria-label="진도">
           <div
@@ -241,18 +241,18 @@ export function Lab({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <LessonNav current={lesson} done={done} checks={checks} canRun={canRun} collapsed={!layout.nav} />
+      <LessonNav current={lesson} startedLessonIds={startedLessonIds} checks={checks} canRun={canRun} collapsed={!layout.nav} />
 
       <main className="stage">
         <StageCanvas onReady={setStage} onFailed={failStage} />
-        <div className="stage-overlay" ref={setOverlay} />
+        <div className="stage-overlay" ref={setOverlayHost} />
         <div className="stage-toolbar" role="toolbar" aria-label="3D 화면">
           {view && views.length > 1 ? (
             <ViewToggle lesson={lesson} views={views} view={view} onChange={(next) => savedView.set(next)} />
           ) : null}
-          {stage ? <LabelsToggle mode={labels} hasWires={hasWires} onChange={(next) => savedLabels.set(next)} /> : null}
-          {stage && hasWires ? <FlowToggle on={flow} onChange={(next) => savedFlow.set(next)} /> : null}
-          <span className="toolbar-slot" ref={setTools} />
+          {stage ? <LabelsToggle mode={labelMode} hasWires={hasWires} onChange={(next) => savedLabels.set(next)} /> : null}
+          {stage && hasWires ? <FlowToggle on={flowShown} onChange={(next) => savedFlow.set(next)} /> : null}
+          <span className="toolbar-slot" ref={setToolbarSlot} />
           <span className="hint" id="stage-hint" title={keyHint(hasWires)}>
             드래그 회전 · 스크롤 확대 · 키보드
           </span>
@@ -284,18 +284,18 @@ export function Lab({ children }: { children: ReactNode }) {
       <Workbench
         key={lesson.id}
         lesson={lesson}
-        kicker={kicker}
-        heading={heading}
+        unitName={unitName}
+        numberedTitle={numberedTitle}
         view={view}
         stage={stage}
         stageFailed={stageFailed}
-        overlay={overlay}
-        tools={tools}
-        labels={labels}
-        flow={flow}
+        overlayHost={overlayHost}
+        toolbarSlot={toolbarSlot}
+        labelMode={labelMode}
+        flowShown={flowShown}
         pins={pins}
-        open={layout.panel}
-        onStarted={markDone}
+        panelOpen={layout.panel}
+        onStarted={markStarted}
       />
       {children}
     </div>

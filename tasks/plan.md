@@ -39,9 +39,11 @@ const TURNS = 24; // 살펴보는 방향의 수 (한 바퀴를 고르게 나눠�
 ```
 
 ```ts
-const READS_AS_NEIGHBOURS_LABEL_WITHIN_PX = 28;
+const NEIGHBOUR_CLEARANCE_PX = 28;
 const DIRECTIONS_PER_TURN = 24;
 ```
+
+이름은 뜻을 담는 가장 짧은 말로 짓습니다. 코드와 테스트가 이미 쓰는 낱말을 따르고, 한 가지를 한 이름으로만 부릅니다. 주석의 문장을 통째로 이름에 옮기지 않습니다.
 
 울타리
 

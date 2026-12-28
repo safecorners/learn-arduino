@@ -6,12 +6,15 @@ import type { Stage, StageView } from '../scene/stage';
 export type Value = number | boolean | string;
 export type Values = Record<string, Value>;
 
+export type PartId = string;
+export type LayoutPartName = string;
+
 interface ParamBase {
   key: string;
   label: string;
   view?: CircuitView;
-  on?: string;
-  pair?: string | readonly string[];
+  on?: PartId;
+  pair?: PartId | readonly PartId[];
 }
 
 export interface RangeParam extends ParamBase {
@@ -65,12 +68,12 @@ export type IconName =
   | 'wire';
 
 export interface PartInfo {
-  id: string;
+  id: PartId;
   name: string;
   icon: IconName;
   about?: string;
   detail?: string;
-  onBoard?: string[];
+  onBoard?: LayoutPartName[];
   noDot?: boolean;
   dotShift?: { x: number; z: number };
   yields?: boolean;
@@ -80,11 +83,11 @@ export interface PartInfo {
 export interface PartArea {
   name: string;
   about: string;
-  onBoard: string[];
+  onBoard: LayoutPartName[];
 }
 
 export interface Rig {
-  parts?: Record<string, THREE.Object3D>;
+  parts?: Record<PartId, THREE.Object3D>;
   wireAnchors?: THREE.Vector3[];
   wires?: THREE.Object3D[];
   wirePaths?: THREE.Curve<THREE.Vector3>[];
@@ -103,7 +106,7 @@ export interface WireInfo {
   color: string;
   colorName: string;
   note: string;
-  part?: string;
+  part?: PartId;
 }
 
 export interface Wiring {
@@ -175,6 +178,6 @@ export function defaults(lesson: Lesson): Values {
   return Object.fromEntries(lesson.params.map((p) => [p.key, p.value]));
 }
 
-export function isVisible(param: Param, view?: CircuitView): boolean {
-  return !param.view || param.view === view;
+export function isVisible(param: Param, currentView?: CircuitView): boolean {
+  return !param.view || param.view === currentView;
 }

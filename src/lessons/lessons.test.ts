@@ -14,12 +14,12 @@ import { sketchLines, sketchSource, templateValues } from '@/lib/sketch';
 import type { Stage } from '@/scene/stage';
 import layout from '@/scene/uno-layout.json';
 import { lessons, locate, unitLabel, units } from './index';
-import { defaults, isCircuitLesson, isVisible, type Check, type CircuitLesson, type Lesson, type SceneLesson } from './types';
+import { defaults, isCircuitLesson, isVisible, type Check, type CircuitLesson, type Lesson, type PartId, type SceneLesson } from './types';
 
 const FIXTURES = fileURLToPath(new URL('./__fixtures__/sketches/', import.meta.url));
 const fixture = (file: string) => readFileSync(FIXTURES + file, 'utf8').replace(/\n$/, '');
 
-const DOCS = fileURLToPath(new URL('../../docs/10days-arduino/', import.meta.url));
+const SOURCE_DOCS = fileURLToPath(new URL('../../docs/10days-arduino/', import.meta.url));
 
 interface SourceStep {
   id: string;
@@ -32,17 +32,17 @@ interface SourceDay {
   title: string;
   subtitle: string;
   steps: SourceStep[];
-  sketches: Map<string, string>;
+  sketchByFile: Map<string, string>;
 }
 
 function sourceDay(day: number): SourceDay {
-  const text = readFileSync(`${DOCS}day-${String(day).padStart(2, '0')}.mdx`, 'utf8');
+  const text = readFileSync(`${SOURCE_DOCS}day-${String(day).padStart(2, '0')}.mdx`, 'utf8');
   const meta = /^export const lesson = (\{[\s\S]*?\n\});?\s*$/m.exec(text);
   if (!meta) throw new Error(`${day}일차 문서에서 단계 목록을 찾지 못했어요.`);
   const samples = text.matchAll(/<CodeSample filename="([a-z0-9_]+\.ino)">\s*```cpp\n([\s\S]*?)\n```\s*<\/CodeSample>/g);
   return {
-    ...(JSON.parse(meta[1]) as Omit<SourceDay, 'sketches'>),
-    sketches: new Map([...samples].map(([, file, code]) => [file, code])),
+    ...(JSON.parse(meta[1]) as Omit<SourceDay, 'sketchByFile'>),
+    sketchByFile: new Map([...samples].map(([, file, code]) => [file, code])),
   };
 }
 
@@ -109,7 +109,7 @@ describe('수업 목록', () => {
     expect(lessons.filter((lesson) => lesson.finish).map((lesson) => lesson.id)).toEqual(['board']);
   });
 
-  it('"보드 알아보기"의 스케치는 setup()에서 L LED를 켜기만 하고, 원본이 없어요', () => {
+  it('"보드 알아보기"의 스케치는 setup()에서 L LED를 켜기만 하고 loop()에는 주석만 있어요. 원본이 없어요', () => {
     const board = lessons[0];
     const [setup, loop] = sketchSource(board, {}).split('void loop()');
     expect(setup).toMatch(/void setup\(\) \{\n  pinMode\(LED_BUILTIN, OUTPUT\);\n  digitalWrite\(LED_BUILTIN, HIGH\);\n\}/);
@@ -203,7 +203,7 @@ describe('원본 수업 문서 (docs/10days-arduino)', () => {
   const ported = lessons.filter((lesson) => lesson.source);
   const days = units.filter((unit) => unit.day !== undefined);
   const stepOf = ({ source }: Lesson) => sourceDay(source!.day).steps.find((step) => step.id === source!.step);
-  const alone = ({ source }: Lesson) =>
+  const isOnlyLessonOfStep = ({ source }: Lesson) =>
     ported.filter((other) => other.source!.day === source!.day && other.source!.step === source!.step).length === 1;
 
   it.each(days.map((unit) => [unit.id, unit] as const))('%s: 묶음의 제목과 설명이 문서와 같아요', (_id, unit) => {
@@ -216,14 +216,14 @@ describe('원본 수업 문서 (docs/10days-arduino)', () => {
     expect(stepOf(lesson), `${lesson.source!.day}일차 ${lesson.source!.step}`).toBeDefined();
   });
 
-  it.each(each(ported.filter(alone)))('%s: 제목, 꼬리표, 확인 항목이 그 단계와 같아요', (_id, lesson) => {
+  it.each(each(ported.filter(isOnlyLessonOfStep)))('%s: 제목, 꼬리표, 확인 항목이 그 단계와 같아요', (_id, lesson) => {
     const { title, tag, checks } = stepOf(lesson)!;
     expect({ title: lesson.title, tag: lesson.tag, checks: lesson.checks }).toEqual({ title, tag, checks });
   });
 
   it.each(each(ported.filter((lesson) => lesson.source!.file)))('%s: 비교용 스케치가 문서에 실린 스케치와 같아요', (_id, lesson) => {
     const { day, file } = lesson.source!;
-    expect(fixture(file!)).toBe(sourceDay(day).sketches.get(file!));
+    expect(fixture(file!)).toBe(sourceDay(day).sketchByFile.get(file!));
   });
 });
 
@@ -302,7 +302,7 @@ describe('부품 카드와 값의 자리', () => {
     }
   });
 
-  it.each(screens)('%s (%s): 카드의 이름과 한 줄 설명은 글자 그대로 보여 줄 수 있어요', (_id, _view, lesson, view) => {
+  it.each(screens)('%s (%s): 카드의 이름과 한 줄 설명은 글자 그대로 보여 줄 수 있고(코드 표시 `가 없어요), 카드의 글에 상표가 없어요', (_id, _view, lesson, view) => {
     for (const part of partsOf(lesson, view)) {
       expect(part.name.length, part.id).toBeGreaterThan(0);
       expect(part.name.length, part.id).toBeLessThanOrEqual(14);
@@ -385,20 +385,20 @@ describe('실행', () => {
     for (const { name } of run(lesson, 5_000).pins) expect(used, name).toContain(name);
   });
 
-  it('board: 실행하면 L LED(13번 핀)를 한 번 켜고, 강조하는 줄이 모두 스케치에 있어요', () => {
+  it('board: 실행할 때마다 L LED(13번 핀)를 한 번 켜고, 켠 줄을 잠깐 강조한 뒤 loop()로 넘어가요. 강조하는 줄은 모두 스케치에 있어요', () => {
     const board = lessons[0] as SceneLesson;
     const rig = board.mount({ stage: {} as Stage, values: {} });
     const rec = recordIO();
-    for (const times of [1, 2]) {
+    for (const runCount of [1, 2]) {
       rig.start(rec.io);
       for (let t = 0; t < 500; t += 16) rig.update(t, 16);
       expect(rec.lines.at(-1)!.snippet).toBe('digitalWrite(LED_BUILTIN, HIGH)');
       for (let t = 500; t < 5_000; t += 16) rig.update(t, 16);
       rig.stop();
-      expect(rec.pins).toEqual(Array(times).fill({ name: 'D13', level: 1 }));
-      expect(rec.logs).toEqual(Array(times).fill('LED_BUILTIN(13) → HIGH'));
+      expect(rec.pins).toEqual(Array(runCount).fill({ name: 'D13', level: 1 }));
+      expect(rec.logs).toEqual(Array(runCount).fill('LED_BUILTIN(13) → HIGH'));
       expect(rec.lines.map((line) => line.snippet)).toEqual(
-        Array(times).fill(['digitalWrite(LED_BUILTIN, HIGH)', 'void loop()']).flat(),
+        Array(runCount).fill(['digitalWrite(LED_BUILTIN, HIGH)', 'void loop()']).flat(),
       );
     }
     const lines = sketchLines(board, {});
@@ -416,7 +416,7 @@ describe('실행', () => {
   });
 });
 
-const PAIRS: Record<string, Record<string, string[]>> = {
+const EXPECTED_PAIRS: Record<string, Record<PartId, string[]>> = {
   meet: { 'board-led': ['interval'] },
   blink: { 'board-led': ['onMs', 'offMs'], led: ['onMs', 'offMs'] },
 };
@@ -443,7 +443,7 @@ describe('부품과 짝인 스케치 값', () => {
 
   it('짝인 값은 보기마다 그 부품의 조작 카드 한 곳에만 놓여요', () => {
     for (const lesson of lessons) {
-      const wanted = PAIRS[lesson.id] ?? {};
+      const wanted = EXPECTED_PAIRS[lesson.id] ?? {};
       for (const view of viewsFor(lesson)) {
         const ids = idsOf(lesson, view);
         const placed = routeParams(lesson, view, ids);
@@ -461,7 +461,7 @@ describe('부품과 짝인 스케치 값', () => {
   });
 
   it('표에 적은 부품은 모두 어느 보기에서든 쓰여요', () => {
-    for (const [id, parts] of Object.entries(PAIRS)) {
+    for (const [id, parts] of Object.entries(EXPECTED_PAIRS)) {
       const lesson = lessons.find((one) => one.id === id);
       expect(lesson, id).toBeDefined();
       const everywhere = new Set(viewsFor(lesson!).flatMap((view) => idsOf(lesson!, view)));

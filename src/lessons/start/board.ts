@@ -1,7 +1,7 @@
 import { BOARD_PARTS } from '../board-parts';
 import type { SceneLesson, SimIO } from '../types';
 
-const SETUP_SHOWN = 1000;
+const SETUP_LINE_HOLD_MS = 1000;
 
 export const board: SceneLesson = {
   id: 'board',
@@ -47,27 +47,27 @@ void loop() {
 }`,
 
   mount() {
-    let io: SimIO | null = null;
-    let shown = 0;
+    let ioUntilLoop: SimIO | null = null;
+    let setupLineShownMs = 0;
 
     return {
       setValues() {},
       start(sim) {
-        io = sim;
-        shown = 0;
+        ioUntilLoop = sim;
+        setupLineShownMs = 0;
         sim.pin('D13', 1);
         sim.log('LED_BUILTIN(13) → HIGH');
         sim.highlight('digitalWrite(LED_BUILTIN, HIGH)');
       },
       update(_now, dt) {
-        if (!io) return;
-        shown += dt;
-        if (shown < SETUP_SHOWN) return;
-        io.highlight('void loop()');
-        io = null;
+        if (!ioUntilLoop) return;
+        setupLineShownMs += dt;
+        if (setupLineShownMs < SETUP_LINE_HOLD_MS) return;
+        ioUntilLoop.highlight('void loop()');
+        ioUntilLoop = null;
       },
       stop() {
-        io = null;
+        ioUntilLoop = null;
       },
       dispose() {},
     };

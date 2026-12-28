@@ -1,4 +1,4 @@
-import type { IconName, PartInfo } from './types';
+import type { IconName, LayoutPartName, PartInfo } from './types';
 
 export const BOARD: PartInfo = {
   id: 'board',
@@ -92,7 +92,7 @@ export interface SmallPart {
   icon: IconName;
   about: string;
   detail?: string;
-  onBoard: readonly string[];
+  onBoard: readonly LayoutPartName[];
   tiny?: boolean;
 }
 
@@ -262,7 +262,7 @@ export interface BoardNote {
   detail?: string;
 }
 
-const NOTES = new Map<string, BoardNote>();
+const NOTES = new Map<LayoutPartName, BoardNote>();
 for (const part of Object.values<PartInfo>(BOARD_PARTS)) {
   for (const spot of part.areas ?? [part]) {
     for (const layoutName of spot.onBoard ?? []) {
@@ -274,11 +274,11 @@ for (const { name, icon, about, detail, onBoard } of BOARD_SMALL) {
   for (const layoutName of onBoard) NOTES.set(layoutName, { name, icon, about, ...(detail && { detail }) });
 }
 
-export function boardNote(layoutName: string): BoardNote | null {
+export function boardNote(layoutName: LayoutPartName): BoardNote | null {
   return NOTES.get(layoutName) ?? null;
 }
 
-export function boardTip(layoutName: string): { name: string; about: string } | null {
+export function boardTip(layoutName: LayoutPartName): { name: string; about: string } | null {
   const note = boardNote(layoutName);
   return note && { name: note.name, about: note.about };
 }

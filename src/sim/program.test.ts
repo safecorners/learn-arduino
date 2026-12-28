@@ -19,8 +19,8 @@ function run(def: ProgramDef, values: Values = {}, clock = new SimClock()) {
   const program = createProgram(host, def);
   const rec = recorder();
   program.start!(rec.io);
-  const advance = (ms: number, frame = 16) => {
-    for (let left = ms; left > 0; left -= frame) program.update!(0, Math.min(frame, left));
+  const advance = (ms: number, frameMs = 16) => {
+    for (let left = ms; left > 0; left -= frameMs) program.update!(0, Math.min(frameMs, left));
   };
   return { host, program, advance, ...rec };
 }
@@ -72,7 +72,7 @@ describe('createProgram', () => {
     expect(calls).toEqual(['setup', 'loop', 'loop', 'loop']);
   });
 
-  it('기다리지 않는 loop()도 시간이 흘러요', () => {
+  it('기다리지 않는 loop()도 한 바퀴에 1ms씩 시간이 흘러요', () => {
     let passes = 0;
     let last = 0;
     const clock = new SimClock();
@@ -89,7 +89,7 @@ describe('createProgram', () => {
     expect(last).toBeGreaterThanOrEqual(150);
   });
 
-  it('delay(0)만 되풀이해도 멈추지 않아요', () => {
+  it('delay(0)만 되풀이해도 화면이 멈추지 않아요', () => {
     let passes = 0;
     const sim = run({
       *loop(a) {
@@ -102,7 +102,7 @@ describe('createProgram', () => {
     expect(Number.isFinite(passes)).toBe(true);
   });
 
-  it('실행 중에 바꾼 값은 다음에 읽을 때 쓰여요', () => {
+  it('실행 중에 바꾼 값은 이미 시작한 기다림이 끝나고 다음에 읽을 때부터 쓰여요', () => {
     const at: number[] = [];
     const clock = new SimClock();
     const def: ProgramDef = {
@@ -134,7 +134,7 @@ describe('createProgram', () => {
     expect(sim.lines).toEqual(['pinMode(#0', 'digitalWrite(LED, HIGH)#0', 'delay(#0', 'digitalWrite(LED, LOW)#0', 'delay(#1']);
   });
 
-  it('짧은 delay에서는 줄을 보여 주는 시간도 줄어요', () => {
+  it('짧은 delay에서는 보여 줄 줄들이 그 시간을 똑같이 나눠 써요 (60ms에 두 줄이면 30ms씩)', () => {
     const sim = run({
       *loop(a) {
         a.line('one');
@@ -182,7 +182,7 @@ describe('createProgram', () => {
     expect(sim.logs).toEqual(['t=0', 't=100', 't=200']);
   });
 
-  it('멈춘 뒤 다시 시작하면 처음부터 실행해요', () => {
+  it('멈춘 동안에는 아무 일도 없고, 다시 시작하면 처음부터 실행해요', () => {
     const at: number[] = [];
     const clock = new SimClock();
     const def: ProgramDef = {

@@ -46,7 +46,8 @@ export const circuit = circuitLesson({
         board.setPower(power);
         wire('lamp.r').setPlugged(values.cut !== 'vcc');
         wire('lamp.gnd').setPlugged(values.cut !== 'gnd');
-        devices.lamp.r.set(power && values.cut === 'none');
+        const currentFlows = power && values.cut === 'none';
+        devices.lamp.r.set(currentFlows);
       },
     };
   },

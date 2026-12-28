@@ -21,12 +21,12 @@ interface Host {
   readonly clock: SimClock;
 }
 
-interface Shown {
+interface CodeLine {
   snippet: string;
   nth: number;
 }
 
-const LINE_MS = 120;
+const MAX_LINE_SHOWN_MS = 120;
 const LOOP_MS = 1;
 const MAX_STEPS = 5000;
 
@@ -37,12 +37,13 @@ export function createProgram(host: Host, def: ProgramDef): Behaviour {
   let inSetup = true;
   let steps: Steps | null = null;
   let passStart = 0;
-  let pending: Shown[] = [];
-  let shows: (Shown & { at: number })[] = [];
-  function show(line: Shown, at: number): void {
-    let i = shows.length;
-    while (i > 0 && shows[i - 1].at > at) i--;
-    shows.splice(i, 0, { ...line, at });
+  let unscheduledLines: CodeLine[] = [];
+  let scheduledLines: (CodeLine & { at: number })[] = [];
+
+  function scheduleLine(line: CodeLine, at: number): void {
+    let i = scheduledLines.length;
+    while (i > 0 && scheduledLines[i - 1].at > at) i--;
+    scheduledLines.splice(i, 0, { ...line, at });
   }
 
   const api: Arduino = {
@@ -50,15 +51,15 @@ export function createProgram(host: Host, def: ProgramDef): Behaviour {
       return host.values;
     },
     line(snippet, nth = 0) {
-      pending.push({ snippet, nth });
+      unscheduledLines.push({ snippet, nth });
     },
     *delay(ms, snippet, nth = 0) {
       const wait = Math.max(0, ms);
-      const items = pending;
-      pending = [];
-      if (snippet) items.push({ snippet, nth });
-      const slot = Math.min(LINE_MS, wait / Math.max(1, items.length));
-      items.forEach((item, i) => show(item, clock.now + i * slot));
+      const lines = unscheduledLines;
+      unscheduledLines = [];
+      if (snippet) lines.push({ snippet, nth });
+      const msPerLine = Math.min(MAX_LINE_SHOWN_MS, wait / Math.max(1, lines.length));
+      lines.forEach((line, i) => scheduleLine(line, clock.now + i * msPerLine));
       yield wait;
     },
     log(text) {
@@ -71,11 +72,12 @@ export function createProgram(host: Host, def: ProgramDef): Behaviour {
       inSetup = false;
       return;
     }
-    if (clock.now > passStart) return;
+    const passTookTime = clock.now > passStart;
+    if (passTookTime) return;
     wake = clock.now + LOOP_MS;
-    const last = pending.at(-1);
-    pending = [];
-    if (last) show(last, clock.now);
+    const lastLine = unscheduledLines.at(-1);
+    unscheduledLines = [];
+    if (lastLine) scheduleLine(lastLine, clock.now);
   }
 
   function step(): void {
@@ -101,30 +103,30 @@ export function createProgram(host: Host, def: ProgramDef): Behaviour {
       wake = passStart = 0;
       inSetup = true;
       steps = null;
-      pending = [];
-      shows = [];
+      unscheduledLines = [];
+      scheduledLines = [];
     },
     update(_now, dt) {
       if (!io) return;
       clock.frame += dt;
-      const frame = clock.frame;
-      for (let n = 0; wake <= frame; n++) {
+      const frameTime = clock.frame;
+      for (let n = 0; wake <= frameTime; n++) {
         if (n >= MAX_STEPS) {
-          wake = frame;
+          wake = frameTime;
           break;
         }
         clock.now = wake;
         step();
       }
-      let shown: Shown | null = null;
-      while (shows.length && shows[0].at <= frame) shown = shows.shift()!;
-      if (shown) io.highlight(shown.snippet, shown.nth);
+      let latestDue: CodeLine | null = null;
+      while (scheduledLines.length && scheduledLines[0].at <= frameTime) latestDue = scheduledLines.shift()!;
+      if (latestDue) io.highlight(latestDue.snippet, latestDue.nth);
     },
     stop() {
       io = null;
       steps = null;
-      pending = [];
-      shows = [];
+      unscheduledLines = [];
+      scheduledLines = [];
     },
   };
 }

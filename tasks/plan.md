@@ -1,41 +1,77 @@
-# 구현 계획: fix-meet-blink-drift (`meet`의 깜빡임이 밀리는 문제)
+# 구현 계획: remove-comments (코드에서 주석을 없애고 이름과 구조로 옮기기)
 
-Source spec: SPEC-fix-meet-blink-drift.md (2026-12-23)
+Source spec: SPEC-remove-comments.md (2026-12-28)
 
-브랜치 `claude/charming-elion-c80624`는 `main`의 `5abdbdb` 위에 있습니다(`6cbd540`에서 시작했고, 구현하는 사이 main에 들어온 스킬 커밋으로 빨리 감음). 할 일과 확인 칸은 `tasks/todo.md`에 있습니다.
+브랜치 `refactor/remove-comments`는 `main`의 `8210e40` 위에 있습니다. 할 일과 확인 칸은 `tasks/todo.md`에 있습니다.
 
 ## 코드에서 확인한 것
 
-- **프레임 한 번** (`src/scene/stage.ts`의 `Stage.frame()`): `dt = Math.min(now - this.last, 100)`, `onTick(now, dt)` → `Runner.tick()` → `rig.update(now, dt)`. `now`는 화면이 주는 시각 그대로이고, `dt`만 100ms에서 잘립니다.
-- **`createProgram()`** (`src/sim/program.ts`): `update(_now, dt)`가 `clock.frame += dt`로 스케치의 시간을 모으고, 다음에 깨어날 때를 `wake = clock.now + wait`로 스케치의 시각에서 잽니다. 한 프레임에 깨어날 때가 여럿이면 차례로 모두 실행합니다. `start()`가 시계를 되돌립니다(`clock.reset()`).
-- **실행 줄** (`a.delay(ms, snippet, nth)`): 방금 실행한 줄들과 `delay` 줄에 `Math.min(120, 기다리는 시간 / 줄 수)`씩 줍니다. 줄이 둘이면 `Math.min(120, interval / 2)`로, `meet`이 손으로 적은 식과 같습니다.
-- **받는 것** (`createProgram(host, def)`의 `host`): `values`와 `clock`만 읽습니다. 회로 수업은 `createRuntime()`이 `SimClock`을 만들어 넘기고, `meet`은 `mount()`가 만들어 넘깁니다.
-- **핀** (`src/components/Workbench.tsx`의 `io.pin`): `D13`이면 보드의 L LED를 켜고 끕니다. 멈추면 `Runner`의 `onState('idle')`에서 핀 표시를 비우고 L LED를 끕니다. 수업이 멈출 때 LOW를 내보내지 않아도 됩니다(전과 같음).
-- **`Timeline`** (`src/sim/timeline.ts`): `src`에서 쓰는 곳이 `meet.ts` 하나입니다(`grep`). 태그 `all-lessons-2026-12-11`에서는 `meet.ts`와 `extra/knob.ts`가 썼습니다.
+- 주석 묶음 1,371곳, 2,001줄. 폴더별 줄 수: `scene` 448, `lib` 411, `components/stage` 264, `circuit` 190, `lessons` 181, `components` 171, `app` 135(거의 `globals.css`), 확인 스킬 131, `sim` 46, `scripts` 20.
+- 컴파일러에게 하는 말(`@ts-expect-error`, `eslint-disable`, `/// <reference`)은 범위 안에 없습니다.
+- TypeScript 7에는 JS에서 부르는 컴파일러 API가 없습니다. 주석 자리는 vite의 `parseSync`(oxc)에서 얻습니다. vitest가 vite 위에서 돌기 때문에 테스트가 도는 곳에는 늘 있습니다.
+- 셰이더(`src/scene/outlinePass.ts`, `src/scene/flow.ts`)와 스케치 템플릿의 `//`는 문자열 안에 있어서 파서가 주석으로 보지 않습니다.
 
 ## 설계 결정
 
-- **`meet`의 동작을 `createProgram()`으로 옮겨 씁니다.** `phaseEnd += interval`은 고르지 않습니다. 까닭은 스펙의 "고친 방법과 고른 까닭"에 있습니다(탭이 가려졌다 돌아올 때 프레임마다 깜빡이는 문제가 새로 생김, 시간을 재는 코드를 한 곳에).
-- **수업은 `SceneLesson` 그대로입니다.** `mount()`가 `SimClock`과 지금 값을 읽는 객체를 `createProgram()`에 넘기고, 돌려받은 동작의 `start` · `update` · `stop`을 부릅니다.
-- **핀은 수업이 직접 내보냅니다**(`io.pin('D13', …)`). `createProgram()`의 `a`에는 핀이 없습니다(회로 수업은 장치가 내보냄). 차례는 전처럼 핀 → 실행 기록입니다.
-- **`setup()`은 옮겨 적지 않습니다.** `pinMode` 줄을 `a.line()`으로 알리면 실행을 시작할 때 그 줄이 강조돼 화면이 달라집니다(스펙의 "정해야 할 것" 1번).
-- **`Timeline`을 지웁니다.** 쓰는 곳이 없어집니다.
+- **걷어내기와 이름 바꾸기를 따로 커밋합니다.** 걷어내기는 프로그램이 같다는 것을 기계로 견줄 수 있고, 이름 바꾸기는 테스트와 화면으로 확인합니다.
+- **주석 검사는 테스트입니다.** `npm run check`의 순서(타입 검사 → 테스트 → 빌드)가 그대로입니다.
+- **이름은 그 이름을 온전히 가진 폴더만 바꿉니다.** 선언과 쓰는 곳이 모두 한 폴더 안에 있을 때만 바꿉니다. 다른 폴더가 쓰는 export와 수업 · 회로 선언의 필드는 그대로 둡니다(되살릴 수업이 그 이름으로 적혀 있음).
+- **셰이더 안의 주석도 지웁니다.** 문자열이지만 GPU가 읽는 코드입니다. 화면은 브라우저로 확인합니다.
+
+## 2단계 작업 방법
+
+폴더 하나를 맡으면, 그 폴더에서 걷어낸 주석을 `git show <걷어내기 커밋> -- <폴더>`로 하나씩 봅니다. 주석마다 아래 가운데 하나를 고릅니다.
+
+| 주석이 하던 일 | 할 일 |
+|---|---|
+| 코드가 이미 말하는 것을 다시 말함 | 아무것도 하지 않음 |
+| 이름에 없는 뜻, 단위, 역할을 적음 | 이름을 바꿈. 단위는 이름 끝에(`Px`, `Mm`, `Ms`, `Deg`, `Rad`) |
+| 숫자나 문자열이 무엇인지 적음 | 이름 있는 상수로 뽑음 |
+| 긴 함수의 한 토막에 제목을 붙임 | 그 토막이 혼자 설 수 있을 때만 함수로 뽑음. 받는 것이 셋을 넘거나 바깥 변수를 고치면 그대로 둠 |
+| 테스트가 보는 경우를 적음 | `describe` · `it`의 제목에 담음(한국어 해요체) |
+| 까닭, 제약, 다른 파일과 맞춰야 하는 값을 적음 | 폴더 안에서 값을 하나에서 끌어오게 하거나 타입으로 막을 수 있으면 그렇게 함. 아니면 그대로 두고 보고에 적음 |
+
+예 (`src/lib/callouts.ts`)
+
+```ts
+const HUG = 28; // 이만큼 안에 다른 부품이 있으면 그 부품에 붙은 이름표처럼 보여요 (px)
+const TURNS = 24; // 살펴보는 방향의 수 (한 바퀴를 고르게 나눠요)
+```
+
+```ts
+const READS_AS_NEIGHBOURS_LABEL_WITHIN_PX = 28;
+const DIRECTIONS_PER_TURN = 24;
+```
+
+울타리
+
+- 주석을 새로 쓰지 않습니다. 동작을 바꾸지 않습니다. 새 층(부르는 곳이 하나뿐인 감싸개, 새 파일, 새 타입 계층)을 만들지 않습니다.
+- 맡은 폴더 밖의 파일을 고치지 않습니다. 다른 폴더가 쓰는 export, `src/lessons/types.ts`와 `src/circuit/types.ts`의 필드 이름은 바꾸지 않습니다. 정말 읽히지 않는 것은 보고에 "바꾸자는 이름"으로 적습니다.
+- 문자열 안의 것은 건드리지 않습니다: 화면의 글, 스케치 템플릿, 수업 id, 주소, localStorage 키, CSS 클래스 · id · `data-*`, DOM id. 예외는 테스트 제목과 셰이더 안의 주석 줄입니다.
+- 이름은 영어, 테스트 제목은 한국어 해요체입니다. 뜻을 더하지 못하는 이름 바꾸기는 하지 않습니다.
+
+확인 (폴더마다, 커밋하기 전)
+
+- `node scripts/comments.mjs`가 0으로 끝남
+- `npx tsc --noEmit --incremental false`가 0으로 끝남
+- `npx vitest run`이 모두 통과
+- 값 견주기(문자열, 숫자, 템플릿, JSX 글자가 걷어내기 커밋과 같은지)에서 달라진 값마다 까닭을 댈 수 있음
 
 ## 작업 순서
 
-1. 재현을 실패하는 테스트로 쓰기, 바뀌면 안 되는 것을 붙잡는 테스트 쓰기 (`day1.test.ts`)
-2. 고치기 전 화면의 박자를 브라우저로 재 두기
-3. `meet.ts`를 `createProgram()`으로 옮기기, `timeline.ts` 지우기
-4. `npm run check`, 전수 탐색(`verify-sketch-timing`), `KNOWN`과 스킬 문서에서 `meet` 지우기
-5. 브라우저로 `/lessons/meet` 확인, `run-sketch` 여정에 `meet`의 박자 더하기
-6. 문서(`README.md`, `docs/TASKS.md`), 커밋
+1. 기준선: `npm run check`, 빌드 산출물의 해시, 파일마다의 지문
+2. 걷어내기: `scripts/comments.mjs`와 테스트, `--strip`, 지문과 빌드 견주기, 커밋
+3. 2단계를 폴더 하나로 먼저 해 보고 방법을 고침
+4. 나머지 폴더를 나눠서 함. 폴더마다 따로 확인하고 커밋
+5. 합친 뒤 `npm run check`, 값 견주기, 브라우저 여정
+6. 문서(`AGENTS.md`, `README.md`, `docs/TASKS.md`), 커밋
 
 ## 위험과 대응
 
 | 위험 | 대응 |
 |---|---|
-| 옮겨 쓰면서 실행 줄의 차례나 머무는 시간이 달라짐 | 고치기 전 코드에서 통과하는 테스트로 붙잡아 둠(줄과 차례). 브라우저에서 실행 줄을 봄 |
-| 실행 기록의 글이나 차례가 달라짐 | 테스트가 글을 그대로 견줌 |
-| 다시 실행했을 때 앞선 실행의 시간이 남음 | `createProgram()`의 `start()`가 시계를 되돌림. 테스트와 전수 탐색의 "멈췄다 다시 실행"이 봄 |
-| 스케치 글자가 달라짐 | 코드 템플릿은 건드리지 않음. 원본 일치 테스트가 봄 |
-| `Timeline`을 지워 다른 곳이 깨짐 | `grep`으로 쓰는 곳이 없는 것을 확인, 타입 검사와 빌드 |
+| 걷어내기가 스케치나 문자열을 건드림 | 파서가 준 주석 자리만 지움. 파일마다 문법 트리와 옮겨진 JS를 견줌. 원본 일치 테스트 |
+| 이름을 바꾸다 놓친 곳 | TypeScript strict의 타입 검사. 문자열로 가리키는 이름은 울타리로 막음 |
+| 이름 바꾸기에 섞인 동작 변경 | 값 견주기, 테스트, 브라우저 여정 |
+| 셰이더가 컴파일되지 않음 | 브라우저 여정(3D 화면, 윤곽선, 흐름 구슬) |
+| 여러 작업이 같은 파일을 고침 | 폴더마다 worktree와 브랜치를 따로 씀. 폴더가 겹치지 않음 |

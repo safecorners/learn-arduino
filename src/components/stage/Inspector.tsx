@@ -14,11 +14,11 @@ interface InspectorProps {
   params: readonly Param[];
   values: Values;
   wires: readonly WireInfo[];
-  focusKey?: string;
-  nonce?: number;
+  focusParamKey?: string;
+  refocusNonce?: number;
   running: boolean | null;
   isNote?: boolean;
-  ends?: WireInfo;
+  noteWire?: WireInfo;
   children?: ReactNode;
   ref?: Ref<HTMLElement>;
   onChange(key: string, value: Value): void;
@@ -36,10 +36,10 @@ function WireRow({ wire, onPoint }: { wire: WireInfo; onPoint: InspectorProps['o
     pointing.current = on;
     onPoint(on ? wire : null);
   };
-  const forget = useEffectEvent(() => {
+  const stopPointing = useEffectEvent(() => {
     if (pointing.current) point(false);
   });
-  useEffect(() => () => forget(), []);
+  useEffect(() => () => stopPointing(), []);
 
   return (
     <li
@@ -66,11 +66,11 @@ export function Inspector({
   params,
   values,
   wires,
-  focusKey,
-  nonce,
+  focusParamKey,
+  refocusNonce,
   running,
   isNote = false,
-  ends,
+  noteWire,
   children,
   ref,
   onChange,
@@ -84,10 +84,10 @@ export function Inspector({
   const body = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (focusKey) revealParam(body.current, focusKey);
+    if (focusParamKey) revealParam(body.current, focusParamKey);
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     body.current?.closest('.inspector')?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
-  }, [focusKey, nonce]);
+  }, [focusParamKey, refocusNonce]);
 
   return (
     <section
@@ -108,11 +108,11 @@ export function Inspector({
         </button>
       </header>
       <div className="inspector-body" ref={body}>
-        {ends ? (
-          <p className="wire-told" style={wireColor(ends.color)}>
-            <span className="wire-pin">{pinLabel(ends.pin)}</span>
+        {noteWire ? (
+          <p className="wire-told" style={wireColor(noteWire.color)}>
+            <span className="wire-pin">{pinLabel(noteWire.pin)}</span>
             <span className="wire-line" aria-hidden="true" />
-            <b>{ends.to}</b>
+            <b>{noteWire.to}</b>
           </p>
         ) : null}
         {part.about ? <p className="inspector-about">{part.about}</p> : null}

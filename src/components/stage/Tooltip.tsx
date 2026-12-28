@@ -10,10 +10,10 @@ interface TooltipProps {
   host: HTMLElement;
   parts: readonly PartInfo[];
   wires: readonly WireInfo[];
-  inspected: string | null;
+  inspectedId: string | null;
 }
 
-export function Tooltip({ stage, host, parts, wires, inspected }: TooltipProps) {
+export function Tooltip({ stage, host, parts, wires, inspectedId }: TooltipProps) {
   const root = useRef<HTMLDivElement>(null);
   const nameEl = useRef<HTMLElement>(null);
   const aboutEl = useRef<HTMLSpanElement>(null);
@@ -29,7 +29,7 @@ export function Tooltip({ stage, host, parts, wires, inspected }: TooltipProps) 
 
     stage.pointer.onHover = (id, point) => {
       const tip = id ? tipOf(id, parts, wires) : null;
-      if (!tip || (tip.part ?? id) === inspected) {
+      if (!tip || (tip.part ?? id) === inspectedId) {
         hide();
         return;
       }
@@ -50,7 +50,7 @@ export function Tooltip({ stage, host, parts, wires, inspected }: TooltipProps) 
       stage.pointer.onHover = null;
       hide();
     };
-  }, [stage, host, parts, wires, inspected]);
+  }, [stage, host, parts, wires, inspectedId]);
 
   return (
     <div className="part-tip" ref={root} aria-hidden="true">

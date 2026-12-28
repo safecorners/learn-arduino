@@ -18,7 +18,7 @@ export interface Callout {
   text: string;
   icon?: IconName;
   noDot?: boolean;
-  wire?: { color: string; pin: string; object?: THREE.Object3D };
+  wire?: { color: string; pinLabel: string; object?: THREE.Object3D };
   occluder?: THREE.Object3D;
 }
 
@@ -26,14 +26,14 @@ interface CalloutLayerProps {
   stage: Stage;
   host: HTMLElement;
   items: readonly Callout[];
-  labels: boolean;
-  small?: boolean;
+  showCards: boolean;
+  briefCards?: boolean;
   selected: string | null;
-  action: string;
+  actionLabel: string;
   onSelect(id: string): void;
   onHover?(id: string | null): void;
-  tether?: RefObject<HTMLElement | null>;
-  pinned?: { at: THREE.Vector3; outline?: THREE.Box3 };
+  tetherFrom?: RefObject<HTMLElement | null>;
+  noteTarget?: { at: THREE.Vector3; outlineBox?: THREE.Box3 };
   blocked(): Rect[];
   avoid?: readonly THREE.Vector3[];
   shun?: readonly THREE.Box3[];
@@ -45,7 +45,7 @@ interface Nodes {
   line: SVGLineElement | null;
 }
 
-interface Offset {
+interface CardOffset {
   x: number;
   y: number;
   toX: number;
@@ -53,28 +53,28 @@ interface Offset {
 }
 
 const CORNERS = [0, 1, 2, 3, 4, 5, 6, 7];
-const OCCLUDE_MM = 1.5;
+const OWN_SURFACE_TOLERANCE_MM = 1.5;
 
 function isDrawn(object: THREE.Object3D): boolean {
   if (!(object as THREE.Mesh).isMesh) return false;
   for (let at: THREE.Object3D | null = object; at; at = at.parent) if (!at.visible) return false;
   return true;
 }
-const OUTLINE_PX = 4;
+const OUTLINE_GAP_PX = 4;
 const SETTLE_MS = 140;
 
 export function CalloutLayer({
   stage,
   host,
   items,
-  labels,
-  small = false,
+  showCards,
+  briefCards = false,
   selected,
-  action,
+  actionLabel,
   onSelect,
   onHover,
-  tether,
-  pinned,
+  tetherFrom,
+  noteTarget,
   blocked,
   avoid,
   shun,
@@ -82,20 +82,20 @@ export function CalloutLayer({
   const nodes = useRef(new Map<string, Nodes>());
   const tetherLine = useRef<SVGLineElement>(null);
   const outlineShape = useRef<SVGPolygonElement>(null);
-  const [hot, setHot] = useState<string | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
   const hover = (id: string | null) => {
-    setHot(id);
+    setHoveredId(id);
     onHover?.(id);
   };
   const forgetHover = useEffectEvent(() => hover(null));
   useEffect(() => {
-    if (labels) return () => forgetHover();
-  }, [labels]);
-  const live = useRef({ labels, selected, blocked, pinned });
+    if (showCards) return () => forgetHover();
+  }, [showCards]);
+  const live = useRef({ showCards, selected, blocked, noteTarget });
   useEffect(() => {
-    live.current = { labels, selected, blocked, pinned };
+    live.current = { showCards, selected, blocked, noteTarget };
   });
-  const stale = useRef(true);
+  const placementStale = useRef(true);
 
   const node = (id: string): Nodes => {
     let found = nodes.current.get(id);
@@ -104,21 +104,21 @@ export function CalloutLayer({
   };
 
   useEffect(() => {
-    const offsets = new Map<string, Offset>();
+    const cardOffsets = new Map<string, CardOffset>();
     const seen = new Map<string, { x: number; y: number }>();
     const corner = new THREE.Vector3();
     const ray = new THREE.Raycaster();
     const ndc = new THREE.Vector3();
     const toAnchor = new THREE.Vector3();
-    const hidden = new Set<string>();
-    const crowded = new Set<string>();
-    const findHidden = () => {
-      hidden.clear();
+    const hiddenDots = new Set<string>();
+    const crowdedOutCards = new Set<string>();
+    const findHiddenDots = () => {
+      hiddenDots.clear();
       const { width, height } = stage.size;
       for (const item of items) {
         const at = stage.toScreen(item.anchor);
         if (at.x < 0 || at.y < 0 || at.x > width || at.y > height) {
-          hidden.add(item.id);
+          hiddenDots.add(item.id);
           continue;
         }
         if (!item.occluder) continue;
@@ -126,23 +126,23 @@ export function CalloutLayer({
         ray.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), stage.camera);
         const depth = toAnchor.copy(item.anchor).sub(ray.ray.origin).dot(ray.ray.direction);
         const first = ray.intersectObject(item.occluder, true).find((hit) => isDrawn(hit.object));
-        if (first && first.distance < depth - OCCLUDE_MM) hidden.add(item.id);
+        if (first && first.distance < depth - OWN_SURFACE_TOLERANCE_MM) hiddenDots.add(item.id);
       }
     };
     stage.pointer.spotAt = (x, y) =>
       dotUnder(
         items.flatMap(({ id, wire }) => {
           const at = seen.get(id);
-          return at && !hidden.has(id) && (!wire || wire.object?.visible) ? [{ id, ...at }] : [];
+          return at && !hiddenDots.has(id) && (!wire || wire.object?.visible) ? [{ id, ...at }] : [];
         }),
         x,
         y,
       );
     let movedAt = performance.now();
     let settled = false;
-    stale.current = true;
+    placementStale.current = true;
 
-    const shapeOf = (box: THREE.Box3): Point[] =>
+    const screenHullOf = (box: THREE.Box3): Point[] =>
       hullOf(
         CORNERS.map((i) => {
           corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
@@ -150,7 +150,7 @@ export function CalloutLayer({
         }),
       );
 
-    const forgetRest = () => {
+    const forgetRestSpots = () => {
       for (const { card } of nodes.current.values()) {
         if (!card) continue;
         delete card.dataset.restX;
@@ -164,16 +164,16 @@ export function CalloutLayer({
       for (const item of items) {
         const card = nodes.current.get(item.id)?.card;
         const at = seen.get(item.id);
-        if (!card || !at || hidden.has(item.id)) continue;
+        if (!card || !at || hiddenDots.has(item.id)) continue;
         boxes.push({
           id: item.id,
           x: at.x,
           y: at.y,
           width: card.offsetWidth,
           height: card.offsetHeight,
-          body: item.box ? shapeOf(item.box) : undefined,
+          body: item.box ? screenHullOf(item.box) : undefined,
           backdrop: item.backdrop,
-          keepOff: item.keepOff ? shapeOf(item.keepOff) : undefined,
+          keepOff: item.keepOff ? screenHullOf(item.keepOff) : undefined,
           yields: item.yields,
         });
       }
@@ -181,12 +181,12 @@ export function CalloutLayer({
         const p = stage.toScreen(point);
         return { x: p.x - 16, y: p.y - 16, width: 32, height: 32 };
       });
-      const parts = (shun ?? []).map(shapeOf);
-      crowded.clear();
-      for (const { id } of boxes) crowded.add(id);
-      forgetRest();
+      const parts = (shun ?? []).map(screenHullOf);
+      crowdedOutCards.clear();
+      for (const { id } of boxes) crowdedOutCards.add(id);
+      forgetRestSpots();
       for (const spot of showCallouts(boxes, { width, height, margin: 10, blocked: live.current.blocked(), avoid: keepClear, shun: parts })) {
-        crowded.delete(spot.id);
+        crowdedOutCards.delete(spot.id);
         const card = nodes.current.get(spot.id)?.card;
         if (card) {
           card.dataset.restX = spot.x.toFixed(1);
@@ -195,8 +195,8 @@ export function CalloutLayer({
         const at = seen.get(spot.id)!;
         const toX = spot.x - at.x;
         const toY = spot.y - at.y;
-        const now = offsets.get(spot.id);
-        offsets.set(spot.id, now ? { ...now, toX, toY } : { x: toX, y: toY, toX, toY });
+        const current = cardOffsets.get(spot.id);
+        cardOffsets.set(spot.id, current ? { ...current, toX, toY } : { x: toX, y: toY, toX, toY });
       }
       host.dataset.cardsPlaced = String(Number(host.dataset.cardsPlaced ?? 0) + 1);
     };
@@ -211,26 +211,26 @@ export function CalloutLayer({
         seen.set(item.id, p);
       }
       if (moved) {
-        if (settled) forgetRest();
+        if (settled) forgetRestSpots();
         movedAt = now;
         settled = false;
-      } else if ((!settled && now - movedAt > SETTLE_MS) || stale.current) {
+      } else if ((!settled && now - movedAt > SETTLE_MS) || placementStale.current) {
         settled = true;
-        stale.current = false;
-        findHidden();
-        if (live.current.labels) arrange();
+        placementStale.current = false;
+        findHiddenDots();
+        if (live.current.showCards) arrange();
       }
 
-      const { selected: picked, labels: shown } = live.current;
+      const { selected: picked, showCards: cardsShown } = live.current;
       for (const item of items) {
         const at = seen.get(item.id)!;
         const { dot, card, line } = nodes.current.get(item.id) ?? {};
-        const away = hidden.has(item.id) && item.id !== picked;
-        dot?.classList.toggle('is-occluded', away);
-        for (const el of [card, line]) el?.classList.toggle('is-occluded', away || (crowded.has(item.id) && item.id !== picked));
+        const dotHidden = hiddenDots.has(item.id) && item.id !== picked;
+        dot?.classList.toggle('is-occluded', dotHidden);
+        for (const el of [card, line]) el?.classList.toggle('is-occluded', dotHidden || (crowdedOutCards.has(item.id) && item.id !== picked));
         if (dot) dot.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
-        const offset = offsets.get(item.id);
-        if (!card || !line || !offset || !shown) continue;
+        const offset = cardOffsets.get(item.id);
+        if (!card || !line || !offset || !cardsShown) continue;
         offset.x += (offset.toX - offset.x) * 0.3;
         offset.y += (offset.toY - offset.y) * 0.3;
         const x = at.x + offset.x;
@@ -246,33 +246,33 @@ export function CalloutLayer({
         line.classList.add('is-placed');
       }
 
-      const { pinned: pin } = live.current;
-      const around = pin?.outline ? growHull(shapeOf(pin.outline), OUTLINE_PX) : [];
+      const { noteTarget: note } = live.current;
+      const outline = note?.outlineBox ? growHull(screenHullOf(note.outlineBox), OUTLINE_GAP_PX) : [];
       const shape = outlineShape.current;
       if (shape) {
-        shape.style.display = around.length ? '' : 'none';
-        if (around.length) shape.setAttribute('points', around.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '));
+        shape.style.display = outline.length ? '' : 'none';
+        if (outline.length) shape.setAttribute('points', outline.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '));
       }
 
-      const rope = tetherLine.current;
-      if (rope) {
-        const panel = tether?.current;
-        const target = pin ? stage.toScreen(pin.at) : picked ? seen.get(picked) : undefined;
+      const tether = tetherLine.current;
+      if (tether) {
+        const panel = tetherFrom?.current;
+        const target = note ? stage.toScreen(note.at) : picked ? seen.get(picked) : undefined;
         if (panel && target) {
           const from = nearestOnRect(
             { x: panel.offsetLeft, y: panel.offsetTop, width: panel.offsetWidth, height: panel.offsetHeight },
             target.x,
             target.y,
           );
-          const bare = pin || items.find((item) => item.id === picked)?.noDot;
-          const to = around.length ? enterHull(from, target, around) : bare ? beforeDot(from, target) : target;
-          rope.setAttribute('x1', from.x.toFixed(1));
-          rope.setAttribute('y1', from.y.toFixed(1));
-          rope.setAttribute('x2', to.x.toFixed(1));
-          rope.setAttribute('y2', to.y.toFixed(1));
-          rope.style.display = Math.hypot(from.x - target.x, from.y - target.y) > 12 ? '' : 'none';
+          const noDot = note || items.find((item) => item.id === picked)?.noDot;
+          const to = outline.length ? enterHull(from, target, outline) : noDot ? beforeDot(from, target) : target;
+          tether.setAttribute('x1', from.x.toFixed(1));
+          tether.setAttribute('y1', from.y.toFixed(1));
+          tether.setAttribute('x2', to.x.toFixed(1));
+          tether.setAttribute('y2', to.y.toFixed(1));
+          tether.style.display = Math.hypot(from.x - target.x, from.y - target.y) > 12 ? '' : 'none';
         } else {
-          rope.style.display = 'none';
+          tether.style.display = 'none';
         }
       }
     });
@@ -280,15 +280,15 @@ export function CalloutLayer({
       stage.pointer.spotAt = null;
       stop();
     };
-  }, [stage, host, items, tether, avoid, shun]);
+  }, [stage, host, items, tetherFrom, avoid, shun]);
 
   useEffect(() => {
-    stale.current = true;
-  }, [labels, selected, small]);
+    placementStale.current = true;
+  }, [showCards, selected, briefCards]);
   useEffect(() => {
     const main = host.parentElement;
     const observer = new ResizeObserver(() => {
-      stale.current = true;
+      placementStale.current = true;
     });
     observer.observe(host);
     const readout = main?.querySelector('.pin-readout');
@@ -297,12 +297,12 @@ export function CalloutLayer({
   }, [host]);
 
   return (
-    <div className="callouts" data-labels={labels ? 'on' : 'off'} data-size={small ? 'small' : undefined}>
+    <div className="callouts" data-labels={showCards ? 'on' : 'off'} data-size={briefCards ? 'small' : undefined}>
       <svg className="leaders" aria-hidden="true">
         {items.map((item) => (
           <line
             key={item.id}
-            data-hot={item.id === hot || undefined}
+            data-hot={item.id === hoveredId || undefined}
             ref={(el) => {
               node(item.id).line = el;
             }}
@@ -319,11 +319,11 @@ export function CalloutLayer({
           data-id={item.id}
           data-kind={item.wire ? 'wire' : 'part'}
           data-bare={item.noDot || undefined}
-          data-hot={item.id === hot || undefined}
-          tabIndex={labels ? -1 : 0}
-          aria-hidden={labels || undefined}
-          aria-label={`${item.title} ${action}`}
-          title={labels ? undefined : item.title}
+          data-hot={item.id === hoveredId || undefined}
+          tabIndex={showCards ? -1 : 0}
+          aria-hidden={showCards || undefined}
+          aria-label={`${item.title} ${actionLabel}`}
+          title={showCards ? undefined : item.title}
           style={{ '--i': index, ...(item.wire ? { '--dot': item.wire.color } : {}) } as CSSProperties}
           ref={(el) => {
             node(item.id).dot = el;
@@ -335,16 +335,16 @@ export function CalloutLayer({
           onBlur={() => hover(null)}
         />
       ))}
-      {labels
+      {showCards
         ? items.map((item) => (
             <button
               key={`card:${item.id}`}
               type="button"
               className={item.wire ? 'callout is-wire' : 'callout'}
               data-id={item.id}
-              data-hot={item.id === hot || undefined}
+              data-hot={item.id === hoveredId || undefined}
               aria-pressed={item.wire ? item.id === selected : undefined}
-              aria-label={item.wire ? `${item.wire.pin}, ${item.title}. ${item.text}` : item.text ? `${item.title} ${action}. ${item.text}` : `${item.title} ${action}`}
+              aria-label={item.wire ? `${item.wire.pinLabel}, ${item.title}. ${item.text}` : item.text ? `${item.title} ${actionLabel}. ${item.text}` : `${item.title} ${actionLabel}`}
               style={item.wire ? ({ '--wire': item.wire.color } as CSSProperties) : undefined}
               ref={(el) => {
                 node(item.id).card = el;
@@ -359,7 +359,7 @@ export function CalloutLayer({
                 {item.icon ? <Icon name={item.icon} size={16} /> : null}
                 {item.wire ? (
                   <>
-                    <span className="wire-pin">{item.wire.pin}</span>
+                    <span className="wire-pin">{item.wire.pinLabel}</span>
                     <span className="wire-line" aria-hidden="true" />
                   </>
                 ) : null}

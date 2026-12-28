@@ -26,7 +26,7 @@ export interface SimScene {
   signals?: () => readonly WireSignal[];
 }
 
-type Shown = Pick<Shape, 'info'> & Partial<Pick<Shape, 'box' | 'anchor'>>;
+type Inspected = Pick<Shape, 'info'> & Partial<Pick<Shape, 'box' | 'anchor'>>;
 
 interface Shape {
   info: PartInfo;
@@ -38,13 +38,13 @@ interface Shape {
 }
 
 const BACKDROPS = new Set(['board', 'breadboard']);
-const PLUG = 9;
-const COMPACT = 560;
-const SHORT = 520;
+const PIN_ROOM_SIZE = 9;
+const COMPACT_BELOW_PX = 560;
+const SHORT_BELOW_PX = 520;
 const LONG_INTRO = 150;
 const NO_WIRES: readonly WireInfo[] = [];
 
-const AROUND = 1.2;
+const POINTING_MARGIN = 1.2;
 
 function shapesOf(stage: Stage, scene: SimScene, parts: readonly PartInfo[]): Shape[] {
   const boardBox = new THREE.Box3().setFromObject(stage.board.group);
@@ -60,7 +60,7 @@ function shapesOf(stage: Stage, scene: SimScene, parts: readonly PartInfo[]): Sh
           object: stage.board.group,
           box,
           anchor: new THREE.Vector3(centre.x + x, box.max.y, centre.z + z),
-          within: box.clone().expandByScalar(AROUND),
+          within: box.clone().expandByScalar(POINTING_MARGIN),
           keepOff: boardBox,
         },
       ];
@@ -90,7 +90,7 @@ function noteShape(stage: Stage, scene: SimScene, note: PartInfo): Shape | undef
   return object?.visible ? { info: note, object, box: new THREE.Box3().setFromObject(object), anchor: scene.wireAnchors[i] } : undefined;
 }
 
-function findCodeButton({ key, nth }: CodeButton): HTMLElement | undefined {
+function findVisibleCodeButton({ key, nth }: CodeButton): HTMLElement | undefined {
   const button = document.querySelectorAll<HTMLElement>(`#code .code-param[data-param="${CSS.escape(key)}"]`)[nth];
   return button?.offsetParent ? button : undefined;
 }
@@ -157,26 +157,26 @@ export function StageOverlay({
 }: StageOverlayProps) {
   const shapes = useMemo(() => shapesOf(stage, scene, parts), [stage, scene, parts]);
   const wires = wiring?.wires ?? NO_WIRES;
-  const listHome = parts.some((part) => part.id === BOARD.id) ? BOARD.id : SMALL_LIST.id;
+  const listCardId = parts.some((part) => part.id === BOARD.id) ? BOARD.id : SMALL_LIST.id;
   const openId = inspecting?.part;
-  const { shown, isNote } = useMemo((): { shown: Shown | undefined; isNote: boolean } => {
-    if (openId === SMALL_LIST.id) return { shown: { info: SMALL_LIST }, isNote: false };
+  const { inspected, isNote } = useMemo((): { inspected: Inspected | undefined; isNote: boolean } => {
+    if (openId === SMALL_LIST.id) return { inspected: { info: SMALL_LIST }, isNote: false };
     const part = shapes.find((shape) => shape.info.id === openId);
     const note = openId && !part ? noteOf(openId, parts, wires) : null;
-    return { shown: part ?? (note ? noteShape(stage, scene, note) : undefined), isNote: Boolean(note) };
+    return { inspected: part ?? (note ? noteShape(stage, scene, note) : undefined), isNote: Boolean(note) };
   }, [stage, scene, shapes, parts, wires, openId]);
-  const shownWire = isNote ? wireOf(openId, wires) : undefined;
-  const pinned = useMemo(
-    () => (isNote && shown?.anchor ? { at: shown.anchor, outline: shown.info.onBoard ? shown.box : undefined } : undefined),
-    [isNote, shown],
+  const noteWire = isNote ? wireOf(openId, wires) : undefined;
+  const noteTarget = useMemo(
+    () => (isNote && inspected?.anchor ? { at: inspected.anchor, outlineBox: inspected.info.onBoard ? inspected.box : undefined } : undefined),
+    [isNote, inspected],
   );
   const card = useRef<HTMLElement>(null);
-  const opener = useRef<Element | null>(null);
-  const returnTo = useRef<CodeButton | null>(null);
+  const focusBeforeOpen = useRef<Element | null>(null);
+  const codeButtonToRefocus = useRef<CodeButton | null>(null);
   const hostWidth = useWidth(host);
   const hostHeight = useHeight(host);
-  const compact = hostWidth < COMPACT;
-  const short = hostHeight < SHORT;
+  const compact = hostWidth < COMPACT_BELOW_PX;
+  const short = hostHeight < SHORT_BELOW_PX;
 
   const partRooms = useMemo(
     () => shapes.filter(({ info }) => !BACKDROPS.has(info.id) && !info.onBoard).map(({ box }) => box),
@@ -209,7 +209,7 @@ export function StageOverlay({
         anchor: scene.wireAnchors[i] ?? stage.board.pin(wire.pin),
         title: wire.to,
         text: `${wire.colorName} 선. ${wire.note}`,
-        wire: { color: wire.color, pin: pinLabel(wire.pin), object: scene.wires[i] },
+        wire: { color: wire.color, pinLabel: pinLabel(wire.pin), object: scene.wires[i] },
       })),
     [wires, scene, stage],
   );
@@ -217,41 +217,41 @@ export function StageOverlay({
     () => [
       ...partRooms,
       ...wires.map((wire) =>
-        new THREE.Box3().setFromCenterAndSize(stage.board.pin(wire.pin), new THREE.Vector3(PLUG, PLUG, PLUG)),
+        new THREE.Box3().setFromCenterAndSize(stage.board.pin(wire.pin), new THREE.Vector3(PIN_ROOM_SIZE, PIN_ROOM_SIZE, PIN_ROOM_SIZE)),
       ),
     ],
     [partRooms, wires, stage],
   );
   const [pickedWire, setPickedWire] = useState<string | null>(null);
   const [hoveredWire, setHoveredWire] = useState<string | null>(null);
-  const [pointed, setPointed] = useState<WireInfo | null>(null);
+  const [hoveredRowWire, setHoveredRowWire] = useState<WireInfo | null>(null);
   const [introOpen, setIntroOpen] = useState(false);
-  const wireMode = labels === 'wires' && wireItems.length > 0 && !shown;
-  const told = wireOf(hoveredWire, wires) ?? wireOf(pickedWire, wires) ?? null;
-  const pointing = pointed ?? shownWire ?? (wireMode ? told : null);
+  const wireMode = labels === 'wires' && wireItems.length > 0 && !inspected;
+  const describedWire = wireOf(hoveredWire, wires) ?? wireOf(pickedWire, wires) ?? null;
+  const markedWire = hoveredRowWire ?? noteWire ?? (wireMode ? describedWire : null);
   useEffect(() => {
-    const pin = pointing?.pin ?? null;
+    const pin = markedWire?.pin ?? null;
     stage.markPin(pin, pin ? pinLabel(pin) : '');
     return () => stage.markPin(null);
-  }, [stage, pointing]);
+  }, [stage, markedWire]);
 
   const selectPart = useCallback((id: string) => onInspect({ part: id }), [onInspect]);
 
-  const moving = useRef(false);
-  function moveTo(next: Inspecting) {
-    moving.current = true;
+  const movingToCard = useRef(false);
+  function moveToCard(next: Inspecting) {
+    movingToCard.current = true;
     onInspect(next);
   }
-  function pickSmall(kind: string) {
+  function showFirstOfKind(kind: string) {
     const [first] = BOARD_SMALL.find((part) => part.kind === kind)?.onBoard ?? [];
-    if (first) moveTo({ part: bodyId(first), back: { card: listHome, kind } });
+    if (first) moveToCard({ part: bodyId(first), back: { card: listCardId, kind } });
   }
 
   function close(by: ClosedBy) {
     const next = cardAfter(inspecting);
-    if (next) return moveTo(next);
+    if (next) return moveToCard(next);
     const focusInside = Boolean(card.current?.contains(document.activeElement));
-    returnTo.current = returnButton({ by, focusInside, opened: inspecting?.from ?? null });
+    codeButtonToRefocus.current = returnButton({ by, focusInside, opened: inspecting?.from ?? null });
     onInspect(null);
   }
   const closeFromEvent = useEffectEvent(close);
@@ -262,7 +262,7 @@ export function StageOverlay({
       (info.areas ?? []).map((area) => ({
         id: bodyId(area.onBoard[0]),
         object,
-        within: stage.board.bounds(area.onBoard).expandByScalar(AROUND),
+        within: stage.board.bounds(area.onBoard).expandByScalar(POINTING_MARGIN),
       })),
     );
     const list = pointables({ bodies: stage.board.parts(), picks, board: stage.board.group, parts, around, wires: scene.wires });
@@ -274,7 +274,7 @@ export function StageOverlay({
     };
   }, [stage, scene, shapes, parts, selectPart]);
 
-  const framedShape = isNote ? undefined : (shown ?? (wireMode ? undefined : shapes.find((shape) => shape.info.id === hoveredPart)));
+  const framedShape = isNote ? undefined : (inspected ?? (wireMode ? undefined : shapes.find((shape) => shape.info.id === hoveredPart)));
   const framed = framedShape?.box;
   const framedOnBoard = Boolean(framedShape?.info.onBoard);
   useEffect(() => {
@@ -282,8 +282,8 @@ export function StageOverlay({
     return () => stage.markPart(null);
   }, [stage, framed, framedOnBoard]);
 
-  const shownId = shown?.info.id;
-  const settled = useRef(false);
+  const inspectedId = inspected?.info.id;
+  const insetApplied = useRef(false);
   const intro = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = host.parentElement;
@@ -291,7 +291,7 @@ export function StageOverlay({
     const toggle = root?.querySelector<HTMLElement>('.panel-toggle');
     let introBottom = 0;
     const apply = () => {
-      const el = shownId ? card.current : null;
+      const el = inspectedId ? card.current : null;
       const inset: Inset = {
         bottom: toolbar ? host.clientHeight - toolbar.offsetTop + 4 : 0,
         right: toggle && toggle.offsetHeight > toggle.offsetWidth ? host.clientWidth - toggle.offsetLeft + 4 : 0,
@@ -302,43 +302,43 @@ export function StageOverlay({
         if (!introBottom || !intro.current.querySelector('.wire-told')) introBottom = intro.current.offsetTop + intro.current.offsetHeight + 6;
         inset.top = introBottom;
       }
-      stage.setInset(inset, !settled.current);
-      settled.current = true;
+      stage.setInset(inset, !insetApplied.current);
+      insetApplied.current = true;
     };
     apply();
     const observer = new ResizeObserver(apply);
     observer.observe(host);
     if (toolbar) observer.observe(toolbar);
-    if (shownId && card.current) observer.observe(card.current);
+    if (inspectedId && card.current) observer.observe(card.current);
     if (intro.current) observer.observe(intro.current);
     return () => observer.disconnect();
-  }, [stage, host, shownId, compact, wireMode]);
+  }, [stage, host, inspectedId, compact, wireMode]);
   useEffect(() => () => stage.setInset({}, true), [stage]);
 
-  const shownBox = shown?.box;
-  const reveal = isNote && Boolean(shown?.info.onBoard);
-  const home = useRef<(() => void) | null>(null);
+  const inspectedBox = inspected?.box;
+  const reveal = isNote && Boolean(inspected?.info.onBoard);
+  const restoreView = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (!shownBox) return;
-    home.current ??= stage.remember();
-    const id = requestAnimationFrame(() => stage.focus(shownBox, { most: compact ? 4 : 1.8, note: isNote, reveal }));
+    if (!inspectedBox) return;
+    restoreView.current ??= stage.remember();
+    const id = requestAnimationFrame(() => stage.focus(inspectedBox, { most: compact ? 4 : 1.8, note: isNote, reveal }));
     return () => cancelAnimationFrame(id);
-  }, [stage, compact, shownId]);
-  const isFramed = Boolean(shownBox);
+  }, [stage, compact, inspectedId]);
+  const isZoomed = Boolean(inspectedBox);
   useEffect(() => {
-    if (isFramed) return;
-    home.current?.();
-    home.current = null;
-  }, [isFramed]);
+    if (isZoomed) return;
+    restoreView.current?.();
+    restoreView.current = null;
+  }, [isZoomed]);
   useEffect(
     () => () => {
-      home.current?.();
-      home.current = null;
+      restoreView.current?.();
+      restoreView.current = null;
     },
     [stage],
   );
 
-  const open = Boolean(shown);
+  const open = Boolean(inspected);
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -348,59 +348,59 @@ export function StageOverlay({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
-  const alive = useRef(false);
+  const mounted = useRef(false);
   useEffect(() => {
-    alive.current = true;
+    mounted.current = true;
     return () => {
-      alive.current = false;
+      mounted.current = false;
     };
   }, []);
 
-  const focusKey = inspecting?.from?.key;
-  const at = inspecting?.at;
+  const focusParamKey = inspecting?.from?.key;
+  const pickedKind = inspecting?.at;
   useEffect(() => {
-    if (!shownId) return;
-    const moved = moving.current;
-    moving.current = false;
-    if (focusKey) {
-      opener.current = null;
+    if (!inspectedId) return;
+    const moved = movingToCard.current;
+    movingToCard.current = false;
+    if (focusParamKey) {
+      focusBeforeOpen.current = null;
       return;
     }
-    if (!moved && !card.current?.contains(document.activeElement)) opener.current = document.activeElement;
-    const item = at ? card.current?.querySelector<HTMLElement>(`.small-parts [data-kind="${CSS.escape(at)}"]`) : null;
+    if (!moved && !card.current?.contains(document.activeElement)) focusBeforeOpen.current = document.activeElement;
+    const item = pickedKind ? card.current?.querySelector<HTMLElement>(`.small-parts [data-kind="${CSS.escape(pickedKind)}"]`) : null;
     item?.scrollIntoView({ block: 'nearest' });
     (item ?? card.current)?.focus({ preventScroll: true });
-  }, [shownId, focusKey, at]);
+  }, [inspectedId, focusParamKey, pickedKind]);
   useEffect(() => {
-    if (!shownId) return;
+    if (!inspectedId) return;
     return () => {
       queueMicrotask(() => {
-        const button = returnTo.current;
-        returnTo.current = null;
+        const button = codeButtonToRefocus.current;
+        codeButtonToRefocus.current = null;
         if (document.getElementById('inspector')) return;
-        if (!alive.current) return;
-        const now = document.activeElement;
-        if (now && now !== document.body) return;
-        const code = button && findCodeButton(button);
+        if (!mounted.current) return;
+        const focused = document.activeElement;
+        if (focused && focused !== document.body) return;
+        const code = button && findVisibleCodeButton(button);
         if (code) {
           const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
           code.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
           code.focus({ preventScroll: true });
           return;
         }
-        const back = opener.current;
+        const back = focusBeforeOpen.current;
         const target =
           back instanceof HTMLElement && back.isConnected && back !== document.body
             ? back
-            : (host.querySelector<HTMLElement>(`.callout[data-id="${CSS.escape(shownId)}"]`) ??
-              host.querySelector<HTMLElement>(`.hotspot[data-id="${CSS.escape(shownId)}"]`) ??
-              (shownId === SMALL_LIST.id ? document.getElementById('small-parts-toggle') : null));
+            : (host.querySelector<HTMLElement>(`.callout[data-id="${CSS.escape(inspectedId)}"]`) ??
+              host.querySelector<HTMLElement>(`.hotspot[data-id="${CSS.escape(inspectedId)}"]`) ??
+              (inspectedId === SMALL_LIST.id ? document.getElementById('small-parts-toggle') : null));
         target?.focus({ preventScroll: true });
         setHoveredPart(null);
         setHoveredWire(null);
       });
     };
-  }, [shownId, host]);
+  }, [inspectedId, host]);
 
   const blocked = useCallback((): Rect[] => {
     const main = host.parentElement;
@@ -415,9 +415,9 @@ export function StageOverlay({
   const toggleWire = useCallback((id: string) => setPickedWire((now) => (now === id ? null : id)), []);
   const wireColors = useMemo(() => wires.map((wire) => wire.color), [wires]);
 
-  const partWires = shown ? wires.filter((wire) => shown.info.id === 'board' || wire.part === shown.info.id) : [];
-  const params = shown ? (controls[shown.info.id] ?? []) : [];
-  const shownList = shownId === SMALL_LIST.id;
+  const partWires = inspected ? wires.filter((wire) => inspected.info.id === 'board' || wire.part === inspected.info.id) : [];
+  const params = inspected ? (controls[inspected.info.id] ?? []) : [];
+  const isListOnly = inspectedId === SMALL_LIST.id;
   return (
     <>
       {flow && scene.signals && scene.wirePaths.length === wires.length && wires.length ? (
@@ -433,14 +433,14 @@ export function StageOverlay({
       {wireMode ? (
         <>
           <div className="wire-intro" id="wire-intro" aria-live="polite" ref={intro}>
-            {told ? (
+            {describedWire ? (
               <>
-                <p className="wire-told" style={{ '--wire': told.color } as CSSProperties}>
-                  <span className="wire-pin">{pinLabel(told.pin)}</span>
+                <p className="wire-told" style={{ '--wire': describedWire.color } as CSSProperties}>
+                  <span className="wire-pin">{pinLabel(describedWire.pin)}</span>
                   <span className="wire-line" aria-hidden="true" />
-                  <b>{told.to}</b>
+                  <b>{describedWire.to}</b>
                 </p>
-                <p>{`${told.colorName} 선. ${told.note}`}</p>
+                <p>{`${describedWire.colorName} 선. ${describedWire.note}`}</p>
               </>
             ) : (
               <>
@@ -468,10 +468,10 @@ export function StageOverlay({
             stage={stage}
             host={host}
             items={wireItems}
-            labels
-            small={compact || short}
+            showCards
+            briefCards={compact || short}
             selected={pickedWire}
-            action="선 설명 보기"
+            actionLabel="선 설명 보기"
             onSelect={toggleWire}
             onHover={setHoveredWire}
             blocked={blocked}
@@ -484,57 +484,57 @@ export function StageOverlay({
           stage={stage}
           host={host}
           items={partItems}
-          labels={labels === 'parts' && !shown}
-          small={compact || short}
-          selected={shown?.info.id ?? null}
-          action="자세히 보기"
+          showCards={labels === 'parts' && !inspected}
+          briefCards={compact || short}
+          selected={inspected?.info.id ?? null}
+          actionLabel="자세히 보기"
           onSelect={selectPart}
           onHover={setHoveredPart}
-          tether={card}
-          pinned={pinned}
+          tetherFrom={card}
+          noteTarget={noteTarget}
           blocked={blocked}
           avoid={scene.wireAnchors}
         />
       )}
-      {shown ? (
+      {inspected ? (
         <Inspector
-          key={shown.info.id}
+          key={inspected.info.id}
           ref={card}
-          part={shown.info}
+          part={inspected.info}
           params={params}
           values={values}
           wires={partWires}
-          focusKey={focusKey}
-          nonce={inspecting?.nonce}
-          running={isNote || shownList ? null : running}
+          focusParamKey={focusParamKey}
+          refocusNonce={inspecting?.nonce}
+          running={isNote || isListOnly ? null : running}
           isNote={isNote}
-          ends={shownWire}
+          noteWire={noteWire}
           onChange={onChange}
           onReset={() => onReset(params.map((param) => param.key))}
-          onZoom={compact || !shownBox ? undefined : () => stage.focus(shownBox, { note: isNote, reveal })}
-          onOpenBoard={shown.info.onBoard && isNote && listHome === BOARD.id ? () => moveTo({ part: BOARD.id }) : undefined}
+          onZoom={compact || !inspectedBox ? undefined : () => stage.focus(inspectedBox, { note: isNote, reveal })}
+          onOpenBoard={inspected.info.onBoard && isNote && listCardId === BOARD.id ? () => moveToCard({ part: BOARD.id }) : undefined}
           onToggleRun={onToggleRun}
           onClose={() => close('button')}
-          onPointWire={setPointed}
+          onPointWire={setHoveredRowWire}
         >
-          {shownId === listHome ? <SmallPartList foldable={!shownList} unfolded={Boolean(at)} onPick={pickSmall} /> : null}
+          {inspectedId === listCardId ? <SmallPartList foldable={!isListOnly} initiallyOpen={Boolean(pickedKind)} onPick={showFirstOfKind} /> : null}
         </Inspector>
       ) : null}
-      {tools && listHome === SMALL_LIST.id
+      {tools && listCardId === SMALL_LIST.id
         ? createPortal(
             <button
               type="button"
               id="small-parts-toggle"
-              aria-expanded={shownList}
-              aria-controls={shownList ? 'inspector' : undefined}
-              onClick={() => (shownList ? close('button') : onInspect(cardAfter(inspecting) ?? { part: SMALL_LIST.id }))}
+              aria-expanded={isListOnly}
+              aria-controls={isListOnly ? 'inspector' : undefined}
+              onClick={() => (isListOnly ? close('button') : onInspect(cardAfter(inspecting) ?? { part: SMALL_LIST.id }))}
             >
               작은 부품
             </button>,
             tools,
           )
         : null}
-      <Tooltip stage={stage} host={host} parts={parts} wires={wires} inspected={shown?.info.id ?? null} />
+      <Tooltip stage={stage} host={host} parts={parts} wires={wires} inspectedId={inspected?.info.id ?? null} />
     </>
   );
 }

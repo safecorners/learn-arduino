@@ -3,17 +3,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { BOARD_SMALL } from '@/lessons/board-parts';
 
-const ABOVE = 4;
-const BELOW = 20;
+const GAP_ABOVE_BUTTON_PX = 4;
+const GAP_BELOW_LIST_PX = 20;
 
 interface SmallPartListProps {
   foldable: boolean;
-  unfolded: boolean;
+  initiallyOpen: boolean;
   onPick(kind: string): void;
 }
 
-export function SmallPartList({ foldable, unfolded, onPick }: SmallPartListProps) {
-  const [open, setOpen] = useState(unfolded);
+export function SmallPartList({ foldable, initiallyOpen, onPick }: SmallPartListProps) {
+  const [open, setOpen] = useState(initiallyOpen);
   const fold = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const justOpened = useRef(false);
@@ -24,10 +24,10 @@ export function SmallPartList({ foldable, unfolded, onPick }: SmallPartListProps
     const body = fold.current?.closest('.inspector-body');
     if (!body || !fold.current || !list.current) return;
     const { top, bottom } = body.getBoundingClientRect();
-    const hidden = list.current.getBoundingClientRect().bottom + BELOW - bottom;
-    const room = fold.current.getBoundingClientRect().top - top - ABOVE;
+    const hiddenBelow = list.current.getBoundingClientRect().bottom + GAP_BELOW_LIST_PX - bottom;
+    const roomAbove = fold.current.getBoundingClientRect().top - top - GAP_ABOVE_BUTTON_PX;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    body.scrollBy({ top: Math.max(0, Math.min(hidden, room)), behavior: calm ? 'auto' : 'smooth' });
+    body.scrollBy({ top: Math.max(0, Math.min(hiddenBelow, roomAbove)), behavior: calm ? 'auto' : 'smooth' });
   }, [open]);
 
   return (
